@@ -1,11 +1,10 @@
-title: "[SC2-V4] Kerberoast tai khoan dich vu HIS - Whitelist theo DANH TINH + IP NGUON (ngu canh phong kham)"
+title: "[SC2-V4] Kerberoast tai khoan dich vu HIS - whitelist theo danh tinh + IP nguon"
 id: 11111111-0002-4004-a004-000000000024
 status: experimental
 description: >
-  Phien ban V4 (toi uu ngu canh) cho Kich ban 2. Bat yeu cau ve TGS (4769) nham vao SPN cua HIS
-  (SVC_HIS_Database / MSSQLSvc) o CA hai loai ma hoa 0x17 va 0x12, ROI loai tru luu luong hop le
-  cua chinh phan mem HIS. Whitelist NEO VAO TRUONG DO KDC XAC THUC (TargetUserName + IpAddress
-  trong 4769) nen ke tan cong tu WS01 khong gia mao duoc (xem ghi chu Kerckhoffs ben duoi).
+  V4 (toi uu ngu canh) cho Kich ban 2. Bat 4769 nham vao SPN cua HIS (SVC_HIS_Database/MSSQLSvc)
+  o ca 0x17 va 0x12, roi loai tru luu luong hop le cua HIS. Whitelist neo vao truong do KDC xac thuc
+  (TargetUserName + IpAddress) nen ke tan cong tu WS01 khong gia mao duoc. Chi tiet: xem Notion.
 author: "Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/security/win_security_susp_rc4_kerberos.yml
@@ -27,9 +26,8 @@ detection:
   reduction_machine:
     ServiceName|endswith: '$'
   filter_his_identity_source:
-    # ===== WHITELIST NEO VAO DANH TINH + IP NGUON (khong neo vao encryption-type) =====
     TargetUserName: 'SVC_HIS_Sync'
-    IpAddress: '172.31.10.22'   # SRV02 - xem KHOI GHI CHU IP ben duoi truoc khi dung lai lab
+    IpAddress: '172.31.10.22'   # SRV02 - ghim IP tinh, xem deployment guide muc 1.2
   condition: selection_tgs_his and not reduction_machine and not filter_his_identity_source
 falsepositives:
   - "IT_Admin ra soat SPN hop le tu may quan tri (them IP may do vao filter neu can)."
@@ -37,18 +35,4 @@ level: high
 tags:
   - attack.credential_access
   - attack.t1558.003
-# ============================================================================
-# KHOI GHI CHU IP (tune cho phong kham khac HOAC dung lai lab):
-#   IpAddress = 172.31.10.22 GIA DINH SRV02 duoc GHIM dung Private IP nay luc launch EC2
-#   (xem AWS_EC2_3VM_DEPLOYMENT_GUIDE.md muc 1.2 - "Ghim Primary private IP"). Neu de AWS cap
-#   IP ngau nhien, SUA dong IpAddress o tren thanh IP that cua may chay phan mem HIS.
-#   -> Phong kham khac: dien IP tinh cua may chu HIS vao day va TargetUserName = tai khoan dich vu HIS.
-#
-# KERCKHOFFS: 4769 do KDC (DC) sinh, LUON co TargetUserName + IpAddress that; ke tan cong tren
-#   WS01 khong gia mao duoc 2 truong nay. Nen whitelist "bo qua khi nguoi xin ve la SVC_HIS_Sync
-#   tu SRV02" du ke tan cong biet van khong lach duoc (tru khi chiem duoc chinh SVC_HIS_Sync -> bai toan khac).
-#   Neu muon phong thu chieu sau, co the them "and not source.ip != SRV02" nhung khong bat buoc.
-#
-# LUU Y: V4 nen chong len nguong V3 (sc2_v3) de vua loc ngu canh vua chan low-and-slow. Trong
-#   thuc nghiem co the chay rieng V4 (detection+filter) va bao cao ket hop V3+V4.
-# ============================================================================
+# V4 nen chong len nguong V3 (sc2_v3): vua loc ngu canh vua chan low-and-slow.

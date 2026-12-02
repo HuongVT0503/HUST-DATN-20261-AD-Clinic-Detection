@@ -1,13 +1,7 @@
-/*
-================================================================================
-Tệp: 01_clinic_lab_and_noise/his_mssql_database/Configure_SQL_Server_Audit_33205.sql
-Mô tả: Kích hoạt cơ chế ghi vết kiểm toán SQL Server Audit đẩy vào Windows Application
-       Event Log (Event ID 33205) phục vụ giám sát theo Thông tư 13/2025/TT-BYT.
-       Tham khảo: SQL Server Audit Records (Microsoft Learn), xem docs/customized_goad_light/keep.md.
-================================================================================
-*/
-
-/--cảnh báo SQL 2016 SP1+
+-- Configure_SQL_Server_Audit_33205.sql
+-- Bật SQL Server Audit đẩy vào Application Log (Event ID 33205), phục vụ giám sát TT13.
+-- Database Audit Specification cần SQL 2016 SP1+ (xem keep.md). Tham khảo: SQL Server Audit Records (Microsoft Learn).
+-- xem docs/customized_goad_light/keep.md
 
 USE [master];
 GO
@@ -39,10 +33,8 @@ GO
 ALTER SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13] WITH (STATE = ON);
 GO
 
--- 3. Giám sát hành vi tắt/sửa Audit (AUDIT_CHANGE_GROUP) VÀ leo thang đặc quyền
---    SQL ở Kịch bản 3 (thêm thành viên vào server role sysadmin / database role db_owner).
---    Nếu thiếu 2 group role-change này thì bước "ALTER SERVER ROLE sysadmin ADD MEMBER"
---    của kẻ tấn công sẽ không sinh Event 33205 và luật V4 không có gì để bắt.
+-- 3. Giám sát tắt/sửa Audit (AUDIT_CHANGE_GROUP) và đổi role (sysadmin/db_owner).
+--    Thiếu 2 group role-change này thì bước leo thang của Kịch bản 3 không sinh 33205 -> V4 không bắt được.
 CREATE SERVER AUDIT SPECIFICATION [Audit_Server_Tamper_Spec]
 FOR SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13]
     ADD (AUDIT_CHANGE_GROUP),

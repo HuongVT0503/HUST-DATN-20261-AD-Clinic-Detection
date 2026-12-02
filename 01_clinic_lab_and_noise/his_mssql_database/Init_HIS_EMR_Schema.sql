@@ -1,22 +1,9 @@
-/*
-================================================================================
-Tệp: 01_clinic_lab_and_noise/his_mssql_database/Init_HIS_EMR_Schema.sql
-Mô tả: Khởi tạo CSDL HIS_ClinicDB, bảng dbo.HoSoBenhAn (50 bệnh án điện tử đã ký số theo Thông tư 13/2025/TT-BYT), và phân quyền TỐI THIỂU cho 2 tài khoản dịch vụ.
-
-Nguyên tắc phân quyền tối thiểu (least privilege) -> Kịch bản 3 tập trung vào leo thang đặc quyền các ràng buộc này:
-  - SVC_HIS_Database: db_datareader + db_datawriter, nhưng bị DENY DELETE trên bảng
-    bệnh án đã ký số. KHÔNG cấp sysadmin. Ở mức này thì hành vi bình thường của phần mềm
-    HIS (SELECT/INSERT/UPDATE) vẫn chạy, nhưng không xóa được bệnh án đã ký.
-  - SVC_HIS_Sync: tạo thêm 1 SQL Login (mixed mode) chỉ có db_datareader, để script
-    sinh nhiễu Invoke-HISXmlSync chạy sqlcmd -U/-P kết nối được từ tiến trình bất kỳ.
-  => Vì 2 tài khoản KHÔNG phải sysadmin, Kịch bản 3 bắt buộc phải leo thang (ALTER
-     SERVER ROLE sysadmin ADD MEMBER ...) mới vượt qua DENY và tắt được Audit. Bước leo
-     thang đó chính là điểm mốc để luật V4 bắt (Event 33205). Nếu cấp sẵn sysadmin ở
-     đây thì không cần leo thanh vì tài khoản cơ bản đã có sẵn quyền và trái TT13.
-
-Yêu cầu: SQL Server cài ở chế độ Mixed Mode (/SECURITYMODE=SQL) để tạo được SQL Login.
-================================================================================
-*/
+-- Init_HIS_EMR_Schema.sql
+-- Tạo HIS_ClinicDB, bảng dbo.HoSoBenhAn (50 bệnh án đã ký số theo TT13), phân quyền tối thiểu:
+--   - SVC_HIS_Database: db_datareader/writer, DENY DELETE bệnh án đã ký, KHÔNG sysadmin.
+--   - SVC_HIS_Sync: SQL Login chỉ db_datareader (cho script sinh nhiễu chạy sqlcmd -U/-P).
+-- Cả 2 không phải sysadmin nên Kịch bản 3 buộc phải leo thang -> sinh 33205 cho V4 bắt.
+-- Yêu cầu: SQL cài Mixed Mode (/SECURITYMODE=SQL) để tạo được SQL Login.
 
 USE [master];
 GO

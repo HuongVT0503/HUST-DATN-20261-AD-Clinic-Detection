@@ -4,8 +4,8 @@
     Khởi tạo 6 OUs, 5 Security Groups, tự động điền đủ 200 dòng CSV và nạp 200 định danh
     nhân sự y tế + tài khoản dịch vụ SVC_HIS_Database, SVC_HIS_Sync vào miền clinic.local.
 .NOTES
-    Kế thừa cơ chế service account gắn SPN cho Kerberoasting của GOAD-Light (castelblack/mssql_svc),
-    đổi tên và đặt lại ngữ cảnh y tế. Đối chiếu repo gốc: docs/customized_goad_light/keep.md
+    Dựa trên service account gắn SPN của GOAD-Light (castelblack/mssql_svc), đổi tên sang ngữ cảnh y tế.
+    Xem docs/customized_goad_light/keep.md.
 #>
 
 $ErrorActionPreference = "Stop"
@@ -166,19 +166,14 @@ foreach ($row in $ExistingRows) {
 # 4. CẤU HÌNH ĐẶC THÙ CHO 2 KỊCH BẢN TẤN CÔNG LẨN TRÁNH (SCENARIO 1 và 2)
 # (Kịch bản 3 thao túng DB không cần cấu hình định danh ở đây, xem Init_HIS_EMR_Schema.sql)
 # ==============================================================================
-# 4.1. Cho IT_Admin01..03 vào Domain Admins + đặt adminCount=1 làm mục tiêu dò quét của Kịch bản 1.
-# Dò quét theo thuộc tính adminCount=1 là cách enumerate tài khoản đặc quyền (nhóm được bảo vệ bởi AdminSDHolder). Tham khảo: thehacker.recipes/ad/movement/kerberos; Microsoft AdminSDHolder docs.
+# 4.1. Cho IT_Admin01..03 vào Domain Admins + đặt adminCount=1 làm mục tiêu dò quét Kịch bản 1.
 @("IT_Admin01", "IT_Admin02", "IT_Admin03") | ForEach-Object {
     Add-ADGroupMember -Identity "Domain Admins" -Members $_ -ErrorAction SilentlyContinue
     Set-ADUser -Identity $_ -Replace @{adminCount=1}
 }
 
-# 4.2. Cho SVC_HIS_Database hỗ trợ cả RC4-HMAC (0x17) và AES128/AES256 (0x12).
-# Lý do học thuật: đây là chỗ để Kịch bản 2 so sánh "encryption downgrade" (xin vé 0x17 dễ crack,
-# dễ bị bắt) với "OpSec AES" (xin vé 0x12 để né luật SIEM chỉ lọc 0x17). Phân biệt 0x17/0x12 lấy từ
-# GhostPack Rubeus (github.com/GhostPack/Rubeus) và The Hacker Recipes (thehacker.recipes/ad/movement/kerberos/kerberoast). 
-# Ngữ cảnh y tế: SVC tài khoản phần mềm HIS có SPN MSSQLSvc nên là đối tượng tấn công Kerberoast trong mạng phòng khám.
-# SPN đã gắn từ trường SPN của CSV trong vòng lặp ở trên, nên KHÔNG gọi setspn.exe nữa (tránh Duplicate SPN).
+# 4.2. Cho SVC_HIS_Database hỗ trợ cả RC4 (0x17) và AES (0x12) -> Kịch bản 2 so sánh 2 loại vé.
+# SPN đã gắn ở vòng lặp trên (từ cột SPN của CSV), KHÔNG gọi setspn.exe nữa (tránh Duplicate SPN).
 Set-ADUser -Identity "SVC_HIS_Database" -KerberosEncryptionType RC4,AES128,AES256
 Set-ADUser -Identity "SVC_HIS_Database" -Replace @{adminCount=1}
 

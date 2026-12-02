@@ -27,25 +27,21 @@ Register-ScheduledTask -TaskName "ClinicLab_DoctorShiftChange_Noise" `
                        
 
 
-# Task sync PHAI chay tren SRV02 de Event 1644 ghi dung IP nguon = SRV02 (172.31.10.22),
-# nho vay luat V4 moi whitelist duoc theo IP ma khong ho WS01 (noi ke tan cong xuat phat).
+# Task sync phai chay tren SRV02 de 1644 ghi dung IP nguon = SRV02 (whitelist V4 neo theo IP nay).
 if ($env:COMPUTERNAME -ne "SRV02") {
     Write-Warning "Task HIS Sync nen dang ky tren SRV02, khong phai $env:COMPUTERNAME. Bo qua task sync o may nay."
     return
 }
 
-# 2. Task mô phỏng Đồng bộ XML BHYT (QĐ 130/QĐ-BYT) & Tra cứu HIS lẻ.
-# Task này PHẢI chạy dưới tài khoản SVC_HIS_Sync (không phải SYSTEM), để truy vấn LDAP [adsisearcher]
-# (Event 1644) và truy vấn SQL (Event 33205) được gán đúng cho SVC_HIS_Sync như phần mềm HIS thật, không gán cho máy WS01$. 
-# -> nhiễu trông thật và sẽ whitelist theo tài khoản dịch vụ ở luật V4.
+# 2. Task đồng bộ XML BHYT & tra cứu HIS lẻ.
+# Chạy dưới SVC_HIS_Sync (không phải SYSTEM) để 1644/33205 gán đúng danh tính HIS -> whitelist V4 theo tài khoản.
 $SyncUser = "CLINIC\SVC_HIS_Sync"
 $SyncPass = "Password123!"
 $ActionSync  = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$SyncScript`" -SyncCycles 5"
 $TriggerSync = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 1)
 
-# LogonType Password + -User/-Password để task chạy bằng credential của SVC_HIS_Sync.
-# Nếu task báo lỗi không khởi động được thì cấp quyền "Log on as a batch job" cho SVC_HIS_Sync
-# (secpol.msc -> Local Policies -> User Rights Assignment), vì tài khoản dịch vụ không mặc định có quyền này.
+# Chạy bằng credential SVC_HIS_Sync. Nếu task không khởi động: cấp quyền "Log on as a batch job"
+# cho SVC_HIS_Sync (secpol.msc -> User Rights Assignment).
 Register-ScheduledTask -TaskName "ClinicLab_HIS_XML_BHYT_Sync_Noise" `
                        -Action $ActionSync `
                        -Trigger $TriggerSync `

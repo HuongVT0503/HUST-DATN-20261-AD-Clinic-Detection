@@ -5,17 +5,10 @@
     Vi V1 chi loc TicketEncryptionType = 0x17 nen ve 0x12 vuot qua V1. Lam duoc bang .NET
     native, KHONG can tool ngoai.
 .NOTES
-    CHAY TRONG LAB CO LAP (clinic.local)
-    MITRE ATT&CK: T1558.003.
-
-    Ky thuat: System.IdentityModel.Tokens.KerberosRequestorSecurityToken xin 1 ve TGS cho
-    SPN. Vi SVC_HIS_Database ho tro AES256 va client la Windows Server 2022, KDC cap ve
-    AES256 (0x12) mac dinh. Do la ly do day la duong evasion tu nhien: khong ep gi, khong
-    Rubeus, van ne duoc luat chi bat 0x17.
-
-    Luan diem cho quyen: diem yeu THAT nam o LUAT phu thuoc chu ky encryption-type, khong
-    phai o hanh vi tan cong. V3 (nguong/tan suat 4769 toi user-SPN) va V4 (ngu canh) moi la
-    huong phat hien dung. Co so 0x17 vs 0x12: docs/PROVENANCE_detection_rules.md, keep.md.
+    Lab co lap. MITRE: T1558.003.
+    Ky thuat: KerberosRequestorSecurityToken xin ve TGS cho SPN; KDC cap AES256 (0x12) mac dinh ->
+    ne duoc V1 (chi bat 0x17) ma khong can Rubeus. Diem yeu nam o LUAT phu thuoc encryption-type,
+    V3/V4 moi la huong phat hien dung. Chi tiet: xem docs/PROVENANCE_detection_rules.md.
 #>
 
 param(
@@ -42,8 +35,7 @@ catch {
     Write-Warning "Khong xin duoc ve. Kiem tra SPN da gan dung chua: setspn -Q $Spn"
 }
 
-# Pha 2B chi sinh su kien 4769 (xin ve TGS) de xay dung/kiem thu luat phat hien.
-# KHONG export ve de crack offline - do an la detection engineering, chi can telemetry.
+# Pha 2B chi sinh 4769 de kiem thu luat; khong export ve crack pwd (do an la detection engineering)
 
 "$(Get-Date -Format 'o'),SC2-2B,END" | Add-Content -Path $GtFile
 

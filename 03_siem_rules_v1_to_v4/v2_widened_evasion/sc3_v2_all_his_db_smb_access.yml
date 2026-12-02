@@ -1,17 +1,11 @@
-title: "[SC3-V2] Phat hien moi truy cap CSDL benh an & SMB BenhAn$ - BAN NOI LONG"
+title: "[SC3-V2] Bat moi truy cap CSDL benh an va SMB BenhAn$ - ban noi long"
 id: 11111111-0003-4002-a002-000000000013
 status: experimental
 description: >
-  Phien ban V2 (NOI LONG) cho Kich ban 3. V1 chi bat sqlservr.exe sinh shell (Sysmon 1). V2 mo
-  rong: bat MOI thao tac 33205 doc/ghi bang HoSoBenhAn VA moi truy cap SMB BenhAn$ (5140/5145),
-  bat ke nguon nao. Muc tieu: khong bo lot doc/xoa trai phep. Hau qua co chu dich: moi lan HIS
-  tra cuu benh an le va dong bo XML BHYT (5 phut/lan) deu bi bat nham -> FP tang len rat nhieu.
-# PROVENANCE:
-#   - 33205 (SQL Server Audit) & 15457 (sp_configure/xp_cmdshell): Microsoft Learn "SQL Server Audit Records",
-#     NetSPI PowerUpSQL. 5140/5145 (SMB): Microsoft audit File Share.
-#   - sqlservr->shell nen tang V1: Elastic "Execution via MSSQL xp_cmdshell" + Splunk "Windows Sqlservr Spawning Shell"
-#     (id d33aac9f-030c-4830-8701-0c2dd75bb6cb)
-#   - Phan noi long la cua do an, khong phai rule cong bo san.
+  V2 (noi long) cho Kich ban 3: bat MOI 33205 doc/ghi HoSoBenhAn va 15457, khong loc nguon.
+  Hau qua: moi lan HIS tra cuu va dong bo XML BHYT deu bi bat -> FP tang (base-rate).
+# Provenance: 33205/15457 (Microsoft Learn, NetSPI PowerUpSQL); nen sqlservr->shell: Elastic "Execution via MSSQL xp_cmdshell" + Splunk "Windows Sqlservr Spawning Shell" d33aac9f.
+# Phan noi long la tu viet. 
 author: "Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://learn.microsoft.com/en-us/sql/relational-databases/security/auditing/sql-server-audit-records
@@ -24,17 +18,15 @@ logsource:
 detection:
   selection_sql_audit:
     EventID: 33205
-    # Khong loc theo nguon/loai thao tac -> bat ca SELECT/INSERT/UPDATE/DELETE tren HoSoBenhAn
   selection_xpcmd:
     EventID: 15457
   condition: selection_sql_audit or selection_xpcmd
 falsepositives:
-  - "Moi truy van SELECT/INSERT hop le cua SVC_HIS_Sync khi dong bo XML BHYT va bac si tra cuu le."
+  - "Moi SELECT/INSERT hop le cua SVC_HIS_Sync khi dong bo XML BHYT va bac si tra cuu le."
 level: medium
 tags:
   - attack.execution
   - attack.t1059.003
   - attack.t1005
   - attack.t1485
-# GHI CHU: nhanh SMB 5140/5145 nam o Security log (khac logsource). Neu muon gop, tach rule
-#   phu sc3_v2_smb.yml voi logsource service: security. KQL ngang hang da gop san o .ndjson.
+# Nhanh SMB 5140/5145 nam o Security log (khac logsource) - da gop ben KQL .ndjson.

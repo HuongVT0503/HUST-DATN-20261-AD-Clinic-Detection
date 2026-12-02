@@ -5,10 +5,8 @@
     Đổi hostname -> DC01, cài AD-Domain-Services, dựng Forest clinic.local (NetBIOS CLINIC).
     Máy sẽ tự Reboot sau khi promote xong.
 .NOTES
-    Đây là bản tách tay (standalone) của PLAY 1 trong provisioning_clinic.yml để chạy
-    thủ công qua RDP trên AWS, cho máy cá nhân ~8GB RAM không dựng được 3 VM VirtualBox.
-    Tôi cố tình đặt lại mật khẩu Administrator = P@ssw0rd123! để các script join domain
-    sau này dùng chung 1 mật khẩu miền đã biết trước (CLINIC\Administrator / P@ssw0rd123!).
+    Bản tách tay của PLAY 1 (provisioning_clinic.yml) để chạy thủ công qua RDP trên AWS.
+    Đặt Administrator = P@ssw0rd123! để các script join domain dùng chung 1 mật khẩu miền.
 #>
 
 $ErrorActionPreference = "Stop"

@@ -5,16 +5,9 @@
     san trong PowerShell. KHONG dung SharpHound/setspn nen vuot qua V1. Sinh Event ID
     1644 tren DC01 (Directory Service log), khong sinh chu ky tool.
 .NOTES
-    CHAY TRONG LAB CO LAP (clinic.local)
-    MITRE ATT&CK: T1087.002, T1018, T1069.002.
-
-    Diem manh cho quyen: ca kich ban 1B lam duoc bang .NET native, zero tooling ngoai.
-
-    PHU THUOC TELEMETRY: Event 1644 chi sinh khi da nap
-    02_telemetry_and_scenarios/telemetry_configs/Enable-LDAP-1644-Diagnostics.reg tren DC01.
-
-    Han che cua whitelist V4: xem README.md thu muc nay.
-    Whitelist nen neo vao DANH TINH + NGUON (SVC_HIS_Sync tu SRV02), khong neo vao chuoi filter (ke tan cong tu dat duoc chuoi filter).
+    Lab co lap. MITRE: T1087.002, T1018, T1069.002. Lam bang .NET native, khong tool ngoai.
+    Event 1644 chi sinh khi da nap Enable-LDAP-1644-Diagnostics.reg tren DC01.
+    Whitelist V4 neo vao danh tinh + nguon (SVC_HIS_Sync tu SRV02), khong neo vao chuoi filter (xem README.md).
 #>
 
 param(
@@ -38,9 +31,7 @@ $Filters = @(
     "(&(objectCategory=user)(servicePrincipalName=*MSSQL*))",   # tim tai khoan SQL co SPN -> Kerberoast
     "(&(objectCategory=user)(servicePrincipalName=*))",         # moi tai khoan co SPN
     "(&(objectCategory=user)(adminCount=1))",                   # tai khoan duoc AdminSDHolder bao ve
-    "(&(objectCategory=user)(description=*Pass*))",             # mat khau de lo trong description   
-    # Lab khong plant password trong description (xem discard.md). Filter nay van sinh 1644 ghi lai chuoi filter 
-    #-> du cho V4 bat, du khong tra ve ket qua. Day la hanh vi recon thuc te cua attacker.
+    "(&(objectCategory=user)(description=*Pass*))",             # lab khong plant pass (xem discard.md) nhung van sinh 1644 cho V4 bat (recon bthg from attacker)
     "(&(objectCategory=computer)(operatingSystem=*Server*))"    # tim may chu
 )
 

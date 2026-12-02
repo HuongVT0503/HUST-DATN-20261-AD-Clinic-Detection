@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
     Invoke-DoctorShiftChange_4624_4625.ps1
-    Mô phỏng lưu lượng nền nghiệp vụ y tế: Y bác sĩ và điều dưỡng đăng nhập/đăng xuất đổi ca trực liên tục trên máy trạm dùng chung WS01 (tỷ lệ 5% gõ sai mật khẩu).
-    Sinh sự kiện Windows Security Event ID 4624 (Success) và 4625 (Failure) trên DC01 & WS01.
+    Sinh nhiễu nền: y bác sĩ đăng nhập đổi ca trên máy trạm chung WS01 (5% gõ sai mật khẩu),
+    tạo Event ID 4624/4625 bằng P/Invoke LogonUser (native, không giả log).
 .NOTES
     CƠ SỞ HỌC THUẬT (chi tiết + link: docs/academic_references/Noise_Generation_GHOSTS_Methodology.md):
     - Sinh lưu lượng nền hợp lệ mô phỏng hành vi người dùng để khó phân biệt với thật:
@@ -45,11 +45,8 @@ public class Win32Auth {
 "@
 Add-Type -TypeDefinition $LogonApiCode -ErrorAction SilentlyContinue
 
-# Danh sách tài khoản Y Bác sĩ, Điều dưỡng, Lễ tân tham gia đổi ca.
-# GIẢ ĐỊNH MÔ HÌNH HÓA (tham số lab, không phải số liệu quy định): máy trạm quầy tiếp đón BHYT/cấp cứu dùng
-# chung giữa các ca trực, giờ giao ca 7h/12h/17h. Rủi ro tài khoản dùng chung trong ngành y tế có CĂN CỨ chung
-# ở CISA #StopRansomware HPH (AA20-302A), còn khung giờ cụ thể là tôi tự đặt, hợp thực tế.
-# Hệ quả: 4624/4625 dồn dập -> luật brute-force dễ báo nhầm (FP), chính là tiếng ồn whitelist V4 phải xử lý.
+# Tài khoản đổi ca. Giả định lab: máy trạm dùng chung giữa các ca (khung giờ tự đặt).
+# Hệ quả: 4624/4625 dồn dập -> dễ báo nhầm brute-force (FP) mà whitelist V4 phải xử lý.
 $ShiftUsers = @()
 1..30 | ForEach-Object { $ShiftUsers += ("BS_BacSi{0:D3}" -f $_) }
 1..40 | ForEach-Object { $ShiftUsers += ("YT_YTa{0:D3}" -f $_) }

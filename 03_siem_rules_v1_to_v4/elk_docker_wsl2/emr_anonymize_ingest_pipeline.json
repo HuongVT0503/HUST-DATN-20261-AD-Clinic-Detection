@@ -8,8 +8,7 @@
     "       hosts: ['http://localhost:9200']",
     "       pipeline: 'emr-anonymize'",
     "   -> Day la cach 'goi an danh hoa trong winlogbeat config' (winlogbeat KHONG chay Python; no goi ingest pipeline).",
-    "3) Pipeline nay REDACT (thay bang token), KHONG hash. Neu can gia danh hoa co the doi chieu (hash+salt)",
-    "   thi dung anonymize_sensitive_emr_logs.py --evtx truoc khi nap (danh doi: mat anh xa ECS)."
+    "3) Pipeline nay REDACT (thay bang token). Neu can hash+salt doi chieu cho file text/CSV/JSON thi dung anonymize_sensitive_emr_logs.py."
   ],
   "processors": [
     {
