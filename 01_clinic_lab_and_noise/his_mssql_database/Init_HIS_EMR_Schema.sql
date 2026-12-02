@@ -130,8 +130,7 @@ CREATE USER [CLINIC\SVC_HIS_Database] FOR LOGIN [CLINIC\SVC_HIS_Database];
 ALTER ROLE [db_datareader] ADD MEMBER [CLINIC\SVC_HIS_Database];
 ALTER ROLE [db_datawriter] ADD MEMBER [CLINIC\SVC_HIS_Database];
 GRANT EXECUTE TO [CLINIC\SVC_HIS_Database];
--- Chốt TT13: tài khoản dịch vụ không được xóa bệnh án. Chỉ sysadmin mới bypass được DENY
--- => Kịch bản 3 buộc phải leo thang lên sysadmin-> hành vi cần bắt.
+-- Chốt TT13: chỉ sysadmin mới bypass được DENY -> Kịch bản 3 buộc phải leo thang.
 DENY DELETE ON [dbo].[HoSoBenhAn] TO [CLINIC\SVC_HIS_Database];
 GO
 
