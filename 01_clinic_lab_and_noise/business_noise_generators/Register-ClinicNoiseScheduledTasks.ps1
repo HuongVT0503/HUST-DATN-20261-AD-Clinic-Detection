@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Register-ClinicNoiseScheduledTasks.ps1
     Đăng ký 2 kịch bản sinh nhiễu nghiệp vụ phòng khám (Giao ca 4624/4625 và Đồng bộ XML BHYT)

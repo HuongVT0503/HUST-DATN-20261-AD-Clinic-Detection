@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     evasion_aes256_opsec_0x12.ps1
     Kich ban 2B (EVASION): Kerberoasting OpSec xin ve AES256 (0x12) nham vao SVC_HIS_Database.

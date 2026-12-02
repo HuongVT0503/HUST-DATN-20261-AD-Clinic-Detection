@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     06_WS01_Stage2_InitWorkstation.ps1
     Chạy trên WS01 SAU khi đã join miền. Cho phép nhóm Y Bác sĩ/Lễ tân đăng nhập,

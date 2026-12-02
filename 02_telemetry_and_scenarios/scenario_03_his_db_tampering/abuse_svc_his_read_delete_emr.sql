@@ -1,4 +1,4 @@
--- abuse_svc_his_read_delete_emr.sql - Kich ban 3, pha P2 (persistence) + P4 (doc hang loat + xoa benh an).
+﻿-- abuse_svc_his_read_delete_emr.sql - Kich ban 3, pha P2 (persistence) + P4 (doc hang loat + xoa benh an).
 -- Lab co lap. MITRE: T1078/T1098, T1005, T1485.
 -- Thu tu chay: enable_xp_cmdshell (P3) -> file nay (P2+P4) -> disable_sql_audit (P5)
 -- Phai doc/xoa khi audit con ON moi sinh 33205 lam ground truth.  tat audit truoc thi DELETE khong con dau vet de bat.

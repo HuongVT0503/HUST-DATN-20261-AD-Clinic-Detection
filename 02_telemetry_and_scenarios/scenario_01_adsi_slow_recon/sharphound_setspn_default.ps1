@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     sharphound_setspn_default.ps1
     Kich ban 1A (DEFAULT / loud): do quet Active Directory bang CHU KY cong cu mac dinh

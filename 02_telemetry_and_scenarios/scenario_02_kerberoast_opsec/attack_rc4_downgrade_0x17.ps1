@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     attack_rc4_downgrade_0x17.ps1
     Kich ban 2A (DEFAULT / loud): Kerberoasting ha cap ma hoa RC4-HMAC (0x17) nham vao

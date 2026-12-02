@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Import-ClinicADUsers.ps1
     Khởi tạo 6 OUs, 5 Security Groups, tự động điền đủ 200 dòng CSV và nạp 200 định danh

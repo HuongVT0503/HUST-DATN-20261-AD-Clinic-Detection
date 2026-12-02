@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Invoke-DoctorShiftChange_4624_4625.ps1
     Sinh nhiễu nền: y bác sĩ đăng nhập đổi ca trên máy trạm chung WS01 (5% gõ sai mật khẩu),

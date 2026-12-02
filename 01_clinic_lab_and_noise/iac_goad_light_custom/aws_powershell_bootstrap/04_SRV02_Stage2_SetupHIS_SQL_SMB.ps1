@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     04_SRV02_Stage2_SetupHIS_SQL_SMB.ps1
     Chạy trên SRV02 SAU khi đã join miền và đăng nhập lại bằng CLINIC\Administrator.

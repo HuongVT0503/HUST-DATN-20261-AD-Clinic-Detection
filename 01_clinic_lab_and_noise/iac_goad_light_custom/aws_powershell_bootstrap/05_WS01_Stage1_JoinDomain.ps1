@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     05_WS01_Stage1_JoinDomain.ps1
     Chạy trên máy WS01 (Windows Server 2022 trắng, đóng vai máy trạm phòng khám).

@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     evasion_adsi_low_and_slow_spn.ps1
     Kich ban 1B (EVASION): do quet AD "low and slow" bang [adsisearcher] .NET tich hop

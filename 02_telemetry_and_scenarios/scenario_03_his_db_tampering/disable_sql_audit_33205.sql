@@ -1,4 +1,4 @@
--- disable_sql_audit_33205.sql - Kich ban 3, pha P5: tat SQL Server Audit (anti-forensics). Lab co lap.
+﻿-- disable_sql_audit_33205.sql - Kich ban 3, pha P5: tat SQL Server Audit (anti-forensics). Lab co lap.
 -- MITRE: T1562.001. Tien de: phien da o quyen sysadmin (P2).
 -- PHAI CHAY CUOI CUNG: chinh hanh dong tat audit sinh 33205 STATE=OFF (ban ghi cuoi V4 bat);
 -- cac buoc doc/xoa truoc phai dien ra khi audit con ON moi co ground truth.

@@ -1,4 +1,4 @@
--- Init_HIS_EMR_Schema.sql
+﻿-- Init_HIS_EMR_Schema.sql
 -- Tạo HIS_ClinicDB, bảng dbo.HoSoBenhAn (50 bệnh án đã ký số theo TT13), phân quyền tối thiểu:
 --   - SVC_HIS_Database: db_datareader/writer, DENY DELETE bệnh án đã ký, KHÔNG sysadmin.
 --   - SVC_HIS_Sync: SQL Login chỉ db_datareader (cho script sinh nhiễu chạy sqlcmd -U/-P).

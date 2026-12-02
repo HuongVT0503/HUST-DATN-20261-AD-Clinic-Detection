@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Invoke-HISXmlSync_QD130_QD4750.ps1
     Mô phỏng hoạt động định kỳ hợp lệ của phần mềm HIS:

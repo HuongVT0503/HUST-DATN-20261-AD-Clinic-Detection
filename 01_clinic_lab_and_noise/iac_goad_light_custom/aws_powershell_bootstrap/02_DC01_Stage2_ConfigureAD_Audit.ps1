@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     02_DC01_Stage2_ConfigureAD_Audit.ps1
     Chạy trên DC01 SAU khi đã reboot và đăng nhập lại bằng CLINIC\Administrator.

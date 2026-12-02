@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     03_SRV02_Stage1_JoinDomain.ps1
     Chạy trên máy SRV02 (Windows Server 2022 trắng). Trỏ DNS về DC01, đổi tên -> SRV02,

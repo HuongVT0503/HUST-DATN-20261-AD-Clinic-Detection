@@ -1,4 +1,4 @@
--- Configure_SQL_Server_Audit_33205.sql
+﻿-- Configure_SQL_Server_Audit_33205.sql
 -- Bật SQL Server Audit đẩy vào Application Log (Event ID 33205), phục vụ giám sát TT13.
 -- Database Audit Specification cần SQL 2016 SP1+ (xem keep.md). Tham khảo: SQL Server Audit Records (Microsoft Learn).
 -- xem docs/customized_goad_light/keep.md

@@ -1,4 +1,4 @@
--- enable_xp_cmdshell_15457.sql - Kich ban 3, pha P3: bat xp_cmdshell. Lab co lap.
+﻿-- enable_xp_cmdshell_15457.sql - Kich ban 3, pha P3: bat xp_cmdshell. Lab co lap.
 -- Tien de: phien da o quyen sysadmin (P2, xem README.md); SVC_HIS_Database thuong se bi tu choi sp_configure.
 -- Telemetry: 15457 (moi lan sp_configure) + Sysmon 1 (sqlservr.exe sinh cmd.exe = chu ky SC3-V1).
 -- Provenance: NetSPI PowerUpSQL, Microsoft Learn, Atomic Red Team T1059.003. Xem docs/PROVENANCE_detection_rules.md.

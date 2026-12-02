@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Setup_SMB_BenhAn_Share.ps1
     Khởi tạo thư mục C:\HoSoBenhAn_XML, mở SMB Share ẩn \\SRV02\BenhAn$,

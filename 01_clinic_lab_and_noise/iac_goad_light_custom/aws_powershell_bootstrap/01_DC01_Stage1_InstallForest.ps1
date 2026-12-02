@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     01_DC01_Stage1_InstallForest.ps1
     Chạy trên máy DC01 (Windows Server 2022 trắng trên AWS EC2).
