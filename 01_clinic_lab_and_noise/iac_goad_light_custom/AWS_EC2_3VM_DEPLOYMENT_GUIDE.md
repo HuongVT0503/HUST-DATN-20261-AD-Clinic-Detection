@@ -114,6 +114,8 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\iac_goad_light
 .\01_DC01_Stage1_InstallForest.ps1      # lần 1: đổi tên DC01 + reboot. RDP lại, chạy lại -> dựng forest clinic.local, tự reboot
 .\02_DC01_Stage2_ConfigureAD_Audit.ps1  # đăng nhập CLINIC\Administrator; 200 user + telemetry 1644/4769/4624/4625 + Sysmon
 ```
+Chỉ chạy script 01 2 lần. Nếu chạy lần 3 báo `'DomainLevel' was not recognized` thì máy đã là DC rồi; kiểm tra bằng `(Get-CimInstance Win32_ComputerSystem).DomainRole` = 5 rồi sang script 02.
+
 Script 02 tạo 6 OU, 5 group, 200 định danh (2 service account, 3 IT_Admin, 60 BS, 100 YT, 35 LT).
 
 Kiểm tra:
@@ -122,6 +124,7 @@ Kiểm tra:
 Get-ADUser SVC_HIS_Database -Properties ServicePrincipalNames, KerberosEncryptionType, adminCount
 dcdiag /q ; Get-Service Sysmon64
 ```
+`dcdiag` báo `failed test DFSREvent` ngay sau khi promote là bình thường với lab 1 DC, bỏ qua được.
 
 ---
 
@@ -134,7 +137,8 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\iac_goad_light
 
 ### 4.3. Kiểm tra bắt buộc trên SRV02
 ```powershell
-# (a) Default instance trên 1433: Inst phải = NULL (SQLEXPRESS -> SPN sai cổng, cài lại /INSTANCENAME=MSSQLSERVER)
+# (a) Default instance trên 1433: Inst phải = NULL. Ra SQLEXPRESS / lỗi "Could not open a connection [2]"
+#     -> SPN sai cổng: gỡ SQLEXPRESS rồi cài lại bằng file .ini (gói choco chỉ nhận /ConfigurationFile:, xem script 04)
 sqlcmd -S localhost -E -Q "SELECT SERVERPROPERTY('InstanceName') AS Inst, SERVERPROPERTY('Edition') AS Edition, @@VERSION AS Ver;"
 
 # (b) Database Audit cần SQL 2016 SP1+. Nếu báo Msg 33075 (Granular auditing not available)

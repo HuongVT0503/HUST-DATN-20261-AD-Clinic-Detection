@@ -66,4 +66,4 @@ Mỗi pha, ghi lại mốc thời gian bắt đầu/kết thúc (dùng `SELECT S
 ## 5. Lưu ý
 
 SPN là `MSSQLSvc/SRV02.clinic.local:1433` và mọi script nối `-S localhost` / `-S SRV02.clinic.local`, tức giả định SQL là DEFAULT instance trên cổng 1433. Nhưng `choco install sql-server-express` mặc định cài instance TÊN `SQLEXPRESS` (cổng động, không phải 1433). Nếu để vậy thì SPN sai cổng và sqlcmd không tìm thấy instance. 
--> params choco ở 04_SRV02_Stage2_SetupHIS_SQL_SMB.ps1 và provisioning_clinic.yml đã thêm /INSTANCENAME=MSSQLSERVER để cài default instance trên cổng 1433, khớp SPN MSSQLSvc/...:1433.
+-> Gói choco `sql-server-express` chỉ nhận tham số `/ConfigurationFile:` (bỏ qua `/INSTANCENAME=...` truyền qua --params). Vì vậy 04_SRV02_Stage2_SetupHIS_SQL_SMB.ps1 và provisioning_clinic.yml sinh file `C:\Tools\sql_default_instance.ini` (INSTANCENAME=MSSQLSERVER, Mixed Mode, TCP) rồi truyền qua `/ConfigurationFile:` để cài default instance trên cổng 1433, khớp SPN MSSQLSvc/...:1433.

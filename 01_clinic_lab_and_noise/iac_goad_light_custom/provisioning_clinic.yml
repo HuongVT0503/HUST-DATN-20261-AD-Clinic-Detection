@@ -135,7 +135,17 @@
         if (-not (Get-Command choco -ErrorAction SilentlyContinue)) {
             iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
         }
-        choco install sql-server-express -y --params="'/SECURITYMODE=SQL /SAPWD=Password123! /TCPENABLED=1 /INSTANCENAME=MSSQLSERVER'"
+        # Gói choco chỉ nhận /ConfigurationFile: -> dùng .ini để cài DEFAULT instance MSSQLSERVER (cổng 1433)
+        New-Item -Path "C:\Tools" -ItemType Directory -Force | Out-Null
+        $SqlIni = "C:\Tools\sql_default_instance.ini"
+        @(
+          '[OPTIONS]', 'ACTION="Install"', 'FEATURES=SQLENGINE',
+          'INSTANCENAME="MSSQLSERVER"', 'INSTANCEID="MSSQLSERVER"',
+          'SECURITYMODE="SQL"', 'SAPWD="Password123!"', 'TCPENABLED="1"',
+          'SQLSYSADMINACCOUNTS="BUILTIN\Administrators"',
+          'IACCEPTSQLSERVERLICENSETERMS="True"', 'QUIET="True"', 'UPDATEENABLED="False"'
+        ) | Set-Content -Path $SqlIni -Encoding ASCII
+        choco install sql-server-express -y --params="'/ConfigurationFile:$SqlIni'"
         choco install sqlserver-cmdlineutils -y
         New-NetFirewallRule -DisplayName "Allow_MSSQL_1433" -Direction Inbound -Protocol TCP -LocalPort 1433 -Action Allow -ErrorAction SilentlyContinue
 

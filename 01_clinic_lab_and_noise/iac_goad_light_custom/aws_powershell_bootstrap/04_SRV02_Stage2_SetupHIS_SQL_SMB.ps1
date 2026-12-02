@@ -31,13 +31,32 @@ if (-not (Get-Command choco -ErrorAction SilentlyContinue)) {
 $SmbScript = Join-Path $RepoRoot "01_clinic_lab_and_noise\his_mssql_database\Setup_SMB_BenhAn_Share.ps1"
 powershell.exe -ExecutionPolicy Bypass -File $SmbScript
 
-# 4. Cài MS SQL Server Express ở chế độ Mixed Mode, bật TCP/IP cổng 1433
-# Cai DEFAULT instance MSSQLSERVER tren cong 1433 de khop SPN MSSQLSvc/SRV02.clinic.local:1433.
-choco install sql-server-express -y --params="'/SECURITYMODE=SQL /SAPWD=Password123! /TCPENABLED=1 /INSTANCENAME=MSSQLSERVER'"
+# 4. Cài MS SQL Server Express: DEFAULT instance MSSQLSERVER, Mixed Mode, TCP 1433
+#    (khớp SPN MSSQLSvc/SRV02.clinic.local:1433 cho Kịch bản 2).
+#    Gói choco chỉ nhận /ConfigurationFile: (bỏ qua /INSTANCENAME...) -> phải dùng file .ini, k có thì nó cài mặc định instance SQLEXPRESS.
+New-Item -Path "C:\Tools" -ItemType Directory -Force | Out-Null
+$SqlIni = "C:\Tools\sql_default_instance.ini"
+@"
+[OPTIONS]
+ACTION="Install"
+FEATURES=SQLENGINE
+INSTANCENAME="MSSQLSERVER"
+INSTANCEID="MSSQLSERVER"
+SECURITYMODE="SQL"
+SAPWD="Password123!"
+TCPENABLED="1"
+SQLSYSADMINACCOUNTS="BUILTIN\Administrators"
+IACCEPTSQLSERVERLICENSETERMS="True"
+QUIET="True"
+UPDATEENABLED="False"
+"@ | Set-Content -Path $SqlIni -Encoding ASCII
+choco install sql-server-express -y --params="'/ConfigurationFile:$SqlIni'"
 choco install sqlserver-cmdlineutils -y
+# Nạp lại PATH để session hiện tại thấy sqlcmd vừa cài (không cần mở PowerShell mới)
+$env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
 New-NetFirewallRule -DisplayName "Allow_MSSQL_1433" -Direction Inbound -Protocol TCP -LocalPort 1433 -Action Allow -ErrorAction SilentlyContinue
 
-# 5. Nạp lược đồ CSDL và bật SQL Server Audit (dùng Windows auth -E, Administrator là sysadmin mặc định)
+# 5. Nạp schema CSDL và bật SQL Server Audit (dùng Windows auth -E, Administrator là sysadmin mặc định)
 $SchemaScript = Join-Path $RepoRoot "01_clinic_lab_and_noise\his_mssql_database\Init_HIS_EMR_Schema.sql"
 $AuditScript  = Join-Path $RepoRoot "01_clinic_lab_and_noise\his_mssql_database\Configure_SQL_Server_Audit_33205.sql"
 sqlcmd -S localhost -E -i $SchemaScript
