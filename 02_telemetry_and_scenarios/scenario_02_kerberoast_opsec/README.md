@@ -16,7 +16,10 @@ Chú ý: khoảng cách giữa 2A và 2B cho thấy điểm yếu nằm ở LU�
 
 ## Cách lấy Rubeus.exe (dependency ngoài)
 
-1. Tải release hoặc tự build từ `https://github.com/GhostPack/Rubeus`.
+1. Lấy `Rubeus.exe`: tự build từ source `https://github.com/GhostPack/Rubeus`, hoặc tải bản precompiled (nhanh hơn) từ `https://github.com/r3motecontrol/Ghostpack-CompiledBinaries` (file `Rubeus.exe` ở thư mục gốc nhánh `master`, ~436 KB):
+   ```powershell
+   Invoke-WebRequest -Uri "https://github.com/r3motecontrol/Ghostpack-CompiledBinaries/raw/master/Rubeus.exe" -OutFile "C:\Tools\Rubeus.exe"
+   ```
 2. Trước khi copy vào máy, chạy `Add-MpPreference -ExclusionPath "C:\Tools"` (các script bootstrap đã làm). Defender gắn cờ Rubeus là hacktool, đây là hành vi đúng của Defender, không phải lỗi.
 3. Đặt `Rubeus.exe` vào `C:\Tools\`. Nếu không có file, `attack_rc4_downgrade_0x17.ps1` sẽ cảnh báo và bỏ qua pha 2A (vẫn chạy được 2B).
 
