@@ -20,16 +20,28 @@
 ## 0c. Bắt buộc trước khi dựng
 1. **SQL phải Mixed Mode** (`/SECURITYMODE=SQL`): script 04 đã đặt sẵn. Thiếu thì không tạo được SQL Login `SVC_HIS_Sync`.
 2. **Thứ tự cố định:** DC01 lên trước (01->02), rồi SRV02/WS01 mới join được (03/04, 05/06).
-3. **`sysmon_clinic_config.xml` và `Enable-LDAP-1644-Diagnostics.reg` không rỗng.
+3. **`sysmon_clinic_config.xml` và `Enable-LDAP-1644-Diagnostics.reg` không rỗng.**
 4. Chạy 6 script đúng máy đúng thứ tự (các mục 3–5).
 
 ---
 
 ## 1. Tài khoản AWS và mạng
 
+### 1.0. Kiểm tra tài khoản trước khi launch
+- Chọn region **Asia Pacific (Singapore) `ap-southeast-1`** (key pair, SG, quota đều theo region).
+- **Thẻ thanh toán** còn hiệu lực. Windows t3.medium không thuộc Free Tier: ~0.0712 USD/giờ/máy (giá Console hiện lúc launch) -> 3 máy ~0.21 USD/giờ, chưa tính EBS.
+- **vCPU quota:** *Service Quotas -> Amazon EC2 ->* `Running On-Demand Standard (A, C, D, H, I, M, R, T, Z) instances`. Cột *Applied account-level quota value* phải **≥ 6** (3 × 2 vCPU).
+
+### 1.0b. Key pair
+- *Create key pair*: Name `clinic-lab-key`, type **RSA** (Windows chỉ giải mã password bằng RSA), format **`.pem`**.
+- File `.pem` tải về đúng 1 lần, mất là không lấy lại được.
+
 ### 1.1. Security Group `SG-Clinic-Lab-Internal`
-- Region `ap-southeast-1` (Singapore).
-- Inbound: `RDP 3389/TCP` ← **My IP**; rồi thêm `All traffic` ← **chính Security Group này** (self-referencing, cho 3 máy nói chuyện đủ cổng AD/DNS/Kerberos/SMB445/MSSQL1433 nội bộ).
+- Region `ap-southeast-1` (Singapore). VPC: VPC **default** (`172.31.0.0/16`).
+- Phải làm 2 lượt vì lúc tạo SG chưa tồn tại nên chưa tự trỏ chính nó được:
+  1. *Create security group*: Inbound `RDP 3389/TCP`, Source type **My IP** (AWS tự điền IP public dạng `x.x.x.x/32`). Outbound giữ mặc định All -> `0.0.0.0/0` (để máy tải SQL/Sysmon).
+  2. Mở SG vừa tạo -> Add rule: `All traffic`, Source `Custom` -> chọn chính `sg-...` của `SG-Clinic-Lab-Internal` (self-referencing, cho 3 máy nói chuyện đủ cổng AD/DNS/Kerberos/SMB445/MSSQL1433 nội bộ).
+- Đổi mạng/VPN/modem cấp IP mới -> RDP không vào được -> sửa lại rule RDP, Source = My IP. Tắt VPN trước khi chọn My IP.
 
 ### 1.2. Ghim Private IP tĩnh (fix lỗ hổng tái lập)
 
@@ -43,6 +55,8 @@ Bộ luật V4 và KQL **hardcode SRV02 = `172.31.10.22`** để whitelist. Nế
 | SRV02 | `172.31.10.22` |
 | WS01 | `172.31.10.30` |
 
+> **Tìm subnet `172.31.0.0/20`:** VPC default có 3 subnet (`172.31.0.0/20`, `172.31.16.0/20`, `172.31.32.0/20`), mỗi cái 1 AZ. AZ nào chứa `172.31.0.0/20` **khác nhau theo từng tài khoản**, nên phải xem cột *IPv4 CIDR*, không đoán theo tên AZ. Ghi lại Subnet ID, dùng cho cả 3 máy.
+>
 > IP phải thuộc đúng subnet đã chọn và chưa bị dùng. Nếu subnet của lab khác `172.31.0.0/20`, chọn 3 IP hợp lệ trong subnet đó rồi **sửa** mọi chỗ `172.31.10.22` (xem §1.3 và các file luật V4/KQL).
 
 **Cách B — IP ngẫu nhiên rồi sửa luật.** Ghi lại 3 IP được cấp, sửa IP SRV02 trong
@@ -52,14 +66,30 @@ Bộ luật V4 và KQL **hardcode SRV02 = `172.31.10.22`** để whitelist. Nế
 Whitelist V4 neo theo **IP tĩnh máy chủ HIS** + **tài khoản dịch vụ đồng bộ BHYT**. Khi áp cho phòng khám thật: chạy baseline 7 ngày (xem `Clinic_IT_Morning_Review_Playbook.md` Bước 0), xác định đúng 2 giá trị đó, điền vào trường `IpAddress`/`SubjectUserName`/`source.ip` trong 3 file luật V4 + file KQL.
 
 ### 1.4. Launch 3 máy
-- AMI **Windows Server 2022 Base** (64-bit); `t3.medium` (2vCPU/4GB); `35 GiB gp3`; cùng 1 subnet/AZ.
-- Key pair `clinic-lab-key.pem`. Auto-assign public IP = Enable.
-- Name tag: `DC01`, `SRV02`, `WS01`. Sau `Running` ~4 phút: Connect -> Get password (nạp `.pem`).
+*EC2 -> Instances -> Launch instances*, điền từ trên xuống:
+1. **Name:** `DC01` / `SRV02` / `WS01`.
+2. **AMI:** *Quick Start -> Windows ->* **Microsoft Windows Server 2022 Base** (64-bit x86). Không chọn bản *Core* hay *with SQL Server* (SQL do script 04 tự cài trên SRV02).
+3. **Instance type:** `t3.medium` (2 vCPU / 4 GiB).
+4. **Key pair:** `clinic-lab-key`.
+5. **Network settings -> Edit:** VPC default; Subnet = subnet `172.31.0.0/20`; Auto-assign public IP = **Enable**; Firewall = *Select existing security group* -> `SG-Clinic-Lab-Internal`. Mở *Advanced network configuration* -> **Primary IP** theo bảng §1.2.
+6. **Storage:** `35` GiB `gp3`.
+7. *Advanced details* để nguyên -> Number of instances `1` -> **Launch instance**.
+
+Máy 2, 3: làm như trên nhưng đổi tên và IP.
+
+**Kiểm tra sau launch:** Private IPv4 addresses phải đúng `.10 / .22 / .30`; cùng subnet; SG đúng. Public IPv4 **đổi mỗi lần Stop/Start** (không có Elastic IP), nên luôn lấy lại trên Console trước khi RDP. Credit specification mặc định của t3 là `unlimited` (chạy CPU cao lâu có thể phát sinh phí ngoài giá giờ).
+
+### 1.5. Lấy password + RDP
+Đợi *Status check* = **3/3 checks passed** (~4–5 phút sau Running).
+1. Tick máy -> **Connect** -> tab **RDP (Remote Desktop Protocol)** -> **Get password** -> *Upload private key file* (`clinic-lab-key.pem`) -> **Decrypt password**. Username `Administrator`.
+2. **Download remote desktop file** -> mở `.rdp` -> Connect -> dán password -> cảnh báo certificate chọn **Yes**.
+3. Cả 3 máy dùng chung 1 file `.pem`, nhưng mỗi máy 1 password riêng. Password AWS hết dùng khi: DC01 chạy script 01 (đổi Administrator thành `P@ssw0rd123!`); SRV02/WS01 join domain (script 03/05). Sau đó đăng nhập `CLINIC\Administrator` / `P@ssw0rd123!`.
+4. Hostname mặc định dạng `EC2AMAZ-xxxx` là bình thường; script 01/03/05 tự đổi thành DC01/SRV02/WS01. Kiểm tra nhanh: `ipconfig` phải ra đúng IP §1.2, mask `255.255.240.0`.
 
 ---
 
 ## 2. Đưa mã nguồn lên cả 3 máy
-RDP vào từng máy, PowerShell (Admin):
+RDP vào từng máy, mở **Windows PowerShell 64-bit** (Start -> `Windows PowerShell`, KHÔNG chọn bản `(x86)` hay ISE), Run as administrator. Bản x86 thiếu module ServerManager nên `Install-WindowsFeature` sẽ báo *not recognized*.
 ```powershell
 Set-ExecutionPolicy Bypass -Scope Process -Force
 [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
@@ -67,18 +97,24 @@ New-Item -Path "C:\Tools" -ItemType Directory -Force | Out-Null
 Add-MpPreference -ExclusionPath "C:\Tools"
 Add-MpPreference -ExclusionPath "C:\HUST-DATN-20261-AD-Clinic-Detection"
 ```
-Đưa repo vào `C:\HUST-DATN-20261-AD-Clinic-Detection` (git clone hoặc Ctrl+C/V qua RDP).
+Tải repo vào `C:\HUST-DATN-20261-AD-Clinic-Detection`.
+```powershell
+$u = "https://github.com/HuongVT0503/HUST-DATN-20261-AD-Clinic-Detection/archive/refs/heads/main.zip"
+Invoke-WebRequest $u -OutFile C:\repo.zip -UseBasicParsing
+Expand-Archive C:\repo.zip -DestinationPath C:\ -Force
+Rename-Item C:\HUST-DATN-20261-AD-Clinic-Detection-main HUST-DATN-20261-AD-Clinic-Detection
+```
+WS01 cần thêm `Rubeus.exe` (GhostPack, repo không kèm) trong `C:\Tools`.
 
 ---
 
 ## 3. DC01 — Domain Controller
 ```powershell
 cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\iac_goad_light_custom\aws_powershell_bootstrap
-.\01_DC01_Stage1_InstallForest.ps1      # tạo forest clinic.local, tự reboot -> RDP lại CLINIC\Administrator
-.\02_DC01_Stage2_ConfigureAD_Audit.ps1  # 200 user + telemetry 1644/4769/4624/4625 + Sysmon
+.\01_DC01_Stage1_InstallForest.ps1      # lần 1: đổi tên DC01 + reboot. RDP lại, chạy lại -> dựng forest clinic.local, tự reboot
+.\02_DC01_Stage2_ConfigureAD_Audit.ps1  # đăng nhập CLINIC\Administrator; 200 user + telemetry 1644/4769/4624/4625 + Sysmon
 ```
-Script 02 tạo: 6 OU, 5 group, và **200 định danh** = 2 service account + **3 IT_Admin (IT_Admin01–03)**
-+ 60 BS + 100 YT + 35 LT. (Lưu ý: 3 IT_Admin, không phải 2.)
+Script 02 tạo 6 OU, 5 group, 200 định danh (2 service account, 3 IT_Admin, 60 BS, 100 YT, 35 LT).
 
 Kiểm tra:
 ```powershell
@@ -93,32 +129,27 @@ dcdiag /q ; Get-Service Sysmon64
 ```powershell
 cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\iac_goad_light_custom\aws_powershell_bootstrap
 .\03_SRV02_Stage1_JoinDomain.ps1 -DC01PrivateIP "172.31.10.10"   # join, tự reboot
-.\04_SRV02_Stage2_SetupHIS_SQL_SMB.ps1                            # SMB + SQL + Audit + Sysmon
+.\04_SRV02_Stage2_SetupHIS_SQL_SMB.ps1                            # SMB + SQL Express + Audit + Sysmon
 ```
 
-### 4.3. KIỂM TRA BẮT BUỘC trên SRV02
+### 4.3. Kiểm tra bắt buộc trên SRV02
 ```powershell
-# (a) Default instance trên 1433?
+# (a) Default instance trên 1433: Inst phải = NULL (SQLEXPRESS -> SPN sai cổng, cài lại /INSTANCENAME=MSSQLSERVER)
 sqlcmd -S localhost -E -Q "SELECT SERVERPROPERTY('InstanceName') AS Inst, SERVERPROPERTY('Edition') AS Edition, @@VERSION AS Ver;"
-#   Inst = NULL. Nếu = 'SQLEXPRESS' -> SPN sai cổng, cài lại với /INSTANCENAME=MSSQLSERVER.
 
-# (b) Edition đủ mới cho Database Audit Specification?
-#   Mọi edition hỗ trợ SERVER audit; DATABASE audit chỉ chạy từ SQL Server 2016 SP1 trở lên
-#   Express 2019/2022 (choco cài) là đủ. Nếu tạo Database Audit Spec báo:
-#       Msg 33075: Granular auditing is not available in this edition of SQL Server
-#   -> ĐỔI sang SQL Server Developer Edition (miễn phí lab) rồi nạp lại schema + audit
+# (b) Database Audit cần SQL 2016 SP1+. Nếu báo Msg 33075 (Granular auditing not available)
+#     -> đổi sang SQL Server Developer Edition rồi nạp lại schema + audit.
 
-# (c) Audit đang bật?
+# (c) Audit đang bật: cả 3 phải is_state_enabled = 1
 sqlcmd -S localhost -E -Q "SELECT name,is_state_enabled FROM sys.server_audits;"
 sqlcmd -S localhost -E -Q "SELECT name,is_state_enabled FROM sys.server_audit_specifications;"
 sqlcmd -S localhost -E -d HIS_ClinicDB -Q "SELECT name,is_state_enabled FROM sys.database_audit_specifications;"
-#   Cả 3 phải is_state_enabled = 1.
 
-# (d) 50 bệnh án mẫu? (e) Firewall + share?
+# (d) 50 bệnh án mẫu  (e) Firewall + share
 sqlcmd -S localhost -E -d HIS_ClinicDB -Q "SELECT COUNT(*) FROM dbo.HoSoBenhAn;"
 Get-NetFirewallRule -DisplayName "Allow_MSSQL_1433"; Get-SmbShare -Name "BenhAn$"
 ```
-> Nếu (c) rỗng/0 -> **dừng và sửa**: toàn bộ telemetry 33205 của Kịch bản 3 phụ thuộc vào đây
+> (c) rỗng hoặc 0 -> dừng và sửa: toàn bộ 33205 của Kịch bản 3 phụ thuộc vào đây.
 
 ---
 
@@ -132,14 +163,12 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\iac_goad_light
 ---
 
 ## 6. Sinh nhiễu (chạy TRƯỚC khi tấn công; để song song ~30–60 phút)
-Quy tắc đặt máy (whitelist V4 dựa vào IP nguồn):
+Whitelist V4 dựa vào IP nguồn, nên đặt đúng máy:
 - Nhiễu **giao ca** (4624/4625) -> **WS01**.
-- Nhiễu **đồng bộ HIS** (1644/33205/5140) -> **SRV02**, dưới `SVC_HIS_Sync` (để 1644 mang IP SRV02).
+- Nhiễu **đồng bộ HIS** (1644/33205/5140) -> **SRV02**, dưới `SVC_HIS_Sync`.
 ```powershell
-# WS01:
+# Chạy trên cả WS01 và SRV02 (script tự nhận máy):
 cd ...\business_noise_generators ; .\Register-ClinicNoiseScheduledTasks.ps1
-# SRV02:
-cd ...\business_noise_generators ; .\Register-ClinicNoiseScheduledTasks.ps1   # tự nhận SRV02 -> task sync dưới SVC_HIS_Sync
 ```
 > Task sync lỗi khởi động -> cấp *Log on as a batch job* cho `SVC_HIS_Sync` (`secpol.msc`).
 
@@ -158,10 +187,10 @@ cd ...\scenario_02_kerberoast_opsec
 .\attack_rc4_downgrade_0x17.ps1      # 2A - cần Rubeus.exe trong C:\Tools
 .\evasion_aes256_opsec_0x12.ps1      # 2B - .NET native
 ```
-### 7.3 Kịch bản 3 (leo quyền P2 trên SRV02, rồi P3->P4->P5)
+### 7.3 Kịch bản 3 (SRV02: P2 leo quyền, rồi P3->P4->P5)
 `SVC_HIS_Database` là Windows login -> dùng `runas /netonly`, không `-U/-P`.
 ```powershell
-# P2 trên SRV02 (quyền local-admin của SVC_HIS_Database):
+# P2 (quyền local-admin của SVC_HIS_Database):
 net stop MSSQLSERVER ; net start MSSQLSERVER /m
 sqlcmd -S localhost -E -Q "ALTER SERVER ROLE sysadmin ADD MEMBER [CLINIC\SVC_HIS_Database];"
 net stop MSSQLSERVER ; net start MSSQLSERVER
@@ -203,7 +232,7 @@ Có `SubjectUserName`/`User` -> whitelist SC1-V4 theo danh tính + IP. Chỉ có
 ---
 
 ## 9. Hủy hạ tầng
-EC2 -> chọn 3 máy -> Instance state -> **Terminate**.
+Xác nhận đủ 8 `.evtx` + 2 ground truth đọc được, rồi EC2 -> chọn 3 máy -> Instance state -> **Terminate**.
 
 ---
 
@@ -223,4 +252,4 @@ Xem `04_evaluation_and_datasets/REPLAY_RUNBOOK.md` (bật ELK, nạp `.evtx`, ch
 | 15457 | Application | SRV02 | SC3-P3 (xp_cmdshell) |
 | 33205 | Application | SRV02 | SC3 (role-change, SELECT/DELETE, tắt audit) |
 
-Dòng nào không có `.evtx` tương ứng ở §8 -> xuất thiếu
+Dòng nào không có `.evtx` tương ứng ở §8 -> xuất thiếu.

@@ -19,10 +19,13 @@ Write-Host "[*] [DC01 - Stage 1] Bắt đầu dựng Domain Controller cho miề
 # 1. Đặt lại mật khẩu Administrator để thống nhất mật khẩu miền (dùng cho bước join domain)
 net user Administrator $AdminPass | Out-Null
 
-# 2. Đổi hostname thành DC01 (nếu chưa đúng thì đổi, lần chạy này chưa reboot ngay, nhưng Install-ADDSForest sẽ reboot máy sau khi xong)
+# 2. Đổi hostname thành DC01. Install-ADDSForest từ chối chạy khi còn "Name change pending"-> reboot ngay r chạy lại script này (lần 2 bỏ qua bước đổi tên)
 if ($env:COMPUTERNAME -ne "DC01") {
     Rename-Computer -NewName "DC01" -Force
-    Write-Host "[+] Đã đổi hostname thành DC01." -ForegroundColor Green
+    Write-Host "[+] Đã đổi hostname thành DC01. Máy reboot sau 10 giây; RDP lại (Administrator / $AdminPass) rồi CHẠY LẠI script này." -ForegroundColor Yellow
+    Start-Sleep -Seconds 10
+    Restart-Computer -Force
+    exit
 }
 
 # 3. Cài feature AD DS kèm công cụ quản trị
