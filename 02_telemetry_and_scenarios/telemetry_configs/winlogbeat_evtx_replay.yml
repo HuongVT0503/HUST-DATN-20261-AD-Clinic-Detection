@@ -8,6 +8,10 @@ winlogbeat.event_logs:
   - name: ${EVTX_FILE}
     no_more_events: stop
 
+# Theo mau chinh thuc "Reading from .evtx" cua Elastic: registry rieng, cho ghi xong roi moi thoat.
+winlogbeat.shutdown_timeout: 30s
+winlogbeat.registry_file: evtx-registry.yml
+
 setup.ilm.enabled: false
 setup.template.name: "winlogbeat-clinic-replay"
 setup.template.pattern: "winlogbeat-clinic-replay-*"
@@ -17,10 +21,11 @@ setup.template.settings:
 output.elasticsearch:
   hosts: ["http://localhost:9200"]
   index: "winlogbeat-clinic-replay-%{+yyyy.MM.dd}"
-  # An danh hoa ngay khi nap: ES chay pipeline 'emr-anonymize' (redact CCCD/BHYT/ten) truoc khi luu,
-  # van giu truong ECS cho luat KQL. Tao pipeline truoc (xem log_anonymizer/README.md).
-  
-  # Bo comment dong duoi khi da PUT pipeline:
+  # BAT BUOC: routing pipeline cua Winlogbeat 8 tach Sysmon/Security ra truong ECS
+  # (process.command_line, process.parent.name, source.ip...). Thieu dong nay -> luat V1 SC1/SC3 = 0 hit.
+  # Pipeline nay tu cai khi Winlogbeat ket noi ES lan dau (hoac: winlogbeat.exe setup --pipelines).
+  pipeline: "winlogbeat-%{[agent.version]}-routing"
+  # Tuy chon an danh khi nap: thay dong tren bang dong duoi (emr-anonymize tu goi tiep routing pipeline).
   # pipeline: "emr-anonymize"
 
 processors:

@@ -14,19 +14,20 @@ docker compose up -d
 # đợi ~1 phút: http://localhost:9200 (JSON) và http://localhost:5601 (Kibana)
 ```
 
-## 2. (Khuyến nghị) Tạo ingest pipeline ẩn danh
+## 2. (Tùy chọn) Ẩn danh ngay khi nạp
+Không bắt buộc cho phân tích nội bộ (dữ liệu bệnh nhân là giả lập). Nếu bật: PUT pipeline `emr-anonymize` (bỏ các khóa `_comment_*`), rồi trong `winlogbeat_evtx_replay.yml` đổi dòng `pipeline:` sang `"emr-anonymize"`. Pipeline này gọi tiếp `winlogbeat-8.12.2-routing` ở cuối nên vẫn giữ trường ECS.
 ```bash
-# Bỏ các khóa _comment_* trước khi PUT
-curl -X PUT "http://localhost:9200/_ingest/pipeline/emr-anonymize" \
-  -H 'Content-Type: application/json' \
-  --data-binary @elk_docker_wsl2/emr_anonymize_ingest_pipeline.json
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));[d.pop(k) for k in list(d) if k.startswith('_comment')];print(json.dumps(d))" \
+  elk_docker_wsl2/emr_anonymize_ingest_pipeline.json \
+| curl -X PUT "http://localhost:9200/_ingest/pipeline/emr-anonymize" -H 'Content-Type: application/json' --data-binary @-
 ```
-Trong `winlogbeat_evtx_replay.yml`, thêm `pipeline: "emr-anonymize"` dưới `output.elasticsearch`.
 
 ## 3. Nạp từng `.evtx` (deterministic replay)
-Chạy winlogbeat một lần cho MỖI file `.evtx` (đọc tĩnh, xong thì dừng):
+Winlogbeat đọc `.evtx` qua Windows Event Log API nên **chạy `winlogbeat.exe` trên Windows** (ES trong WSL2 vẫn gọi được qua `localhost:9200`). Config dùng routing pipeline `winlogbeat-%{[agent.version]}-routing` (bắt buộc, thiếu thì không có `process.command_line`/`process.parent.name` → luật Sysmon 0 hit).
 ```powershell
-# Ví dụ trên Windows (hoặc winlogbeat Linux đọc file đã copy sang WSL):
+# Chạy 1 lần để cài sẵn ingest pipeline của Winlogbeat vào ES:
+.\winlogbeat.exe setup --pipelines -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\dc01_sysmon.evtx"
+# Mỗi .evtx chạy 1 lần (đọc tĩnh, hết file tự dừng):
 .\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\dc01_directory_service_1644.evtx"
 .\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\dc01_security_4769_4624_4625.evtx"
 .\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\dc01_sysmon.evtx"
@@ -36,38 +37,46 @@ Chạy winlogbeat một lần cho MỖI file `.evtx` (đọc tĩnh, xong thì d�
 .\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\ws01_security.evtx"
 .\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\ws01_sysmon_setspn.evtx"
 ```
+Nạp lại từ đầu: xóa index `winlogbeat-clinic-replay-*` + file `evtx-registry.yml` (registry nhớ vị trí đã đọc).
 
 ## 4. Xác nhận log đã vào index
 ```bash
-curl "http://localhost:9200/_cat/indices/winlogbeat-clinic-replay-*?v"        # docs.count > 0
-curl "http://localhost:9200/winlogbeat-clinic-replay-*/_count?q=event.code:1644"
-curl "http://localhost:9200/winlogbeat-clinic-replay-*/_count?q=event.code:33205"
-curl "http://localhost:9200/winlogbeat-clinic-replay-*/_count?q=event.code:1"   # Sysmon - phai > 0
+curl "http://localhost:9200/winlogbeat-clinic-replay-*/_count"
+for c in 1 1644 4769 4624 4625 5140 5145 33205 15457; do
+  echo -n "$c: "; curl -s "http://localhost:9200/winlogbeat-clinic-replay-*/_count?q=event.code:$c"; echo
+done
+curl -s "http://localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:process.command_line"   # >0 = routing pipeline chạy đúng
 ```
 Nếu một `event.code` kỳ vọng = 0 -> đã xuất thiếu `.evtx` đó (quay lại mục 8 guide).
 
-## 5. Import saved queries + chạy V1->V4
-1. Kibana -> Stack Management -> Saved Objects -> Import `kql_queries/elastic_kibana_saved_queries.ndjson`.
-2. Discover -> chọn index pattern `winlogbeat-clinic-replay-*` -> mở từng saved query -> đếm số hit.
-3. **V3 (ngưỡng):** tạo Elastic Threshold rule theo `README_sigma_kql_mapping.md`, HOẶC để script đánh giá áp ngưỡng khi gán nhãn.
-4. Xuất kết quả mỗi phiên bản ra CSV (Discover -> Share -> CSV, hoặc Reporting) vào `04_evaluation_and_datasets/alerts_exported_csv/alerts_iteration_v{1,2,3,4}.csv`. Mỗi CSV cần ít nhất 1 cột thời gian (`@timestamp`); thêm cột `scenario` để khớp đúng nhóm kịch bản.
+## 5. Chạy V1->V4, xuất cảnh báo ra CSV
+1. Kibana -> Stack Management -> **Advanced Settings**: `dateFormat:tz` = `UTC`, `dateFormat` = `YYYY-MM-DDTHH:mm:ss.SSSZ` (để cột `@timestamp` trong CSV là ISO UTC, khớp ground truth).
+2. Stack Management -> **Data Views** -> tạo `winlogbeat-clinic-replay-*` (time field `@timestamp`).
+3. Stack Management -> **Saved Objects** -> Import `kql_queries/elastic_kibana_saved_queries.ndjson`.
+4. Discover -> data view trên -> khoảng thời gian phủ hết dataset -> thêm cột: `event.code`, `winlog.computer_name`, `source.ip`, `winlog.event_data.SubjectUserName`, `winlog.event_data.TargetUserName`, `winlog.event_data.ServiceName`, `winlog.event_data.TicketEncryptionType`, `process.command_line`, `message`.
+5. Mở lần lượt 12 saved query -> ghi số hit -> Share -> **CSV Reports** -> tải về, đặt tên `alerts_v{1..4}_sc{1..3}.csv` trong `alerts_exported_csv/`. Mỗi dòng = 1 cảnh báo (V1/V2/V4).
+6. **V3:** saved query V3 chỉ lọc nền; ngưỡng áp trong script ở mục 6 (`--threshold/--window/--group-col`). Không dùng Elastic Threshold rule vì Alerting cần bật security, và rule chỉ chạy trên dữ liệu "now", không quét log replay quá khứ.
 
 ## 6. Gán nhãn + tính số + vẽ
 ```bash
 cd ../notebooks_and_scripts
-# chuyển ground_truth_sql.log -> CSV 'timestamp,scenario,phase' (vd SC3-P4,START,<SYSDATETIME>) rồi:
-for V in v1 v2 v3 v4; do
-  python3 -I label_alerts_from_ground_truth.py \
-    --alerts ../alerts_exported_csv/alerts_iteration_${V}.csv --force-version ${V^^} \
-    --ground-truth ground_truth.csv ground_truth_sql.csv \
-    --out ../alerts_exported_csv/${V}_labeled.csv
-done
-python3 -I calculate_confusion_matrix.py \
-  --labeled ../alerts_exported_csv/v1_labeled.csv ../alerts_exported_csv/v2_labeled.csv \
-            ../alerts_exported_csv/v3_labeled.csv ../alerts_exported_csv/v4_labeled.csv \
+# ground_truth.csv (WS01) không có header -> script tự nhận. ground_truth_sql.log -> chuyển tay thành CSV
+# 'timestamp,scenario,phase' (vd 2026-12-09T15:20:01+00:00,SC3-P4,START), lưu ground_truth_sql.csv.
+GT="../evtx_master_datasets/ground_truth.csv ../evtx_master_datasets/ground_truth_sql.csv"
+for V in v1 v2 v4; do for S in 1 2 3; do
+  python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_${V}_sc${S}.csv \
+    --force-version ${V^^} --scenario SC${S} --match-scenario --ground-truth $GT \
+    --out ../alerts_exported_csv/${V}_sc${S}_labeled.csv
+done; done
+# V3: N/T là số đã tune từ baseline (ghi rõ lý do trong quyển), cột group theo file luật V3
+python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc1.csv --force-version V3 --scenario SC1 --match-scenario \
+  --threshold <N1> --window <T1> --group-col source.ip --ground-truth $GT --out ../alerts_exported_csv/v3_sc1_labeled.csv
+#   ... tương tự SC2 (--group-col winlog.event_data.TargetUserName), SC3 (cột danh tính của 33205)
+python3 -I calculate_confusion_matrix.py --labeled ../alerts_exported_csv/v*_sc*_labeled.csv \
   --scenario-list SC1 SC2 SC3 --out metrics_summary.csv
 python3 -I plot_precision_recall_tradeoff.py --metrics metrics_summary.csv --outdir ../figures
 ```
+`--match-scenario`: cảnh báo của luật SC1 chỉ được tính TP nếu rơi vào khoảng SC1 (tránh ăn may vào khoảng SC2/SC3).
 `metrics_summary.csv` + 2 ảnh trong `figures/` là số liệu thật (Chương Kết quả).
 
 ## 7. Giải phóng RAM

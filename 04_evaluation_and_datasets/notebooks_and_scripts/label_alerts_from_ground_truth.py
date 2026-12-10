@@ -25,6 +25,12 @@ Vi du:
       --alerts alerts_iteration_v1.csv --force-version V1 \
       --ground-truth ground_truth.csv ground_truth_sql.csv \
       --out alerts_iteration_v1_labeled.csv
+
+  V3 (ap nguong trong script, vd SC1 >= 50 su kien 1644 / 1 phut / source.ip):
+  python3 -I label_alerts_from_ground_truth.py \
+      --alerts alerts_v3_sc1.csv --force-version V3 --scenario SC1 --match-scenario \
+      --threshold 50 --window 1min --group-col source.ip \
+      --ground-truth ground_truth.csv ground_truth_sql.csv --out v3_sc1_labeled.csv
 """
 import argparse
 import sys
@@ -37,6 +43,9 @@ def build_intervals(gt_files):
     for f in gt_files:
         df = pd.read_csv(f)
         need = {"timestamp", "scenario", "phase"}
+        if not need.issubset(df.columns) and len(df.columns) == 3:
+            # Script kich ban ghi C:\ground_truth.csv KHONG co dong header -> doc lai voi ten cot
+            df = pd.read_csv(f, header=None, names=["timestamp", "scenario", "phase"])
         if not need.issubset(df.columns):
             sys.exit(f"[!] {f} thieu cot {need - set(df.columns)} (can: timestamp,scenario,phase)")
         df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True, errors="coerce")
@@ -67,6 +76,34 @@ def scenario_family(scen):
     return str(scen).split("-")[0].strip().upper()
 
 
+def apply_threshold(alerts, time_col, group_col, n, window):
+    """V3 (Sigma Correlation event_count): gop su kien -> canh bao.
+    Moi nhom: lay su kien som nhat chua dung t0, dem su kien trong [t0, t0+window]; >= n -> 1 canh bao (moc thoi gian t0), roi nhay qua het cua so do. < n -> bo su kien t0, xet tiep."""
+    if group_col and group_col not in alerts.columns:
+        sys.exit(f"[!] Khong co cot '{group_col}' de gom nhom. Xem ten cot trong CSV.")
+    w = pd.Timedelta(window)
+    df = alerts.dropna(subset=[time_col]).sort_values(time_col)
+    groups = df.groupby(group_col, dropna=False) if group_col else [("ALL", df)]
+    rows = []
+    for key, g in groups:
+        ts = g[time_col].tolist()
+        i = 0
+        while i < len(ts):
+            j = i
+            while j < len(ts) and ts[j] <= ts[i] + w:
+                j += 1
+            if j - i >= n:
+                r = g.iloc[i].copy()
+                r["event_count"] = j - i
+                rows.append(r)
+                i = j
+            else:
+                i += 1
+    out = pd.DataFrame(rows, columns=list(alerts.columns) + ["event_count"])
+    print(f"[+] V3: {len(df)} su kien -> {len(out)} canh bao (nguong >= {n}/{window}, nhom theo {group_col or 'tat ca'})")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description="Gan nhan TP/FP cho canh bao SIEM theo ground truth.")
     ap.add_argument("--alerts", required=True, help="CSV canh bao xuat tu Kibana")
@@ -77,6 +114,12 @@ def main():
     ap.add_argument("--force-version", default=None, help="Gan cung 1 phien ban (vd V1) neu file khong co cot do")
     ap.add_argument("--match-scenario", action="store_true",
                     help="Chi tinh TP khi canh bao trung dung nhom kich ban (can cot 'scenario' trong alerts).")
+    ap.add_argument("--scenario", default=None,
+                    help="Gan cung cot 'scenario' (vd SC1) khi moi file CSV la 1 saved query cua 1 kich ban.")
+    # V3: ap nguong trong script (saved query Kibana khong tu dem theo cua so)
+    ap.add_argument("--threshold", type=int, default=None, help="V3: so su kien toi thieu trong 1 cua so -> 1 canh bao")
+    ap.add_argument("--window", default="1min", help="V3: do dai cua so (vd 1min, 10min)")
+    ap.add_argument("--group-col", default=None, help="V3: cot gom nhom (vd source.ip, winlog.event_data.TargetUserName)")
     args = ap.parse_args()
 
     intervals = build_intervals(args.ground_truth)
@@ -85,6 +128,12 @@ def main():
     if args.time_col not in alerts.columns:
         sys.exit(f"[!] File alerts khong co cot thoi gian '{args.time_col}'. Dung --time-col de chi dinh.")
     alerts[args.time_col] = pd.to_datetime(alerts[args.time_col], utc=True, errors="coerce")
+
+    if args.scenario:
+        alerts["scenario"] = args.scenario
+
+    if args.threshold:
+        alerts = apply_threshold(alerts, args.time_col, args.group_col, args.threshold, args.window)
 
     if args.force_version:
         alerts["rule_version"] = args.force_version

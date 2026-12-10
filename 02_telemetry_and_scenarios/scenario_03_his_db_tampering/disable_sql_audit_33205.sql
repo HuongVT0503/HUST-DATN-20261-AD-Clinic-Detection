@@ -8,6 +8,10 @@
 SELECT SYSDATETIME() AS P5_BatDau;
 GO
 
+-- ALTER SERVER AUDIT phai chay trong master, neu khong se bao Msg 33074.
+USE master;
+GO
+
 -- Tat Server Audit -> sinh Event ID 33205 STATE=OFF (moc V4 bat, severity Critical)
 ALTER SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13] WITH (STATE = OFF);
 GO

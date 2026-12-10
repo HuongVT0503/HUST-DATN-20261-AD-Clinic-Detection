@@ -7,6 +7,7 @@
     "     output.elasticsearch:",
     "       hosts: ['http://localhost:9200']",
     "       pipeline: 'emr-anonymize'",
+    "   Pipeline nay goi tiep 'winlogbeat-8.12.2-routing' o cuoi -> van co ECS (process.*, source.ip). Doi version neu doi .env.",
     "   -> Day la cach 'goi an danh hoa trong winlogbeat config' (winlogbeat KHONG chay Python; no goi ingest pipeline).",
     "3) Pipeline nay REDACT (thay bang token). Neu can hash+salt doi chieu cho file text/CSV/JSON thi dung anonymize_sensitive_emr_logs.py."
   ],
@@ -53,6 +54,12 @@
         "pattern": "\\b[A-Z]{2}\\d{13}\\b",
         "replacement": "<BHYT_REDACTED>",
         "ignore_missing": true
+      }
+    },
+    {
+      "pipeline": {
+        "name": "winlogbeat-8.12.2-routing",
+        "description": "Chuyen tiep sang routing pipeline cua Winlogbeat (khop ELASTIC_VERSION trong .env) de giu truong ECS cho luat KQL"
       }
     }
   ],
