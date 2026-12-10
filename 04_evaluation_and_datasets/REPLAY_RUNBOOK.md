@@ -14,6 +14,7 @@ docker compose up -d
 # đợi ~1 phút: http://localhost:9200 (JSON) và http://localhost:5601 (Kibana)
 ```
 
+
 ## 2. (Tùy chọn) Ẩn danh ngay khi nạp
 Không bắt buộc cho phân tích nội bộ (dữ liệu bệnh nhân là giả lập). Nếu bật: PUT pipeline `emr-anonymize` (bỏ các khóa `_comment_*`), rồi trong `winlogbeat_evtx_replay.yml` đổi dòng `pipeline:` sang `"emr-anonymize"`. Pipeline này gọi tiếp `winlogbeat-8.12.2-routing` ở cuối nên vẫn giữ trường ECS.
 ```bash
