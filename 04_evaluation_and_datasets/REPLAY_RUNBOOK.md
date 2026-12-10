@@ -10,9 +10,9 @@
 ## 1. Bật ELK
 ```bash
 cd 03_siem_rules_v1_to_v4/elk_docker_wsl2
-mkdir -p esdata && sudo chown -R 1000:0 esdata   # ES chạy uid 1000
+mkdir -p esdata && sudo chown -R 1000:0 esdata   # ES chạy uid 1000; thiếu bước này -> AccessDeniedException node.lock
 docker compose up -d
-# doi ~1p: http://localhost:9200 (JSON) và http://localhost:5601 (Kibana)
+# đợi ~1 phút: http://localhost:9200 (JSON) và http://localhost:5601 (Kibana)
 ```
 Máy 8GB: WSL2 mặc định chỉ được ~50% RAM, ES (heap 1.5GB) + Kibana dễ bị OOM (`docker ps -a` thấy `Exited (137)`). Cách xử lý:
 - Tạo `%UserProfile%\.wslconfig` với `[wsl2]` / `memory=5GB` / `swap=4GB`, rồi `wsl --shutdown`.
@@ -41,7 +41,7 @@ Winlogbeat đọc `.evtx` qua Windows Event Log API nên **chạy `winlogbeat.ex
 .\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\ws01_security.evtx"
 .\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\ws01_sysmon_setspn.evtx"
 ```
-Nạp lại từ đầu: xóa index `winlogbeat-clinic-replay-*` + file `evtx-registry.yml` (registry nhớ vị trí đã đọc).
+Nạp lại từ đầu: `curl -X DELETE "localhost:9200/_data_stream/winlogbeat-clinic-replay-*"` + xóa file `evtx-registry.yml` (registry nhớ vị trí đã đọc). Nếu ES bị ngắt giữa chừng (Winlogbeat báo `retry`), các event gửi lại có thể bị trùng -> nạp lại từ đầu, kiểm trùng ở mục 4.
 
 ## 4. Xác nhận log đã vào index
 ```bash
@@ -91,7 +91,7 @@ python3 -I calculate_confusion_matrix.py --labeled ../alerts_exported_csv/v*_sc*
   --scenario-list SC1 SC2 SC3 --out metrics_summary.csv
 python3 -I plot_precision_recall_tradeoff.py --metrics metrics_summary.csv --outdir ../figures
 ```
-`--pad 5s`: nới mỗi khoảng ±5s vì nhiều pha chỉ dài <1s, trong khi event ghi ở máy khác (DC01/SRV02) có thể lệch đồng hồ/độ trễ vài giây.
+`--pad 5s`: nới mỗi khoảng ±5 giây vì nhiều pha chỉ dài <1 giây, trong khi event ghi ở máy khác (DC01/SRV02) có thể lệch đồng hồ/độ trễ vài giây.
 `--match-scenario`: cảnh báo của luật SC1 chỉ được tính TP nếu rơi vào khoảng SC1 (tránh ăn may vào khoảng SC2/SC3).
 `metrics_summary.csv` + 2 ảnh trong `figures/` là số liệu thật (Chương Kết quả).
 

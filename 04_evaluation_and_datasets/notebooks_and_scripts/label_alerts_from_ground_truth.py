@@ -78,7 +78,8 @@ def scenario_family(scen):
 
 def apply_threshold(alerts, time_col, group_col, n, window):
     """V3 (Sigma Correlation event_count): gop su kien -> canh bao.
-    Moi nhom: lay su kien som nhat chua dung t0, dem su kien trong [t0, t0+window]; >= n -> 1 canh bao (moc thoi gian t0), roi nhay qua het cua so do. < n -> bo su kien t0, xet tiep."""
+    Moi nhom: lay su kien som nhat chua dung t0, dem su kien trong [t0, t0+window];
+    >= n -> 1 canh bao (moc thoi gian t0), roi nhay qua het cua so do. < n -> bo su kien t0, xet tiep."""
     if group_col and group_col not in alerts.columns:
         sys.exit(f"[!] Khong co cot '{group_col}' de gom nhom. Xem ten cot trong CSV.")
     w = pd.Timedelta(window)

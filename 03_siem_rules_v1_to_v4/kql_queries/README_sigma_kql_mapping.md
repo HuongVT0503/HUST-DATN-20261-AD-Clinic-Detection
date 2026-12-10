@@ -31,6 +31,6 @@ Ngưỡng `N`, `T` trong file V3 là **placeholder** — phải tune từ baseli
 - `winlog.event_data.SubjectUserName` / `TargetUserName` / `ServiceName` / `TicketEncryptionType`: kiểm tra Discover một document mẫu để chắc tên field đúng (một số sự kiện đẩy nội dung vào `message`).
 - `source.ip`: với 4769 Winlogbeat thường map từ `IpAddress`; với **1644** có thể KHÔNG có `source.ip` -> khi đó whitelist SC1 neo theo trường thực sự có (xem `PROVENANCE`, mục kiểm tra 1644 1 lần).
 
-## Trường thật sau khi replay (kiểm tra 10/12/2026)
+## Trường thật sau khi replay (kiểm 10/12/2026)
 - 1644 và 33205 không có `message` khi replay trên máy không phải DC/SQL. Chạy pipeline `clinic-classic-fields` (REPLAY_RUNBOOK mục 4b) để có `SearchFilter`/`SubjectUserName`/`source.ip` (1644) và `statement`/`action_id`/`object_name` (33205).
 - Vì vậy query SC1_V4, SC3_V2 (SMB dùng `ShareName`), SC3_V3, SC3_V4 dùng các trường này thay cho `message`. Wildcard viết không khoảng trắng (vd `*STATE*=*OFF*`) vì KQL không cho khoảng trắng trong wildcard.
