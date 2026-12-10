@@ -1,0 +1,26 @@
+{
+  "description": "clinic-classic-fields: tach truong cho event 'classic' khong co message khi replay tren may khong phai DC/SQL. 1644: param2->SearchFilter, param17->SubjectUserName, param5->IpAddress/source.ip. 33205: param1 (key:value moi dong) -> winlog.event_data.statement/action_id/object_name/server_principal_name...",
+  "cach_dung": [
+    "Chay SAU khi nap .evtx (REPLAY_RUNBOOK muc 4b): PUT pipeline (bo khoa _comment_*), roi _update_by_query?pipeline=clinic-classic-fields cho event.code 1644/33205.",
+    "Ly do: param1..param17 khong co ten; 33205 param1 dai >1024 ky tu nen khong index duoc (ignore_above) -> luat KQL phai dung cac truong tach ra o day."
+  ],
+  "processors": [
+    {
+      "script": {
+        "lang": "painless",
+        "source": "def ed = ctx.winlog?.event_data;\nif (ed == null) { return; }\nString code = ctx.event?.code;\nif (code == '1644') {\n  if (ed.param2 != null) { ed.SearchFilter = ed.param2.trim(); }\n  if (ed.param17 != null) {\n    String u = ed.param17; int k = u.lastIndexOf('\\\\');\n    ed.SubjectUserName = k >= 0 ? u.substring(k + 1) : u;\n  }\n  if (ed.param5 != null) {\n    String c = ed.param5; String ip = c;\n    if (c.startsWith('[')) { int e = c.indexOf(']'); if (e > 0) { ip = c.substring(1, e); } }\n    else { int e = c.lastIndexOf(':'); if (e > 0) { ip = c.substring(0, e); } }\n    ed.IpAddress = ip;\n  }\n} else if (code == '33205' && ed.param1 != null) {\n  String key = null; StringBuilder sb = new StringBuilder();\n  for (String line : ed.param1.splitOnToken('\\n')) {\n    int c = line.indexOf(':'); boolean isKey = c > 0;\n    if (isKey) {\n      for (int i = 0; i < c; i++) {\n        char ch = line.charAt(i);\n        if (!(Character.isLowerCase(ch) || ch == (char)'_')) { isKey = false; break; }\n      }\n    }\n    if (isKey) {\n      if (key != null) { ed[key] = sb.toString().trim(); }\n      key = line.substring(0, c); sb = new StringBuilder(line.substring(c + 1));\n    } else if (key != null) { sb.append('\\n').append(line); }\n  }\n  if (key != null) { ed[key] = sb.toString().trim(); }\n}",
+        "description": "Doi param -> ten truong theo Sigma (SearchFilter, SubjectUserName, IpAddress, statement)"
+      }
+    },
+    {
+      "convert": {
+        "field": "winlog.event_data.IpAddress",
+        "target_field": "source.ip",
+        "type": "ip",
+        "ignore_missing": true,
+        "ignore_failure": true,
+        "if": "ctx.event?.code == '1644'"
+      }
+    }
+  ]
+}

@@ -10,10 +10,13 @@
 ## 1. Bật ELK
 ```bash
 cd 03_siem_rules_v1_to_v4/elk_docker_wsl2
+mkdir -p esdata && sudo chown -R 1000:0 esdata   # ES chạy uid 1000
 docker compose up -d
-# đợi ~1 phút: http://localhost:9200 (JSON) và http://localhost:5601 (Kibana)
+# doi ~1p: http://localhost:9200 (JSON) và http://localhost:5601 (Kibana)
 ```
-
+Máy 8GB: WSL2 mặc định chỉ được ~50% RAM, ES (heap 1.5GB) + Kibana dễ bị OOM (`docker ps -a` thấy `Exited (137)`). Cách xử lý:
+- Tạo `%UserProfile%\.wslconfig` với `[wsl2]` / `memory=5GB` / `swap=4GB`, rồi `wsl --shutdown`.
+- Khi nạp `.evtx` (mục 3) thì `docker compose stop kibana`; nạp xong mới `docker compose start kibana`.
 
 ## 2. (Tùy chọn) Ẩn danh ngay khi nạp
 Không bắt buộc cho phân tích nội bộ (dữ liệu bệnh nhân là giả lập). Nếu bật: PUT pipeline `emr-anonymize` (bỏ các khóa `_comment_*`), rồi trong `winlogbeat_evtx_replay.yml` đổi dòng `pipeline:` sang `"emr-anonymize"`. Pipeline này gọi tiếp `winlogbeat-8.12.2-routing` ở cuối nên vẫn giữ trường ECS.
@@ -50,6 +53,17 @@ curl -s "http://localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:proc
 ```
 Nếu một `event.code` kỳ vọng = 0 -> đã xuất thiếu `.evtx` đó (quay lại mục 8 guide).
 
+## 4b. Tách trường cho event "classic" (1644, 33205)
+Máy phân tích không phải DC/SQL Server nên Winlogbeat không dịch được mô tả của 1644/33205: không có `message`, dữ liệu chỉ nằm ở `param1..param17` (33205 `param1` dài >1024 ký tự, không index được). Pipeline `clinic-classic-fields` (đồ án tự viết) đổi sang tên trường theo Sigma: 1644 -> `SearchFilter`, `SubjectUserName`, `IpAddress` + `source.ip`; 33205 -> `statement`, `action_id`, `object_name`, `server_principal_name`...
+```bash
+cd 03_siem_rules_v1_to_v4/elk_docker_wsl2
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));[d.pop(k) for k in list(d) if k.startswith('_comment')];print(json.dumps(d))" clinic_classic_fields_pipeline.json \
+| curl -s -X PUT "localhost:9200/_ingest/pipeline/clinic-classic-fields" -H 'Content-Type: application/json' --data-binary @-
+curl -s -X POST "localhost:9200/winlogbeat-clinic-replay-*/_update_by_query?pipeline=clinic-classic-fields&conflicts=proceed&q=event.code:(1644%20OR%2033205)"
+curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:winlog.event_data.SearchFilter"   # = số 1644
+curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:winlog.event_data.action_id"      # = số 33205
+```
+
 ## 5. Chạy V1->V4, xuất cảnh báo ra CSV
 1. Kibana -> Stack Management -> **Advanced Settings**: `dateFormat:tz` = `UTC`, `dateFormat` = `YYYY-MM-DDTHH:mm:ss.SSSZ` (để cột `@timestamp` trong CSV là ISO UTC, khớp ground truth).
 2. Stack Management -> **Data Views** -> tạo `winlogbeat-clinic-replay-*` (time field `@timestamp`).
@@ -61,22 +75,23 @@ Nếu một `event.code` kỳ vọng = 0 -> đã xuất thiếu `.evtx` đó (qu
 ## 6. Gán nhãn + tính số + vẽ
 ```bash
 cd ../notebooks_and_scripts
-# ground_truth.csv (WS01) không có header -> script tự nhận. ground_truth_sql.log -> chuyển tay thành CSV
+# ground_truth.csv (WS01) không có header -> script tự nhận. ground_truth_sql.log (UTF-16, output sqlcmd) -> chuyển tay thành CSV
 # 'timestamp,scenario,phase' (vd 2026-12-09T15:20:01+00:00,SC3-P4,START), lưu ground_truth_sql.csv.
 GT="../evtx_master_datasets/ground_truth.csv ../evtx_master_datasets/ground_truth_sql.csv"
 for V in v1 v2 v4; do for S in 1 2 3; do
   python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_${V}_sc${S}.csv \
-    --force-version ${V^^} --scenario SC${S} --match-scenario --ground-truth $GT \
+    --force-version ${V^^} --scenario SC${S} --match-scenario --pad 5s --ground-truth $GT \
     --out ../alerts_exported_csv/${V}_sc${S}_labeled.csv
 done; done
 # V3: N/T là số đã tune từ baseline (ghi rõ lý do trong quyển), cột group theo file luật V3
-python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc1.csv --force-version V3 --scenario SC1 --match-scenario \
+python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc1.csv --force-version V3 --scenario SC1 --match-scenario --pad 5s \
   --threshold <N1> --window <T1> --group-col source.ip --ground-truth $GT --out ../alerts_exported_csv/v3_sc1_labeled.csv
 #   ... tương tự SC2 (--group-col winlog.event_data.TargetUserName), SC3 (cột danh tính của 33205)
 python3 -I calculate_confusion_matrix.py --labeled ../alerts_exported_csv/v*_sc*_labeled.csv \
   --scenario-list SC1 SC2 SC3 --out metrics_summary.csv
 python3 -I plot_precision_recall_tradeoff.py --metrics metrics_summary.csv --outdir ../figures
 ```
+`--pad 5s`: nới mỗi khoảng ±5s vì nhiều pha chỉ dài <1s, trong khi event ghi ở máy khác (DC01/SRV02) có thể lệch đồng hồ/độ trễ vài giây.
 `--match-scenario`: cảnh báo của luật SC1 chỉ được tính TP nếu rơi vào khoảng SC1 (tránh ăn may vào khoảng SC2/SC3).
 `metrics_summary.csv` + 2 ảnh trong `figures/` là số liệu thật (Chương Kết quả).
 

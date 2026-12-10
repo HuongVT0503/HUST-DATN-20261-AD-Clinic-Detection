@@ -37,7 +37,7 @@ import sys
 import pandas as pd
 
 
-def build_intervals(gt_files):
+def build_intervals(gt_files, pad="0s"):
     """Doc cac file ground truth -> list cac khoang (scenario, start, end)."""
     frames = []
     for f in gt_files:
@@ -62,7 +62,7 @@ def build_intervals(gt_files):
             if en is None:
                 print(f"[i] {scen}: START khong co END tuong ung (bo qua khoang {st}).")
                 continue
-            intervals.append((scen, st, en))
+            intervals.append((scen, st - pd.Timedelta(pad), en + pd.Timedelta(pad)))
     if not intervals:
         sys.exit("[!] Khong dung duoc khoang tan cong nao tu ground truth. Kiem tra START/END.")
     print(f"[+] Dung duoc {len(intervals)} khoang tan cong:")
@@ -114,6 +114,8 @@ def main():
     ap.add_argument("--force-version", default=None, help="Gan cung 1 phien ban (vd V1) neu file khong co cot do")
     ap.add_argument("--match-scenario", action="store_true",
                     help="Chi tinh TP khi canh bao trung dung nhom kich ban (can cot 'scenario' trong alerts).")
+    ap.add_argument("--pad", default="0s",
+                    help="Noi moi khoang [START-pad, END+pad] (vd 5s): bu lech dong ho giua cac may + do tre ghi log.")
     ap.add_argument("--scenario", default=None,
                     help="Gan cung cot 'scenario' (vd SC1) khi moi file CSV la 1 saved query cua 1 kich ban.")
     # V3: ap nguong trong script (saved query Kibana khong tu dem theo cua so)
@@ -122,7 +124,7 @@ def main():
     ap.add_argument("--group-col", default=None, help="V3: cot gom nhom (vd source.ip, winlog.event_data.TargetUserName)")
     args = ap.parse_args()
 
-    intervals = build_intervals(args.ground_truth)
+    intervals = build_intervals(args.ground_truth, args.pad)
 
     alerts = pd.read_csv(args.alerts)
     if args.time_col not in alerts.columns:
