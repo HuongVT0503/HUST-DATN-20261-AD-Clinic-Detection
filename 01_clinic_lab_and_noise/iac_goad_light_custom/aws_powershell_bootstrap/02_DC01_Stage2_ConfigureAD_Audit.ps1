@@ -31,8 +31,19 @@ auditpol /set /subcategory:"Kerberos Service Ticket Operations" /success:enable 
 auditpol /set /subcategory:"Kerberos Authentication Service" /success:enable /failure:enable | Out-Null
 auditpol /set /subcategory:"Logon" /success:enable /failure:enable | Out-Null
 auditpol /set /subcategory:"Logoff" /success:enable | Out-Null
+# User Account Management: cho Event 4740 (khoa tai khoan) va 4724 (reset mat khau) cua nhieu su co + IT admin.
+auditpol /set /subcategory:"User Account Management" /success:enable /failure:enable | Out-Null
 wevtutil sl Security /ms:536870912
 wevtutil sl "Directory Service" /ms:536870912
+
+# 3b. Dat nguong khoa tai khoan de nhieu su co (Invoke-DoctorShiftChange -IncidentLockout) sinh duoc Event 4740.
+#     Khong dat: go sai lien tiep chi ra 4625 lap lai, khong co 4740. Nguong 5 an toan:
+#     giao ca chi go sai 1 lan roi dung ngay nen khong tu khoa; chi su co >5 lan lien tiep moi khoa.
+#     4740 la nhieu NEN (khong dung luat SC1/SC2/SC3), dat nguong de bo du lieu khop mo ta 3.3 cua quyen.
+Set-ADDefaultDomainPasswordPolicy -Identity clinic.local `
+    -LockoutThreshold 5 `
+    -LockoutDuration (New-TimeSpan -Minutes 30) `
+    -LockoutObservationWindow (New-TimeSpan -Minutes 30)
 
 # 4. Cài Sysmon trên DC01
 $SysmonConfig = Join-Path $RepoRoot "02_telemetry_and_scenarios\telemetry_configs\sysmon_clinic_config.xml"

@@ -86,8 +86,7 @@ for ($i = 1; $i -le $Count; $i++) {
 }
 
 # SU CO NGAU NHIEN: 1 nhan vien dung mat khau CU (may cache sai) -> go sai lien tiep -> 4625 x N -> 4740.
-# Can domain co dat nguong khoa tai khoan (Account Lockout Threshold) thi moi ra 4740; neu khong chi
-# co 4625 lap lai. 
+# De ra duoc 4740, domain phai co Account Lockout Threshold -> dat o DC bootstrap (02_DC01_Stage2_ConfigureAD_Audit.ps1 muc 3b, threshold 5).
 if ($IncidentLockout) {
     $Victim = $Pool[$rng.Next(0, $Pool.Count)]
     $OldPass = "Clinic@2025_Old!"   # mat khau cu da doi, may cache sai
