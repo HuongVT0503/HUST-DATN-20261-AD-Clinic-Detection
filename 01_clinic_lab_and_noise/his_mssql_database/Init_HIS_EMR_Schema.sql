@@ -22,11 +22,21 @@ BEGIN
 END
 GO
 
--- 1b. SQL Login cho SVC_HIS_Sync (phần mềm HIS đồng bộ BHYT thường dùng SQL auth).
---     có bước này nên sqlcmd -U SVC_HIS_Sync -P Password123! trong script sinh nhiễu mới chạy được
+-- 1b. SQL Login cho SVC_HIS_Sync (giữ lại cho tương thích, KHÔNG dùng chính).
+--     Trước vòng 2 nhiễu nối bằng SQL auth, nên không sinh vé Kerberos tới MSSQLSvc -> SC2 không có traffic hợp lệ để kiểm whitelist. Vòng 2 chuyển sang Windows auth (xem 1c).
 IF NOT EXISTS (SELECT name FROM sys.server_principals WHERE name = N'SVC_HIS_Sync')
 BEGIN
     CREATE LOGIN [SVC_HIS_Sync] WITH PASSWORD = N'Password123!', DEFAULT_DATABASE = [HIS_ClinicDB], CHECK_POLICY = OFF;
+END
+GO
+
+-- 1c. Windows Login cho SVC_HIS_Sync
+--     Nhiễu đồng bộ HIS nối SQL bằng Windows auth (sqlcmd -E qua tcp:FQDN) để sinh vé Kerberos 4769
+--     AES (0x12) HỢP LỆ tới SPN MSSQLSvc/SRV02.clinic.local:1433. Đây là traffic để kiểm whitelist
+--     SC2-V4 (TargetUserName=SVC_HIS_Sync, IpAddress=SRV02). Tấn công Kerberoast ép RC4 0x17 từ máy  khác sẽ không khớp whitelist -> tách được hợp lệ với tấn công theo danh tính + IP, không theo enc-type.
+IF NOT EXISTS (SELECT name FROM sys.server_principals WHERE name = N'CLINIC\SVC_HIS_Sync')
+BEGIN
+    CREATE LOGIN [CLINIC\SVC_HIS_Sync] FROM WINDOWS WITH DEFAULT_DATABASE = [HIS_ClinicDB];
 END
 GO
 
@@ -121,10 +131,15 @@ GRANT EXECUTE TO [CLINIC\SVC_HIS_Database];
 DENY DELETE ON [dbo].[HoSoBenhAn] TO [CLINIC\SVC_HIS_Database];
 GO
 
--- 4b. SVC_HIS_Sync: chỉ đọc (phục vụ đồng bộ XML BHYT và tra cứu lẻ trong script sinh nhiễu)
+-- 4b. SVC_HIS_Sync (SQL login, legacy): chỉ đọc.
 CREATE USER [SVC_HIS_Sync] FOR LOGIN [SVC_HIS_Sync];
 ALTER ROLE [db_datareader] ADD MEMBER [SVC_HIS_Sync];
 GO
 
-PRINT N'[+] Đã cấp quyền tối thiểu: SVC_HIS_Database (đọc/ghi, cấm xóa bệnh án đã ký), SVC_HIS_Sync (chỉ đọc).';
+-- 4c. SVC_HIS_Sync (Windows login, MỚI vòng 2): chỉ đọc. Dùng cho nhiễu nối bằng Windows auth.
+CREATE USER [CLINIC_SVC_HIS_Sync] FOR LOGIN [CLINIC\SVC_HIS_Sync];
+ALTER ROLE [db_datareader] ADD MEMBER [CLINIC_SVC_HIS_Sync];
+GO
+
+PRINT N'[+] Đã cấp quyền tối thiểu: SVC_HIS_Database (đọc/ghi, cấm xóa bệnh án đã ký), SVC_HIS_Sync SQL + Windows (chỉ đọc).';
 GO

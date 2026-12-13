@@ -39,7 +39,8 @@ CREATE SERVER AUDIT SPECIFICATION [Audit_Server_Tamper_Spec]
 FOR SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13]
     ADD (AUDIT_CHANGE_GROUP),
     ADD (SERVER_ROLE_MEMBER_CHANGE_GROUP),
-    ADD (DATABASE_ROLE_MEMBER_CHANGE_GROUP)
+    ADD (DATABASE_ROLE_MEMBER_CHANGE_GROUP),
+    -- BACKUP_RESTORE_GROUP: ghi log backup/restore. Nhiễu backup đêm (thành công + lỗi rồi chạy lại) nhờ group này mới sinh 33205
 WITH (STATE = ON);
 GO
 

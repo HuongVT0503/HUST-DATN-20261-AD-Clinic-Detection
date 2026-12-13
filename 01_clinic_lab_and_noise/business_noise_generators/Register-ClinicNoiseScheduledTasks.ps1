@@ -4,7 +4,7 @@
     Đăng ký 2 kịch bản sinh nhiễu nghiệp vụ phòng khám (Giao ca 4624/4625 và Đồng bộ XML BHYT)
     vào Windows Task Scheduler để tự động chạy ngầm định kỳ mỗi 5 phút.
 .NOTES
-
+    cách capture CANONICAL là chạy driver Invoke-ClinicNoiseSoak_v2.ps1 (nén ca sáng/chiều/đêm + 2 tuần + sự cố vào 1 đợt soak tất định). Script Register này là tùy chọn chạy NỀN liên tục;
 #>
 
 $ErrorActionPreference = "Stop"
@@ -14,7 +14,7 @@ $SyncScript  = Join-Path $PSScriptRoot "Invoke-HISXmlSync_QD130_QD4750.ps1"
 Write-Host "[*] Đang đăng ký Scheduled Tasks cho Bộ sinh nhiễu Phòng khám..." -ForegroundColor Cyan
 
 # 1. Task mô phỏng giao ca trực y bác sĩ
-$ActionShift  = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ShiftScript`" -TotalAuthEvents 25"
+$ActionShift  = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ShiftScript`" -Shift Sang -WeekNumber 1"
 $TriggerShift = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 1)
 $Principal    = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
 

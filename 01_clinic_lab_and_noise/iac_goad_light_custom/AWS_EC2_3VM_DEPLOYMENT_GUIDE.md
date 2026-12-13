@@ -152,8 +152,12 @@ sqlcmd -S localhost -E -d HIS_ClinicDB -Q "SELECT name,is_state_enabled FROM sys
 # (d) 50 bệnh án mẫu  (e) Firewall + share
 sqlcmd -S localhost -E -d HIS_ClinicDB -Q "SELECT COUNT(*) FROM dbo.HoSoBenhAn;"
 Get-NetFirewallRule -DisplayName "Allow_MSSQL_1433"; Get-SmbShare -Name "BenhAn$"
+
+# (f) Windows login SVC_HIS_Sync tồn tại (nhiễu HIS nối SQL bằng Windows auth để sinh 4769 hợp lệ).
+sqlcmd -S localhost -E -Q "SELECT name,type_desc FROM sys.server_principals WHERE name='CLINIC\SVC_HIS_Sync';"
 ```
 > (c) rỗng hoặc 0 -> dừng và sửa: toàn bộ 33205 của Kịch bản 3 phụ thuộc vào đây.
+> (f) rỗng -> nạp lại `Init_HIS_EMR_Schema.sql` (mục 1c/4c): thiếu login này thì nhiễu HIS không nối được bằng Windows auth, SC2 không có 4769 hợp lệ để kiểm whitelist.
 
 ---
 
@@ -168,13 +172,18 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\iac_goad_light
 
 ## 6. Sinh nhiễu (chạy TRƯỚC khi tấn công; để song song ~30–60 phút)
 Whitelist V4 dựa vào IP nguồn, nên đặt đúng máy:
-- Nhiễu **giao ca** (4624/4625) -> **WS01**.
-- Nhiễu **đồng bộ HIS** (1644/33205/5140) -> **SRV02**, dưới `SVC_HIS_Sync`.
+- Nhiễu **giao ca** (4624/4625), **IT admin** (1644 nhạy cảm + 4724) -> **WS01**.
+- Nhiễu **đồng bộ HIS** (1644/33205/5140 + 4769 MSSQLSvc hợp lệ), **backup** (33205) -> **SRV02**, dưới `SVC_HIS_Sync`.
+
+**Cách capture canonical (vòng 2):** driver tất định nén ca sáng/chiều/đêm + 2 tuần + sự cố vào 1 đợt soak.
 ```powershell
-# Chạy trên cả WS01 và SRV02 (script tự nhận máy):
-cd ...\business_noise_generators ; .\Register-ClinicNoiseScheduledTasks.ps1
+# Chạy trên cả WS01 và SRV02 (driver tự nhận máy):
+cd ...\business_noise_generators ; .\Invoke-ClinicNoiseSoak_v2.ps1
 ```
-> Task sync lỗi khởi động -> cấp *Log on as a batch job* cho `SVC_HIS_Sync` (`secpol.msc`).
+- Trên SRV02 driver chạy phần HIS sync dưới danh tính `CLINIC\SVC_HIS_Sync` (để 4769 mang đúng `TargetUserName`). Cần cấp `SVC_HIS_Sync` quyền *Log on as a batch job* + *Replace a process level token* (`secpol.msc`). Nếu không chạy được dưới credential đó, dùng  `.\Register-ClinicNoiseScheduledTasks.ps1` (task chạy đúng danh tính).
+- `-SkipITAdmin` nếu tài khoản chưa có quyền reset mật khẩu; `-SkipBackup` nếu chưa tạo `C:\SQLBackup`.
+
+> Cách cũ (chạy nền liên tục): `.\Register-ClinicNoiseScheduledTasks.ps1` (task sync dưới `SVC_HIS_Sync`).
 
 ---
 
@@ -190,7 +199,10 @@ cd ...\scenario_01_adsi_slow_recon
 cd ...\scenario_02_kerberoast_opsec
 .\attack_rc4_downgrade_0x17.ps1      # 2A - cần Rubeus.exe trong C:\Tools
 .\evasion_aes256_opsec_0x12.ps1      # 2B - .NET native
+.\variant_lowslow_single_ticket_0x12.ps1   # 2C BIẾN THỂ (chỉ lần thu đánh giá): 1 vé, né ngưỡng V3, V4 vẫn bắt theo ngữ cảnh
 ```
+> Biến thể 2C chỉ chạy ở lần thu dùng để ĐÁNH GIÁ, KHÔNG dùng lúc tune ngưỡng V3 (giữ tính độc lập tune/test).
+
 ### 7.3 Kịch bản 3 (SRV02: P2 leo quyền, rồi P3->P4->P5)
 `SVC_HIS_Database` là Windows login -> dùng `runas /netonly`, không `-U/-P`.
 ```powershell
@@ -203,6 +215,10 @@ cd ...\scenario_03_his_db_tampering
 sqlcmd -S SRV02.clinic.local -E -i .\enable_xp_cmdshell_15457.sql       | Tee-Object C:\ground_truth_sql.log -Append
 sqlcmd -S SRV02.clinic.local -E -i .\abuse_svc_his_read_delete_emr.sql  | Tee-Object C:\ground_truth_sql.log -Append
 sqlcmd -S SRV02.clinic.local -E -i .\disable_sql_audit_33205.sql        | Tee-Object C:\ground_truth_sql.log -Append
+```
+Biến thể SC3 (chỉ lần thu đánh giá, thứ tự KHÁC: tắt audit TRƯỚC rồi mới đọc/xóa, để chứng minh lệnh tắt audit tự sinh 33205 CRITICAL). Chạy trên 1 bản dataset riêng vì sau khi tắt audit sẽ không còn 33205 cho các bước sau:
+```powershell
+sqlcmd -S SRV02.clinic.local -E -i .\variant_disable_audit_first.sql    | Tee-Object C:\ground_truth_sql.log -Append
 ```
 Ground truth: `C:\ground_truth.csv` (WS01, SC1/SC2) + `C:\ground_truth_sql.log` (SRV02, SC3).
 
@@ -233,6 +249,14 @@ Get-WinEvent -LogName "Directory Service" -FilterXPath "*[System[(EventID=1644)]
 ```
 Có `SubjectUserName`/`User` -> whitelist SC1-V4 theo danh tính + IP. Chỉ có IP -> whitelist theo IP SRV02.
 
+### 8.2. Kiểm tra 1 lần: có 4769 HỢP LỆ của HIS tới MSSQLSvc không?
+```powershell
+# Trên DC01: 4769 với ServiceName chứa MSSQLSvc và TargetUserName = SVC_HIS_Sync (enc 0x12 AES).
+Get-WinEvent -LogName Security -FilterXPath "*[System[(EventID=4769)]]" -MaxEvents 50 |
+  Where-Object { $_.Message -match 'MSSQLSvc' -and $_.Message -match 'SVC_HIS_Sync' } | Select-Object -First 1 | Format-List *
+```
+> Rỗng -> nhiễu HIS chưa nối được bằng Windows auth (xem kiểm tra 4.3(f)). Thiếu 4769 hợp lệ này thì SC2 không có traffic để đo FP của whitelist.
+
 ---
 
 ## 9. Hủy hạ tầng
@@ -251,9 +275,11 @@ Xem `04_evaluation_and_datasets/REPLAY_RUNBOOK.md` (bật ELK, nạp `.evtx`, ch
 | 1 (ProcessCreate) | Microsoft-Windows-Sysmon/Operational | WS01, SRV02 | SC1-1A (setspn), SC3-P3 (sqlservr->cmd) |
 | 1644 | Directory Service | DC01 | SC1-1B (ADSI low-and-slow) |
 | 4624/4625 | Security | DC01, WS01 | Nhiễu giao ca |
-| 4769 | Security | DC01 | SC2 (0x17 vs 0x12) |
-| 5140/5145 | Security | SRV02 | Truy cập SMB BenhAn$ |
+| 4740 | Security | DC01 | Nhiễu sự cố khóa tài khoản (nền, không đụng luật) |
+| 4724 | Security | DC01 | Nhiễu IT admin reset mật khẩu (nền, không đụng luật) |
+| 4769 | Security | DC01 | SC2 (tấn công 0x17/0x12 + HIS hợp lệ 0x12 tới MSSQLSvc) |
+| 5140/5145 | Security | SRV02 | Truy cập SMB BenhAn$ (lẻ + xuất XML hàng loạt cuối ngày) |
 | 15457 | Application | SRV02 | SC3-P3 (xp_cmdshell) |
-| 33205 | Application | SRV02 | SC3 (role-change, SELECT/DELETE, tắt audit) |
+| 33205 | Application | SRV02 | SC3 (role-change, SELECT/DELETE, tắt audit) + nền backup + đọc hàng loạt hợp lệ |
 
 Dòng nào không có `.evtx` tương ứng ở §8 -> xuất thiếu.

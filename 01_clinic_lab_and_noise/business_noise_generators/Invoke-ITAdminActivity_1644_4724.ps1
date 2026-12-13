@@ -1,0 +1,65 @@
+﻿<#
+.SYNOPSIS
+    Invoke-ITAdminActivity_1644_4724.ps1  (MỚI vòng 2)
+    Mô phỏng hoạt động quản trị HỢP LỆ của IT phòng khám (2-3 người kiêm nhiệm):
+    1. Truy vấn LDAP thuộc tính NHẠY CẢM hợp lệ (rà SPN, adminCount) để kiểm kê, vá bảo mật.
+       -> Sinh Event 1644 có servicePrincipalName/adminCount trong SearchFilter.
+    2. Reset mật khẩu cho nhân viên quên mật khẩu (-> Event 4724 trên DC).
+.DESCRIPTION
+    VÌ SAO QUAN TRỌNG (quyển 3.5, 5.6, UC05):
+    - 1644 nhạy cảm từ IT_Admin KHỚP điều kiện bắt của SC1-V4 (selection_sensitive) nhưng KHÔNG khớp
+      whitelist (whitelist chỉ neo SVC_HIS_Sync + IP SRV02)-> FP : chứng minh whitelist neo danh tính+IP không tự động nuốt mọi hoạt động quản trị. 
+      Phòng khám phải tự thêm IP máy quản trị vào filter (đúng falsepositives ghi trong luật, và UC05).
+    - "nguồn trong whitelist bị chiếm / IT dùng chính công cụ recon thì sao": luật V4 vẫn cảnh báo khi hoạt động nhạy cảm đến từ danh tính/IP ngoài whitelist, 
+      kể cả IT hợp lệ -> đánh đổi Precision-Recall có chủ đích
+.NOTES
+    THAM SỐ TỰ QUYẾT (không src): số lần truy vấn, số lần reset, tài khoản IT dùng.
+    YÊU CẦU: chạy dưới 1 tài khoản thuộc GRP_IT_Admin có quyền reset mật khẩu (Reset Password trên OU nhân sự). Nên chạy từ WS01 (không phải SRV02) để 1644 mang IP KHÁC SRV02 -> đúng nghĩa FP ngoài whitelist
+    Nếu tài khoản không có quyền reset, phần 4724 bỏ qua, phần 1644 vẫn chạy.
+#>
+
+param(
+    [string]$AdminUser   = "IT_Admin01",         # tai khoan IT thuoc GRP_IT_Admin (sua theo lab)
+    [string]$DomainName  = "clinic.local",
+    [int]$QueryRounds    = 3,                      # so vong truy van LDAP nhay cam
+    [int]$ResetCount     = 2,                      # so lan reset mat khau nhan vien
+    [int]$Seed           = 20225135
+)
+
+$ErrorActionPreference = "SilentlyContinue"
+$rng = [System.Random]::new($Seed)
+Write-Host "[*] Mo phong hoat dong quan tri IT hop le (1644 nhay cam + 4724)..." -ForegroundColor Cyan
+Write-Host "    -> Chay tu may quan tri (nen WS01), KHONG phai SRV02 -> 1644 mang IP ngoai whitelist." -ForegroundColor Gray
+
+# 1. Truy van LDAP thuoc tinh nhay cam HOP LE (ra soat SPN, adminCount) -> 1644 khop selection_sensitive SC1-V4.
+for ($r = 1; $r -le $QueryRounds; $r++) {
+    # 1a. Ra soat tai khoan co SPN (kiem ke Kerberoastable) - viec bao mat hop le cua IT.
+    $s1 = [adsisearcher]"(&(objectCategory=user)(servicePrincipalName=*))"
+    $s1.PageSize = 10
+    $null = $s1.FindAll()
+    Write-Host "   [vong $r] Ra soat tai khoan co servicePrincipalName (1644, selection_sensitive)." -ForegroundColor Yellow
+
+    # 1b. Ra soat tai khoan quyen cao (adminCount=1) - kiem ke dinh ky.
+    $s2 = [adsisearcher]"(&(objectCategory=user)(adminCount=1))"
+    $s2.PageSize = 10
+    $null = $s2.FindAll()
+    Write-Host "   [vong $r] Ra soat tai khoan adminCount=1 (1644, selection_sensitive)." -ForegroundColor Yellow
+
+    Start-Sleep -Milliseconds $rng.Next(1000, 3000)
+}
+
+# 2. Reset mat khau nhan vien quen mat khau -> Event 4724 tren DC (hoat dong IT dien hinh).
+#    Can quyen Reset Password. Dung Set-ADAccountPassword neu co module AD; neu khong, dung net user.
+$targets = @("YT_YTa005","LT_LeTan003","BS_BacSi012") | Select-Object -First $ResetCount
+foreach ($t in $targets) {
+    $newPass = ConvertTo-SecureString "ResetTemp@2026!" -AsPlainText -Force
+    if (Get-Command Set-ADAccountPassword -ErrorAction SilentlyContinue) {
+        Set-ADAccountPassword -Identity $t -Reset -NewPassword $newPass -ErrorAction SilentlyContinue
+    } else {
+        net user $t "ResetTemp@2026!" /domain 2>$null | Out-Null
+    }
+    Write-Host "   Reset mat khau cho $DomainName\$t (Event 4724 - IT ho tro nhan vien quen mat khau)." -ForegroundColor Green
+    Start-Sleep -Milliseconds $rng.Next(800, 2000)
+}
+
+Write-Host "`n[+] Hoan tat mo phong hoat dong quan tri IT hop le!" -ForegroundColor Cyan
