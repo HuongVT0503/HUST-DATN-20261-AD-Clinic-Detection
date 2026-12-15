@@ -43,7 +43,7 @@ Viết bằng **Sigma Correlation** (`event_count`, `group-by`, `timespan`, `con
 - Ngưỡng là placeholder, tune từ baseline 7 ngày (ghi số + lý do).
 
 ### V4 (ngữ cảnh + pháp lý)
-- Kerckhoffs: whitelist neo vào trường KDC xác thực (4769 TargetUserName/IpAddress), không neo vào nội dung filter (xem Mục 5 ở dưới).
+- Kerckhoffs: whitelist neo vào danh tính do KDC/DC xác thực (4769 TargetUserName, 1644 tài khoản gọi LDAP), IP máy trạm HIS chỉ là điều kiện phụ; không neo vào nội dung filter (xem Mục 5 ở dưới).
 - Funnel of Fidelity (SpecterOps, Jared Atkinson): khung "lọc từ luật lỏng -> high-fidelity".
 - Chốt chặn TT13: cấm xóa bệnh án đã ký số-> nhánh critical không whitelist cho ai
   (`docs/legal_compliance_2025_2026/Thong_Tu_13_2025_TT_BYT_BenhAnDienTu.md`).
@@ -61,10 +61,12 @@ Viết bằng **Sigma Correlation** (`event_count`, `group-by`, `timespan`, `con
 
 ## 5. Vì sao whitelist V4 không vi phạm Kerckhoffs
 Nguyên tắc: an toàn không được dựa vào việc kẻ tấn công không biết cơ chế.
-- SC2-V4 (4769, do KDC sinh): luôn có TargetUserName + IpAddress thật, attacker từ WS01 không giả được. Whitelist "bỏ qua khi người xin vé là SVC_HIS_Sync" dù attacker biết vẫn không lách được (trừ khi chiếm chính SVC_HIS_Sync-> bài toán khác). 
-- SC1-V4 (1644): tùy phiên bản có thể chỉ có IP nguồn. Neo theo IP (SRV02) vẫn thỏa Kerckhoffs vì IP nguồn LDAP/Kerberos (TCP có xác thực) không giả được từ WS01 khi chưa chiếm SRV02 (lúc đó SC3 bắt).
+- Mô hình lab: HIS client chạy ở máy trạm WS01 dưới `SVC_HIS_Sync`, CSDL ở SRV02 (đúng mô hình client-server của phòng khám nhỏ). Kẻ tấn công cũng xuất phát từ WS01 nên **IP không tách được hợp lệ với tấn công**; điều kiện tách là danh tính.
+- SC2-V4 (4769, do KDC sinh): `TargetUserName` là tài khoản đã được KDC xác thực khi xin vé, attacker không tự khai được. Whitelist "bỏ qua khi người xin vé là `SVC_HIS_Sync@` từ WS01" dù attacker biết vẫn không lách được, trừ khi chiếm chính `SVC_HIS_Sync` (giới hạn, xem dưới). Điều kiện IP chỉ thu hẹp: mật khẩu `SVC_HIS_Sync` bị dùng từ máy khác vẫn bị bắt.
+- SC1-V4 (1644): tài khoản gọi LDAP nằm ở `param17` (pipeline `clinic-classic-fields` đổi thành `SubjectUserName`), do DC ghi theo phiên đã xác thực. Áp cùng nguyên tắc với SC2-V4.
+- Giới hạn: nếu kẻ tấn công chiếm được chính `SVC_HIS_Sync` trên WS01 thì truy vấn dò quét/xin vé rơi vào whitelist của SC1-V4, SC2-V4. Lớp chặn còn lại là SC3-V4 (CRITICAL, không whitelist); hướng khắc phục là giám sát bất thường khối lượng/hành vi của chính tài khoản trong whitelist.
 
 ## 6. Kiểm tra Event 1644 có lộ danh tính không (làm 1 lần, sau khi có 1644 thật)
 - Kibana: Discover-> `event.code: "1644"`-> mở 1 document -> tab JSON -> đọc `winlog.event_data.*` xem có trường nào (SubjectUserName/User) chứa tên tài khoản không rỗng.
 - Hoặc DC01: `Get-WinEvent -LogName "Directory Service" -FilterXPath "*[System[(EventID=1644)]]" -MaxEvents 1 | Format-List *`
-- Có danh tính dạng field -> SC1-V4 neo danh tính + IP. Chỉ có IP -> neo theo IP (SRV02).
+- Có danh tính dạng field -> SC1-V4 neo danh tính + IP máy trạm HIS. Chỉ có IP -> không tách được HIS client với kẻ tấn công cùng máy, phải bổ sung trường danh tính trước khi dùng SC1-V4.

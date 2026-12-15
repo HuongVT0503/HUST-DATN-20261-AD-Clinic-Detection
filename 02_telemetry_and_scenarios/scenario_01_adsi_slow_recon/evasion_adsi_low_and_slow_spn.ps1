@@ -7,7 +7,7 @@
 .NOTES
     Lab co lap. MITRE: T1087.002, T1018, T1069.002. Lam bang .NET native, khong tool ngoai.
     Event 1644 chi sinh khi da nap Enable-LDAP-1644-Diagnostics.reg tren DC01.
-    Whitelist V4 neo vao danh tinh + nguon (SVC_HIS_Sync tu SRV02), khong neo vao chuoi filter (xem README.md).
+    Whitelist V4 neo vao danh tinh SVC_HIS_Sync (+ IP may tram HIS), khong neo vao chuoi filter (xem README.md).
 #>
 
 param(

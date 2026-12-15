@@ -1,15 +1,18 @@
 ﻿<#
 .SYNOPSIS
-    variant_lowslow_single_ticket_0x12.ps1  (BIẾN THỂ 2C, chỉ dùng để TEST)
-    Kerberoast low-and-slow: xin ĐÚNG 1 vé TGS AES256 (0x12) cho MSSQLSvc từ tài khoản đã chiếm (không phải SVC_HIS_Sync), KHÔNG lặp, KHÔNG burst
-    Mục đích: chứng minh V4 bắt theo DẤU VẾT bắt buộc (vé tới MSSQLSvc từ danh tính/IP ngoài whitelist) chứ không theo mẫu tấn công
+    variant_lowslow_single_ticket_0x12.ps1  (BIẾN THỂ 2C, chỉ dùng ở lần thu đánh giá)
+    Kerberoast low-and-slow: xin ĐÚNG 1 vé TGS AES256 (0x12) cho MSSQLSvc từ tài khoản đã chiếm
+    (không phải SVC_HIS_Sync), KHÔNG lặp, KHÔNG burst. Mục đích: chứng minh V4 bắt theo DẤU VẾT
+    bắt buộc (vé tới SPN HIS do danh tính ngoài whitelist xin) chứ không theo mẫu đã tune.
 .DESCRIPTION
-    VÌ SAO QUAN TRỌNG (trả lời câu "luật chỉ bắt đúng mẫu thì sao", quyển 5.4/5.6):
-    - Biến thể này KHÁC các mẫu đã dùng lúc tune: chỉ 1 vé, rải chậm. Nó NÉ được SC2-V3 (ngưỡng đếm 4769 trong cửa sổ: 1 vé < ngưỡng gte)
-      Nhưng SC2-V4 vẫn bắt vì V4 không dựa vào số lượng hay encryption-type mà dựa vào NGỮ CẢNH: vé tới SPN MSSQLSvc đến từ TargetUserName/IP KHÔNG thuộc
-      whitelist (SVC_HIS_Sync@SRV02)-> V4 tổng quát hóa ngoài mẫu tune.
-    - BẮT BUỘC: biến thể nhóm C chỉ chạy ở lần thu dùng để ĐÁNH GIÁ, KHÔNG dùng lúc tune ngưỡng V3,
-      để giữ tính độc lập tune/test
+    VÌ SAO QUAN TRỌNG (trả lời câu "luật chỉ bắt đúng mẫu thì sao", ghi vào quyển 5.4/5.6):
+    - Biến thể này KHÁC các mẫu đã dùng lúc tune: chỉ 1 vé, rải chậm. Nó NÉ được SC2-V3 (ngưỡng đếm
+      4769 trong cửa sổ: 1 vé < ngưỡng gte). Nhưng SC2-V4 vẫn bắt vì V4 không dựa vào số lượng hay
+      encryption-type mà dựa vào NGỮ CẢNH: vé tới SPN MSSQLSvc do TargetUserName KHÔNG thuộc whitelist
+      xin (whitelist = SVC_HIS_Sync tại WS01). Cùng máy WS01 với HIS client nhưng khác danh tính -> vẫn
+      bị bắt. Đây là bằng chứng V4 tổng quát hóa ngoài mẫu tune.
+    - BẮT BUỘC: biến thể chỉ chạy ở lần thu dùng để ĐÁNH GIÁ, KHÔNG dùng lúc tune ngưỡng V3,
+      để giữ tính độc lập tune/test.
 .NOTES
     Lab cô lập. MITRE T1558.003. Chạy trong ngữ cảnh tài khoản đã chiếm (vd BS_BacSi001 @ WS01),
     KHÔNG phải SVC_HIS_Sync. Dùng .NET native, không cần tool ngoài.
@@ -26,7 +29,7 @@ if (-not (Test-Path $GtFile)) { "timestamp,scenario,phase" | Set-Content -Path $
 "$(Get-Date -Format 'o'),SC2-2C-LOWSLOW,START" | Add-Content -Path $GtFile
 
 Write-Host "[*] [SC2-2C BIEN THE low-and-slow] Xin DUNG 1 ve TGS AES 0x12 cho $Spn." -ForegroundColor Cyan
-Write-Host "    Muc tieu: ne SC2-V3 (nguong dem), V4 van bat theo ngu canh (danh tinh/IP ngoai whitelist)." -ForegroundColor Yellow
+Write-Host "    Muc tieu: ne SC2-V3 (nguong dem), V4 van bat theo ngu canh (danh tinh ngoai whitelist)." -ForegroundColor Yellow
 
 Add-Type -AssemblyName System.IdentityModel
 try {

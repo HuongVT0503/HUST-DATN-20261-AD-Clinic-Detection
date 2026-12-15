@@ -41,9 +41,9 @@ Khi triển khai bộ luật V4 này cho một phòng khám sử dụng phần m
 Event 1644 tùy phiên bản Windows có thể chỉ có IP nguồn mà không có tên tài khoản dạng field riêng. Trước khi tin vào whitelist SC1-V4, kiểm tra 1 lần:
 1. Trên Kibana: Discover -> lọc `event.code: "1644"` -> mở 1 document -> tab JSON -> đọc hết `winlog.event_data.*`, xem có trường nào (SubjectUserName / User) chứa tên tài khoản và khác rỗng không.
 2. Hoặc trên DC chạy: `Get-WinEvent -LogName "Directory Service" -FilterXPath "*[System[(EventID=1644)]]" -MaxEvents 1 | Format-List *`
-- Nếu CÓ danh tính dạng field: whitelist SC1-V4 neo theo danh tính (tài khoản dịch vụ HIS) + IP máy chủ HIS.
-- Nếu CHỈ có IP: whitelist neo theo IP máy chủ HIS. An toàn như nhau (kẻ tấn công từ máy trạm không giả được IP máy chủ HIS khi chưa chiếm được nó).
+- Nếu CÓ danh tính dạng field: whitelist SC1-V4 neo theo danh tính (tài khoản dịch vụ HIS) + IP các máy trạm chạy HIS client.
+- Nếu CHỈ có IP: không dùng được whitelist SC1-V4, vì HIS client và kẻ tấn công có thể cùng một máy trạm; phải bổ sung trường danh tính (vd ingest pipeline tách tài khoản từ `param17`) trước.
 Ghi lại kết quả vào hồ sơ vận hành để lựa chọn whitelist là có căn cứ, không tùy tiện.
 1. **Ngày 1 – Ngày 7 (Thu thập Baseline):** Bật cấu hình Registry `1644` trên DC và `SQL Server Audit 33205` trên máy chủ DB.
-2. **Xác định Định danh Dịch vụ:** Ghi nhận chính xác tên tài khoản chạy dịch vụ đồng bộ BHYT (tương ứng với `SVC_HIS_Sync`) và địa chỉ IP tĩnh của máy chủ ứng dụng HIS (tương ứng với `SRV02`).
-3. **Cập nhật Khối `filter_clinic_whitelist`:** Điền tên tài khoản dịch vụ và IP máy chủ HIS vào mục `filter_` trong 3 tệp luật Sigma ở thư mục `v4_contextual_clinic_tuned/` để đạt hiệu quả giảm thiểu cảnh báo giả tương đương.
+2. **Xác định Định danh Dịch vụ:** Ghi nhận chính xác tên tài khoản chạy dịch vụ đồng bộ BHYT (tương ứng với `SVC_HIS_Sync`) và địa chỉ IP tĩnh của các máy trạm chạy HIS client (tương ứng với `WS01`).
+3. **Cập nhật Khối `filter_clinic_whitelist`:** Điền tên tài khoản dịch vụ và IP máy trạm HIS vào mục `filter_` trong 3 tệp luật Sigma ở thư mục `v4_contextual_clinic_tuned/` để đạt hiệu quả giảm thiểu cảnh báo giả tương đương.

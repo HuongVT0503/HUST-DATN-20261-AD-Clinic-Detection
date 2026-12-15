@@ -1,7 +1,8 @@
 ﻿<#
 .SYNOPSIS
     Invoke-SRV02BackupNoise_33205.ps1  (chạy trên SRV02)
-    Mô phỏng backup CSDL đêm HỢP LỆ, có sự cố ngẫu nhiên: 1 lần backup thất bại (đường dẫn hỏng) rồi IT chạy lại thành công. Sinh Event 33205 (BACKUP_RESTORE_GROUP vừa thêm vào audit spec).
+    Mô phỏng backup CSDL đêm HỢP LỆ, có sự cố ngẫu nhiên: 1 lần backup thất bại (đường dẫn hỏng)
+    rồi IT chạy lại thành công. Sinh Event 33205 (nhờ BACKUP_RESTORE_GROUP trong audit spec).
 .DESCRIPTION
     VÌ SAO (quyển 3.3 - sự cố vận hành ngẫu nhiên):
     - Phòng khám thật backup CSDL bệnh án hằng đêm; thỉnh thoảng lỗi (ổ đầy, đường dẫn sai) rồi chạy lại. Nhiễu này làm bộ dữ liệu có sự cố thật, không sạch giả tạo.
@@ -12,7 +13,7 @@
 .NOTES
     THAM SỐ TỰ QUYẾT (không src): số lần backup, có/không sự cố.
     YÊU CẦU: chạy trên SRV02, dưới tài khoản có quyền BACKUP DATABASE (vd SVC_HIS_Database hoặc admin).
-    Thu muc backup: C:\SQLBackup (tao truoc). Audit spec phai co BACKUP_RESTORE_GROUP
+    Thu muc backup: C:\SQLBackup (tao truoc). Audit spec phai co BACKUP_RESTORE_GROUP (Configure_SQL_Server_Audit_33205.sql muc 3).
 #>
 
 param(

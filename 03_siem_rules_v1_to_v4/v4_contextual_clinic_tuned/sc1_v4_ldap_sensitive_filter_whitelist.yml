@@ -4,8 +4,8 @@ status: experimental
 description: >
   V4 (toi uu ngu canh phong kham) cho Kich ban 1. Bat 1644 khi truy van LDAP chua thuoc tinh
   nhay cam (servicePrincipalName, adminCount=1, UAC khong pre-auth, description chua 'Pass'),
-  roi loai tru luu luong hop le cua HIS. Whitelist neo vao DANH TINH (SVC_HIS_Sync) + IP NGUON (SRV02),
-  khong neo vao noi dung filter -> thoa Kerckhoffs. Chi tiet: xem Notion.
+  roi loai tru luu luong hop le cua HIS. Whitelist neo vao DANH TINH (SVC_HIS_Sync) + IP may tram HIS
+  (WS01), khong neo vao noi dung filter -> thoa Kerckhoffs. Chi tiet: xem Notion.
 author: "Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://techcommunity.microsoft.com/t5/core-infrastructure-and-security/how-to-find-expensive-inefficient-and-long-running-ldap-queries/ba-p/257859
@@ -25,15 +25,16 @@ detection:
       - '4194304'          # UF_DONT_REQUIRE_PREAUTH (AS-REP roast)
       - 'description=*Pass'
   filter_his_identity_source:
-    # whitelist: chi bo qua khi CA HAI dung (tai khoan HIS VA goi tu IP SRV02).
+    # whitelist: chi bo qua khi CA HAI dung (tai khoan HIS VA tu may tram HIS).
+    # Danh tinh la dieu kien tach chinh (IT/attacker cung o WS01); IP chi thu hep pham vi whitelist.
     SubjectUserName: 'SVC_HIS_Sync'
-    IpAddress: '172.31.10.22'     # SRV02 - ghim IP tinh, xem AWS_EC2_3VM_DEPLOYMENT_GUIDE.md muc 1.2
+    IpAddress: '172.31.10.30'     # WS01 - ghim IP tinh, xem AWS_EC2_3VM_DEPLOYMENT_GUIDE.md muc 1.2
   condition: selection_1644 and selection_sensitive and not filter_his_identity_source
 falsepositives:
-  - "IT_Admin chay truy van AD hop le tu may quan tri (them IP may do vao filter neu can)."
+  - "IT_Admin ra soat SPN/adminCount hop le (danh tinh ngoai whitelist; phong kham tu quyet co them vao filter khong)."
 level: high
 tags:
   - attack.discovery
   - attack.t1087.002
   - attack.t1018
-# Dung lai lab/phong kham khac: sua IpAddress + SubjectUserName theo moi truong that. Xem Notion.
+# Dung lai lab/phong kham khac: sua SubjectUserName + IpAddress (may chay HIS client) theo moi truong that.

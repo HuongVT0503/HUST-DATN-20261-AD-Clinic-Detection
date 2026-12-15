@@ -1,9 +1,8 @@
 ﻿-- Init_HIS_EMR_Schema.sql
 -- Tạo HIS_ClinicDB, bảng dbo.HoSoBenhAn (50 bệnh án đã ký số theo TT13), phân quyền tối thiểu:
 --   - SVC_HIS_Database: db_datareader/writer, DENY DELETE bệnh án đã ký, KHÔNG sysadmin.
---   - SVC_HIS_Sync: SQL Login chỉ db_datareader (cho script sinh nhiễu chạy sqlcmd -U/-P).
+--   - SVC_HIS_Sync: Windows login chỉ db_datareader (HIS client ở WS01 nối bằng Windows auth).
 -- Cả 2 không phải sysadmin nên Kịch bản 3 buộc phải leo thang -> sinh 33205 cho V4 bắt.
--- Yêu cầu: SQL cài Mixed Mode (/SECURITYMODE=SQL) để tạo được SQL Login.
 
 USE [master];
 GO
@@ -22,18 +21,10 @@ BEGIN
 END
 GO
 
--- 1b. SQL Login cho SVC_HIS_Sync (giữ lại cho tương thích, KHÔNG dùng chính).
---     Trước vòng 2 nhiễu nối bằng SQL auth, nên không sinh vé Kerberos tới MSSQLSvc -> SC2 không có traffic hợp lệ để kiểm whitelist. Vòng 2 chuyển sang Windows auth (xem 1c).
-IF NOT EXISTS (SELECT name FROM sys.server_principals WHERE name = N'SVC_HIS_Sync')
-BEGIN
-    CREATE LOGIN [SVC_HIS_Sync] WITH PASSWORD = N'Password123!', DEFAULT_DATABASE = [HIS_ClinicDB], CHECK_POLICY = OFF;
-END
-GO
-
--- 1c. Windows Login cho SVC_HIS_Sync
---     Nhiễu đồng bộ HIS nối SQL bằng Windows auth (sqlcmd -E qua tcp:FQDN) để sinh vé Kerberos 4769
---     AES (0x12) HỢP LỆ tới SPN MSSQLSvc/SRV02.clinic.local:1433. Đây là traffic để kiểm whitelist
---     SC2-V4 (TargetUserName=SVC_HIS_Sync, IpAddress=SRV02). Tấn công Kerberoast ép RC4 0x17 từ máy  khác sẽ không khớp whitelist -> tách được hợp lệ với tấn công theo danh tính + IP, không theo enc-type.
+-- 1b. Windows Login cho SVC_HIS_Sync (tài khoản của phần mềm HIS ở máy trạm WS01).
+--     HIS client nối SQL qua mạng bằng Windows auth (sqlcmd -E, tcp:FQDN) -> KDC cấp vé AES (0x12)
+--     tới SPN MSSQLSvc/SRV02.clinic.local:1433 (4769 hợp lệ). Đây là traffic để kiểm whitelist SC2-V4
+--     (neo danh tính SVC_HIS_Sync). Kerberoast bằng tài khoản khác không khớp whitelist.
 IF NOT EXISTS (SELECT name FROM sys.server_principals WHERE name = N'CLINIC\SVC_HIS_Sync')
 BEGIN
     CREATE LOGIN [CLINIC\SVC_HIS_Sync] FROM WINDOWS WITH DEFAULT_DATABASE = [HIS_ClinicDB];
@@ -131,15 +122,10 @@ GRANT EXECUTE TO [CLINIC\SVC_HIS_Database];
 DENY DELETE ON [dbo].[HoSoBenhAn] TO [CLINIC\SVC_HIS_Database];
 GO
 
--- 4b. SVC_HIS_Sync (SQL login, legacy): chỉ đọc.
-CREATE USER [SVC_HIS_Sync] FOR LOGIN [SVC_HIS_Sync];
-ALTER ROLE [db_datareader] ADD MEMBER [SVC_HIS_Sync];
-GO
-
--- 4c. SVC_HIS_Sync (Windows login, MỚI vòng 2): chỉ đọc. Dùng cho nhiễu nối bằng Windows auth.
+-- 4b. SVC_HIS_Sync (Windows login): chỉ đọc.
 CREATE USER [CLINIC_SVC_HIS_Sync] FOR LOGIN [CLINIC\SVC_HIS_Sync];
 ALTER ROLE [db_datareader] ADD MEMBER [CLINIC_SVC_HIS_Sync];
 GO
 
-PRINT N'[+] Đã cấp quyền tối thiểu: SVC_HIS_Database (đọc/ghi, cấm xóa bệnh án đã ký), SVC_HIS_Sync SQL + Windows (chỉ đọc).';
+PRINT N'[+] Đã cấp quyền tối thiểu: SVC_HIS_Database (đọc/ghi, cấm xóa bệnh án đã ký), SVC_HIS_Sync (chỉ đọc).';
 GO

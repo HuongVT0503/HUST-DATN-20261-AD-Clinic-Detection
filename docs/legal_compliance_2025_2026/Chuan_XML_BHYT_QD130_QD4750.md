@@ -33,18 +33,18 @@ Mọi cơ sở khám chữa bệnh có hợp đồng BHYT phải trích xuất d
 
 | Bước nghiệp vụ | Hoạt động kỹ thuật | Event ID | Vì sao gây cảnh báo giả ở V2/V3 |
 | --- | --- | --- | --- |
-| Xác thực dịch vụ định kỳ | `SVC_HIS_Sync` xin vé Kerberos TGS tới `DC01` để kết nối `MSSQLSvc/SRV02.clinic.local:1433` và SMB | 4769 (TicketEncryptionType 0x12 AES256), 4624 (Logon Type 3) | V2 nới điều kiện bắt Kerberoasting AES 0x12 làm hàng loạt 4769 hợp lệ bị bắt nhầm |
+| Xác thực dịch vụ định kỳ | HIS client ở máy trạm `WS01` chạy dưới `SVC_HIS_Sync` xin vé Kerberos TGS tới `DC01` để kết nối `MSSQLSvc/SRV02.clinic.local:1433` và SMB | 4769 (TicketEncryptionType 0x12 AES256), 4624 (Logon Type 3) | V2 nới điều kiện bắt Kerberoasting AES 0x12 làm hàng loạt 4769 hợp lệ bị bắt nhầm |
 | Tra cứu định danh bác sĩ | HIS truy vấn LDAP lên `DC01` để đối chiếu tài khoản `BS_*`, khoa phòng, quyền ký số | 1644 (LDAP Search) | V2 bắt mọi truy vấn LDAP để chống dò quét AD làm truy vấn hợp lệ của HIS bị nhầm là công cụ recon |
 | Truy vấn CSDL hàng loạt | Dịch vụ chạy nhiều SELECT trên các bảng bệnh án để gom dữ liệu xuất XML, tăng đột biến cuối ca | 33205 (action SELECT) trong Application Log | V2/V3 đặt ngưỡng đếm SELECT để bắt trích xuất dữ liệu làm tác vụ tổng hợp XML cuối ngày vượt ngưỡng |
 | Ghi và chia sẻ tệp XML | Đẩy tệp vào `\\SRV02\BenhAn$` cho cổng ký số và phần mềm giám định đọc | 5140, 5145 (truy cập share) | Trùng hành vi giao thức với kỹ thuật thu thập từ share (MITRE ATT&CK T1039) |
 
 ## 4. Nguyên tắc tách nhiễu và tấn công ở luật V4
 
-Script `Invoke-HISXmlSync_QD130_QD4750.ps1` thể hiện chu kỳ cổng tự động xuất và đồng bộ dữ liệu: chạy định kỳ dưới quyền tài khoản dịch vụ, xác thực Kerberos AES256 (0x12), chạy SELECT các bản ghi mới trên `SRV02`, tạo tệp cấu trúc thẻ chuẩn rồi lưu vào `\\SRV02\BenhAn$`. Dữ liệu nhạy cảm trong kiểm thử đều là dữ liệu giả lập và được băm ẩn danh qua `anonymize_sensitive_emr_logs.py` trước khi vào ELK.
+Script `Invoke-HISXmlSync_QD130_QD4750.ps1` thể hiện chu kỳ cổng tự động xuất và đồng bộ dữ liệu: chạy định kỳ ở máy trạm `WS01` dưới quyền tài khoản dịch vụ, xác thực Kerberos AES256 (0x12) qua mạng, chạy SELECT các bản ghi mới trên `SRV02`, tạo tệp cấu trúc thẻ chuẩn rồi lưu vào `\\SRV02\BenhAn$`. Dữ liệu nhạy cảm trong kiểm thử đều là dữ liệu giả lập và được băm ẩn danh qua `anonymize_sensitive_emr_logs.py` trước khi vào ELK.
 
 Luật V4 dùng phễu hai lớp:
 
-1. Whitelist theo ngữ cảnh chặt cho thao tác đọc (SELECT, 4769): chỉ loại trừ khi đồng thời đúng tài khoản `SVC_HIS_Sync`, đúng IP `SRV02`, và chỉ dừng ở truy vấn đọc theo mẫu kết xuất XML. Nếu `SVC_HIS_Sync` xin vé hoặc đăng nhập SQL từ máy trạm `WS01` thì bắn cảnh báo ngay.
+1. Whitelist theo ngữ cảnh chặt cho thao tác đọc (SELECT, 4769): chỉ loại trừ khi đúng tài khoản `SVC_HIS_Sync` (danh tính do KDC xác thực) từ máy trạm chạy HIS client (`WS01`). Tài khoản khác xin vé tới SPN của HIS, kể cả từ chính `WS01`, vẫn bị cảnh báo; `SVC_HIS_Sync` xin vé từ máy khác cũng bị cảnh báo.
 2. Chốt chặn cho thao tác phá hủy và vô hiệu hóa phòng thủ: nghiệp vụ XML theo 130 và 4750 là chỉ đọc và trích xuất, không bao giờ DELETE/DROP/TRUNCATE bệnh án, không bật `xp_cmdshell` (15457), không tắt Audit (33205 STATE OFF). Vì vậy nhánh giám sát toàn vẹn bệnh án không whitelist cho ai cả; kể cả kẻ tấn công dùng chính `SVC_HIS_Sync` để xóa bệnh án hay tắt Audit thì vẫn bị bắt.
 
 Lưu ý: các con số tỷ lệ giảm cảnh báo sẽ điền sau khi replay.

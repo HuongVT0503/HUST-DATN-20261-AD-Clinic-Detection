@@ -1,10 +1,11 @@
-title: "[SC2-V4] Kerberoast tai khoan dich vu HIS - whitelist theo danh tinh + IP nguon"
+title: "[SC2-V4] Kerberoast tai khoan dich vu HIS - whitelist theo danh tinh nguoi xin ve"
 id: 11111111-0002-4004-a004-000000000024
 status: experimental
 description: >
   V4 (toi uu ngu canh) cho Kich ban 2. Bat 4769 nham vao SPN cua HIS (SVC_HIS_Database/MSSQLSvc)
-  o ca 0x17 va 0x12, roi loai tru luu luong hop le cua HIS. Whitelist neo vao truong do KDC xac thuc
-  (TargetUserName + IpAddress) nen ke tan cong tu WS01 khong gia mao duoc. Chi tiet: xem Notion.
+  o ca 0x17 va 0x12, roi loai tru luu luong hop le cua HIS client. Ve hop le va tan cong cung den tu
+  WS01 nen IP khong tach duoc; whitelist neo vao DANH TINH nguoi xin ve (TargetUserName, do KDC xac
+  thuc, attacker khong gia duoc), IP chi thu hep them. Chi tiet: xem Notion.
 author: "Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/security/win_security_susp_rc4_kerberos.yml
@@ -26,11 +27,11 @@ detection:
   reduction_machine:
     ServiceName|endswith: '$'
   filter_his_identity_source:
-    TargetUserName: 'SVC_HIS_Sync'
-    IpAddress: '172.31.10.22'   # SRV02 - ghim IP tinh, xem deployment guide muc 1.2
+    TargetUserName|startswith: 'SVC_HIS_Sync@'   # 4769 ghi dang UPN: SVC_HIS_Sync@CLINIC.LOCAL
+    IpAddress|endswith: '172.31.10.30'           # WS01 (4769 ghi '::ffff:172.31.10.30'), xem guide muc 1.2
   condition: selection_tgs_his and not reduction_machine and not filter_his_identity_source
 falsepositives:
-  - "IT_Admin ra soat SPN hop le tu may quan tri (them IP may do vao filter neu can)."
+  - "Tai khoan khac SVC_HIS_Sync nhung hop le can ket noi SQL bang Kerberos (them danh tinh do vao filter neu can)."
 level: high
 tags:
   - attack.credential_access

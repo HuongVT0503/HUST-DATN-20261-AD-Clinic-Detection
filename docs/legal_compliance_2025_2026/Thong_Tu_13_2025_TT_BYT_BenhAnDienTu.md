@@ -59,8 +59,8 @@ Thông tư 13/2025 thể hiện trong Detection Engineering, thể hiện trong 
 
 | Hành vi trên CSDL bệnh án (`SRV02`) | Tính chất theo TT13 | Dấu vết bất biến | Logic luật V4 |
 | --- | --- | --- | --- |
-| HIS đọc ghi bệnh án định kỳ và đồng bộ XML BHYT | Hợp pháp (từ đúng IP máy chủ HIS) | Event ID 33205 action SELECT hoặc INSERT từ `SVC_HIS_Sync` tại `SRV02` | Whitelist theo ngữ cảnh để giảm cảnh báo giả |
-| SELECT hàng loạt bảng `HoSoBenhAn` từ máy trạm lạ (`WS01`) | Vi phạm phân quyền truy cập bệnh án | Chuỗi liên tầng 4769 (vé TGS cho `SVC_HIS_Database` từ `WS01`) rồi 33205 từ `WS01` | Cảnh báo High, ngoài phạm vi whitelist IP |
+| HIS đọc ghi bệnh án định kỳ và đồng bộ XML BHYT | Hợp pháp (đúng tài khoản dịch vụ của phần mềm HIS) | Event ID 33205 action SELECT hoặc INSERT từ `SVC_HIS_Sync` (HIS client ở máy trạm `WS01`) | Loại trừ theo ngữ cảnh để giảm cảnh báo giả |
+| SELECT hàng loạt bảng `HoSoBenhAn` bằng danh tính khác tài khoản HIS | Vi phạm phân quyền truy cập bệnh án | Chuỗi liên tầng 4769 (vé TGS tới `SVC_HIS_Database` do tài khoản khác `SVC_HIS_Sync` xin) rồi 33205 SELECT cụm lớn | Cảnh báo High, ngoài whitelist danh tính |
 | DELETE, DROP, TRUNCATE hoặc UPDATE trái phép bệnh án đã ký số | Cấm tuyệt đối (bệnh án phải lưu trữ nhiều năm) | 33205 action DELETE, hoặc statement chứa DELETE FROM HoSoBenhAn, DROP TABLE | Chốt chặn, không whitelist cho bất kỳ ai kể cả `SVC_HIS_Sync` hay `sa`, bắn CRITICAL |
 | Tắt Audit (ALTER SERVER AUDIT STATE OFF) hoặc bật `xp_cmdshell` | Cấm tuyệt đối (phá hủy lưu vết) | 33205 action đổi trạng thái Audit, và 15457 (xp_cmdshell 0 sang 1) | Chốt chặn, bắn CRITICAL tức thì |
 

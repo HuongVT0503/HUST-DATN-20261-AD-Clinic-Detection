@@ -1,15 +1,15 @@
-﻿-- variant_disable_audit_first.sql  (BIEN THE SC3, chi dung de TEST)
+﻿-- variant_disable_audit_first.sql  (BIEN THE SC3, chi dung o lan thu danh gia)
 -- Kich ban 3 theo THU TU KHAC: tat audit TRUOC roi moi doc/xoa benh an.
 -- Lab co lap. MITRE: T1562.001 (truoc), T1005/T1485 (sau).
 --
--- VI SAO QUAN TRONG (tra loi cau "tan cong doi thu tu/dien bien khac thi sao", quyen 5.4/5.6):
+-- VI SAO QUAN TRONG (tra loi cau "tan cong doi thu tu/dien bien khac thi sao", ghi vao quyen 5.4/5.6):
 --   Ke tan cong co the tat audit NGAY DAU de "bit mat" truoc khi pha hoai. Bien the nay chung minh:
 --   chinh lenh TAT AUDIT da sinh 33205 STATE=OFF -> SC3-V4 bat CRITICAL ngay, khong co whitelist cho ai.
 --   Vay tat audit truoc KHONG tao diem mu: no kich hoat canh bao nghiem trong nhat. Sau khi audit OFF,
 --   cac buoc DELETE/doc KHONG con sinh 33205 (dung nhu ke tan cong muon) - nhung da bi phat hien o buoc tat.
 --   Day la ly do SC3-V4 chot chan nhom pha hoai (doi role, tat audit, DELETE/DROP/TRUNCATE) KHONG whitelist.
 --
--- BAT BUOC: bien the nhom C chi chay o lan thu de DANH GIA, KHONG dung luc tune. Tien de: da o quyen sysadmin (P2).
+-- BAT BUOC: bien the chi chay o lan thu de DANH GIA, KHONG dung luc tune. Tien de: da o quyen sysadmin (P2).
 -- Thu tu: P2 (len sysadmin) -> file nay (tat audit TRUOC) -> doc/xoa (se KHONG con 33205).
 
 SELECT SYSDATETIME() AS VARIANT_BatDau;
@@ -34,4 +34,3 @@ GO
 
 SELECT SYSDATETIME() AS VARIANT_KetThuc;
 GO
-

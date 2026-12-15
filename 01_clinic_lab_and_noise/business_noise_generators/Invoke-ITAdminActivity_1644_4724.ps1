@@ -1,21 +1,25 @@
 ﻿<#
 .SYNOPSIS
-    Invoke-ITAdminActivity_1644_4724.ps1  (MỚI vòng 2)
+    Invoke-ITAdminActivity_1644_4724.ps1
     Mô phỏng hoạt động quản trị HỢP LỆ của IT phòng khám (2-3 người kiêm nhiệm):
     1. Truy vấn LDAP thuộc tính NHẠY CẢM hợp lệ (rà SPN, adminCount) để kiểm kê, vá bảo mật.
        -> Sinh Event 1644 có servicePrincipalName/adminCount trong SearchFilter.
     2. Reset mật khẩu cho nhân viên quên mật khẩu (-> Event 4724 trên DC).
 .DESCRIPTION
-    VÌ SAO QUAN TRỌNG (quyển 3.5, 5.6, UC05):
+    VÌ SAO QUAN TRỌNG (ghi vào quyển 3.5, 5.6, UC02):
     - 1644 nhạy cảm từ IT_Admin KHỚP điều kiện bắt của SC1-V4 (selection_sensitive) nhưng KHÔNG khớp
-      whitelist (whitelist chỉ neo SVC_HIS_Sync + IP SRV02)-> FP : chứng minh whitelist neo danh tính+IP không tự động nuốt mọi hoạt động quản trị. 
-      Phòng khám phải tự thêm IP máy quản trị vào filter (đúng falsepositives ghi trong luật, và UC05).
-    - "nguồn trong whitelist bị chiếm / IT dùng chính công cụ recon thì sao": luật V4 vẫn cảnh báo khi hoạt động nhạy cảm đến từ danh tính/IP ngoài whitelist, 
-      kể cả IT hợp lệ -> đánh đổi Precision-Recall có chủ đích
+      whitelist (whitelist chỉ neo danh tính SVC_HIS_Sync + IP máy trạm HIS) -> FP CÒN LẠI có
+      chủ đích: chứng minh whitelist neo danh tính không tự động nuốt mọi hoạt động quản trị, kể cả khi
+      IT chạy từ chính máy trạm HIS. Phòng khám tự quyết có thêm tài khoản IT vào filter hay không
+      (đúng như falsepositives ghi trong luật, và UC02).
+    - Trả lời câu "nguồn trong whitelist bị chiếm / IT dùng chính công cụ recon thì sao": luật V4 vẫn
+      cảnh báo khi hoạt động nhạy cảm đến từ danh tính/IP ngoài whitelist, kể cả IT hợp lệ. Đây là
+      đánh đổi Precision-Recall có chủ đích, không phải lỗ hổng che giấu.
 .NOTES
-    THAM SỐ TỰ QUYẾT (không src): số lần truy vấn, số lần reset, tài khoản IT dùng.
-    YÊU CẦU: chạy dưới 1 tài khoản thuộc GRP_IT_Admin có quyền reset mật khẩu (Reset Password trên OU nhân sự). Nên chạy từ WS01 (không phải SRV02) để 1644 mang IP KHÁC SRV02 -> đúng nghĩa FP ngoài whitelist
-    Nếu tài khoản không có quyền reset, phần 4724 bỏ qua, phần 1644 vẫn chạy.
+    THAM SỐ TỰ QUYẾT (không src): số lần truy vấn, số lần reset, tài khoản IT dùng
+    YÊU CẦU: chạy dưới 1 tài khoản có quyền reset mật khẩu (GRP_IT_Admin hoặc CLINIC\Administrator).
+    Chạy từ WS01: cùng máy với HIS client, nên chỉ danh tính tách được IT với SVC_HIS_Sync
+    Nếu tài khoản không có quyền reset, phần 4724 bỏ qua, phần 1644 vẫn chạy
 #>
 
 param(
@@ -29,7 +33,7 @@ param(
 $ErrorActionPreference = "SilentlyContinue"
 $rng = [System.Random]::new($Seed)
 Write-Host "[*] Mo phong hoat dong quan tri IT hop le (1644 nhay cam + 4724)..." -ForegroundColor Cyan
-Write-Host "    -> Chay tu may quan tri (nen WS01), KHONG phai SRV02 -> 1644 mang IP ngoai whitelist." -ForegroundColor Gray
+Write-Host "    -> Danh tinh IT (khong phai SVC_HIS_Sync) -> 1644 nhay cam nam ngoai whitelist SC1-V4." -ForegroundColor Gray
 
 # 1. Truy van LDAP thuoc tinh nhay cam HOP LE (ra soat SPN, adminCount) -> 1644 khop selection_sensitive SC1-V4.
 for ($r = 1; $r -le $QueryRounds; $r++) {

@@ -12,7 +12,7 @@ trực tiếp từ file Sigma tương ứng. Import vao Kibana: **Stack Manageme
 | `SC2_V1_Default_Kerberoast_RC4_0x17` | `v1_default_ootb/sc2_v1_kerberoast_rc4_0x17.yml` | chỉ 0x17 |
 | `SC2_V2_Widened_RC4_and_AES` | `v2_widened_evasion/sc2_v2_kerberoast_rc4_and_aes_0x12.yml` | 0x17 + 0x12 |
 | `SC2_V3_SlidingWindow_TGS_PerUser` | `v3_threshold_sliding_window/sc2_v3_tgs_sliding_window.yml` | xem mục NGƯỠNG |
-| `SC2_V4_Tuned_Kerberoast_OpSec_Clinic` | `v4_contextual_clinic_tuned/sc2_v4_kerberoast_clinic_context.yml` | whitelist HIS |
+| `SC2_V4_Tuned_Kerberoast_OpSec_Clinic` | `v4_contextual_clinic_tuned/sc2_v4_kerberoast_clinic_context.yml` | whitelist danh tính HIS |
 | `SC3_V1_Default_Sqlservr_Spawns_Shell` | `v1_default_ootb/sc3_v1_sql_process_creation.yml` | Sysmon 1 |
 | `SC3_V2_Widened_All_DB_SMB` | `v2_widened_evasion/sc3_v2_all_his_db_smb_access.yml` | 33205+15457+SMB |
 | `SC3_V3_Threshold_Bulk_EMR_Read` | `v3_threshold_sliding_window/sc3_v3_bulk_emr_query_threshold.yml` | xem mục NGƯỠNG |
@@ -29,7 +29,9 @@ Ngưỡng `N`, `T` trong file V3 là **placeholder** — phải tune từ baseli
 
 ## Lưu ý trường (field) có thể lệch khi Winlogbeat phân tích
 - `winlog.event_data.SubjectUserName` / `TargetUserName` / `ServiceName` / `TicketEncryptionType`: kiểm tra Discover một document mẫu để chắc tên field đúng (một số sự kiện đẩy nội dung vào `message`).
-- `source.ip`: với 4769 Winlogbeat thường map từ `IpAddress`; với **1644** có thể KHÔNG có `source.ip` -> khi đó whitelist SC1 neo theo trường thực sự có (xem `PROVENANCE`, mục kiểm tra 1644 1 lần).
+- `source.ip`: với 4769 Winlogbeat map từ `IpAddress` (bỏ tiền tố `::ffff:`); với **1644** lấy từ pipeline `clinic-classic-fields` (mục dưới).
+- `TargetUserName` của 4769 ghi dạng UPN (`SVC_HIS_Sync@CLINIC.LOCAL`), nên whitelist SC2-V4 so khớp tiền tố `SVC_HIS_Sync@*`, không so bằng tuyệt đối.
+- Whitelist SC1-V4/SC2-V4 neo danh tính `SVC_HIS_Sync` + IP máy trạm chạy HIS client (WS01 `172.31.10.30`). Danh tính là điều kiện tách chính vì tấn công cũng xuất phát từ WS01.
 
 ## Trường thật sau khi replay (kiểm 10/12/2026)
 - 1644 và 33205 không có `message` khi replay trên máy không phải DC/SQL. Chạy pipeline `clinic-classic-fields` (REPLAY_RUNBOOK mục 4b) để có `SearchFilter`/`SubjectUserName`/`source.ip` (1644) và `statement`/`action_id`/`object_name` (33205).

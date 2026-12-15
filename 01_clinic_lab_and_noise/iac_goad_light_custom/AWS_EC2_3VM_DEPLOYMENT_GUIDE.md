@@ -18,10 +18,9 @@
 2. **Vagrant + Ansible (máy ≥16GB RAM):** `vagrant up && ansible-playbook -i inventory provisioning_clinic.yml`. Đường phụ, không phải luồng chính.
 
 ## 0c. Bắt buộc trước khi dựng
-1. **SQL phải Mixed Mode** (`/SECURITYMODE=SQL`): script 04 đã đặt sẵn. Thiếu thì không tạo được SQL Login `SVC_HIS_Sync`.
-2. **Thứ tự cố định:** DC01 lên trước (01->02), rồi SRV02/WS01 mới join được (03/04, 05/06).
-3. **`sysmon_clinic_config.xml` và `Enable-LDAP-1644-Diagnostics.reg` không rỗng.**
-4. Chạy 6 script đúng máy đúng thứ tự (các mục 3–5).
+1. **Thứ tự cố định:** DC01 lên trước (01->02), rồi SRV02/WS01 mới join được (03/04, 05/06).
+2. **`sysmon_clinic_config.xml` và `Enable-LDAP-1644-Diagnostics.reg` không rỗng.**
+3. Chạy 6 script đúng máy đúng thứ tự (các mục 3–5).
 
 ---
 
@@ -45,7 +44,7 @@
 
 ### 1.2. Ghim Private IP tĩnh (fix lỗ hổng tái lập)
 
-Bộ luật V4 và KQL **hardcode SRV02 = `172.31.10.22`** để whitelist. Nếu để AWS cấp IP ngẫu nhiên, whitelist sẽ sai và số FP của V4 vô nghĩa. Chọn một trong hai:
+Bộ luật V4 và KQL **hardcode WS01 = `172.31.10.30`** (máy trạm chạy HIS client) trong whitelist. Các script nhiễu/kịch bản gọi SRV02 theo FQDN, DC01 theo `172.31.10.10`. Nếu để AWS cấp IP ngẫu nhiên, whitelist sẽ sai và số FP của V4 vô nghĩa. Chọn một trong hai:
 
 **Cách A (khuyên dùng): ghim Primary IP lúc launch.** Launch từng máy một, ở *Network settings -> Advanced network configuration* điền **Primary IP** trong dải subnet (vd subnet `172.31.0.0/20`):
 
@@ -57,13 +56,13 @@ Bộ luật V4 và KQL **hardcode SRV02 = `172.31.10.22`** để whitelist. Nế
 
 > **Tìm subnet `172.31.0.0/20`:** VPC default có 3 subnet (`172.31.0.0/20`, `172.31.16.0/20`, `172.31.32.0/20`), mỗi cái 1 AZ. AZ nào chứa `172.31.0.0/20` **khác nhau theo từng tài khoản**, nên phải xem cột *IPv4 CIDR*, không đoán theo tên AZ. Ghi lại Subnet ID, dùng cho cả 3 máy.
 >
-> IP phải thuộc đúng subnet đã chọn và chưa bị dùng. Nếu subnet của lab khác `172.31.0.0/20`, chọn 3 IP hợp lệ trong subnet đó rồi **sửa** mọi chỗ `172.31.10.22` (xem §1.3 và các file luật V4/KQL).
+> IP phải thuộc đúng subnet đã chọn và chưa bị dùng. Nếu subnet của lab khác `172.31.0.0/20`, chọn 3 IP hợp lệ trong subnet đó rồi **sửa** IP WS01 `172.31.10.30` trong các file luật V4/KQL (xem §1.3).
 
-**Cách B — IP ngẫu nhiên rồi sửa luật.** Ghi lại 3 IP được cấp, sửa IP SRV02 trong
+**Cách B — IP ngẫu nhiên rồi sửa luật.** Ghi lại 3 IP được cấp, sửa IP WS01 trong
 `v4_contextual_clinic_tuned/sc1_v4_...yml`, `sc2_v4_...yml`, và `kql_queries/elastic_kibana_saved_queries.ndjson`.
 
 ### 1.3. Hướng dẫn tune IP cho phòng khám (dành cho IT triển khai thật)
-Whitelist V4 neo theo **IP tĩnh máy chủ HIS** + **tài khoản dịch vụ đồng bộ BHYT**. Khi áp cho phòng khám thật: chạy baseline 7 ngày (xem `Clinic_IT_Morning_Review_Playbook.md` Bước 0), xác định đúng 2 giá trị đó, điền vào trường `IpAddress`/`SubjectUserName`/`source.ip` trong 3 file luật V4 + file KQL.
+Whitelist V4 neo theo **tài khoản dịch vụ của phần mềm HIS** (điều kiện chính) + **IP tĩnh các máy trạm chạy HIS client**. Khi áp cho phòng khám thật: chạy baseline 7 ngày (xem `Clinic_IT_Morning_Review_Playbook.md` Bước 0), xác định đúng 2 giá trị đó, điền vào `SubjectUserName`/`TargetUserName`/`IpAddress`/`source.ip` trong file luật SC1-V4, SC2-V4 + file KQL.
 
 ### 1.4. Launch 3 máy
 *EC2 -> Instances -> Launch instances*, điền từ trên xuống:
@@ -153,11 +152,11 @@ sqlcmd -S localhost -E -d HIS_ClinicDB -Q "SELECT name,is_state_enabled FROM sys
 sqlcmd -S localhost -E -d HIS_ClinicDB -Q "SELECT COUNT(*) FROM dbo.HoSoBenhAn;"
 Get-NetFirewallRule -DisplayName "Allow_MSSQL_1433"; Get-SmbShare -Name "BenhAn$"
 
-# (f) Windows login SVC_HIS_Sync tồn tại (nhiễu HIS nối SQL bằng Windows auth để sinh 4769 hợp lệ).
+# (f) Windows login SVC_HIS_Sync tồn tại (HIS client ở WS01 nối SQL bằng Windows auth -> 4769 hợp lệ).
 sqlcmd -S localhost -E -Q "SELECT name,type_desc FROM sys.server_principals WHERE name='CLINIC\SVC_HIS_Sync';"
 ```
 > (c) rỗng hoặc 0 -> dừng và sửa: toàn bộ 33205 của Kịch bản 3 phụ thuộc vào đây.
-> (f) rỗng -> nạp lại `Init_HIS_EMR_Schema.sql` (mục 1c/4c): thiếu login này thì nhiễu HIS không nối được bằng Windows auth, SC2 không có 4769 hợp lệ để kiểm whitelist.
+> (f) rỗng -> nạp lại `Init_HIS_EMR_Schema.sql` (mục 1b/4b): thiếu login này thì HIS client không nối được bằng Windows auth, SC2 không có 4769 hợp lệ để kiểm whitelist.
 
 ---
 
@@ -170,20 +169,21 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\iac_goad_light
 
 ---
 
-## 6. Sinh nhiễu (chạy TRƯỚC khi tấn công; để song song ~30–60 phút)
-Whitelist V4 dựa vào IP nguồn, nên đặt đúng máy:
-- Nhiễu **giao ca** (4624/4625), **IT admin** (1644 nhạy cảm + 4724) -> **WS01**.
-- Nhiễu **đồng bộ HIS** (1644/33205/5140 + 4769 MSSQLSvc hợp lệ), **backup** (33205) -> **SRV02**, dưới `SVC_HIS_Sync`.
+## 6. Sinh nhiễu (chạy TRƯỚC khi tấn công; ~30–60 phút)
+Đặt đúng máy (whitelist V4 và 4769 hợp lệ phụ thuộc vào đây):
+- **WS01** (máy trạm, cài HIS client): giao ca (4624/4625), **đồng bộ HIS** dưới `CLINIC\SVC_HIS_Sync` (4769 0x12 tới `SVC_HIS_Database`, 1644, 33205 SELECT, 5140/5145), IT admin (1644 nhạy cảm + 4724).
+- **SRV02** (máy chủ CSDL): backup đêm (33205 BACKUP).
+- Đồng bộ HIS **không** chạy trên SRV02: nối SQL tới chính máy là loopback, Windows dùng NTLM/shared memory nên không có vé Kerberos (không có 4769).
 
-**Cách capture canonical (vòng 2):** driver tất định nén ca sáng/chiều/đêm + 2 tuần + sự cố vào 1 đợt soak.
+Driver tất định nén ca sáng/chiều/đêm + 2 tuần + sự cố vào 1 đợt soak:
 ```powershell
-# Chạy trên cả WS01 và SRV02 (driver tự nhận máy):
-cd ...\business_noise_generators ; .\Invoke-ClinicNoiseSoak_v2.ps1
+# Chạy trên WS01 và SRV02 (driver tự nhận máy), bằng CLINIC\Administrator:
+cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise_generators
+.\Invoke-ClinicNoiseSoak.ps1
 ```
-- Trên SRV02 driver chạy phần HIS sync dưới danh tính `CLINIC\SVC_HIS_Sync` (để 4769 mang đúng `TargetUserName`). Cần cấp `SVC_HIS_Sync` quyền *Log on as a batch job* + *Replace a process level token* (`secpol.msc`). Nếu không chạy được dưới credential đó, dùng  `.\Register-ClinicNoiseScheduledTasks.ps1` (task chạy đúng danh tính).
+- Trên WS01 driver chạy phần đồng bộ HIS bằng `Start-Process -Credential CLINIC\SVC_HIS_Sync`; output ghi ở `C:\Users\Public\his_sync_*.log`. Log rỗng hoặc báo lỗi đăng nhập -> kiểm tra mật khẩu `SVC_HIS_Sync` và kiểm tra §4.3(f).
 - `-SkipITAdmin` nếu tài khoản chưa có quyền reset mật khẩu; `-SkipBackup` nếu chưa tạo `C:\SQLBackup`.
-
-> Cách cũ (chạy nền liên tục): `.\Register-ClinicNoiseScheduledTasks.ps1` (task sync dưới `SVC_HIS_Sync`).
+- Muốn nhiễu chạy nền liên tục thay cho driver: `.\Register-ClinicNoiseScheduledTasks.ps1` trên WS01 (task sync chạy dưới `SVC_HIS_Sync`, cần quyền *Log on as a batch job* trên WS01).
 
 ---
 
@@ -247,15 +247,20 @@ Copy tất cả `.evtx` + 2 file ground truth về `04_evaluation_and_datasets/e
 ```powershell
 Get-WinEvent -LogName "Directory Service" -FilterXPath "*[System[(EventID=1644)]]" -MaxEvents 1 | Format-List *
 ```
-Có `SubjectUserName`/`User` -> whitelist SC1-V4 theo danh tính + IP. Chỉ có IP -> whitelist theo IP SRV02.
+Có trường tài khoản (`param17` -> `SubjectUserName` qua pipeline `clinic-classic-fields`) -> whitelist SC1-V4 theo danh tính + IP. Nếu chỉ có IP thì không tách được HIS client với kẻ tấn công cùng máy trạm; khi đó phải bổ sung trường danh tính trước khi dùng SC1-V4.
 
-### 8.2. Kiểm tra 1 lần: có 4769 HỢP LỆ của HIS tới MSSQLSvc không?
+### 8.2. Kiểm tra 1 lần: có 4769 HỢP LỆ của HIS tới SQL không?
+Trong 4769, `ServiceName` là **tên tài khoản giữ SPN** (`SVC_HIS_Database`), không phải chuỗi `MSSQLSvc/...`; `TargetUserName` (người xin vé) ghi dạng UPN. Đọc theo EventData:
 ```powershell
-# Trên DC01: 4769 với ServiceName chứa MSSQLSvc và TargetUserName = SVC_HIS_Sync (enc 0x12 AES).
-Get-WinEvent -LogName Security -FilterXPath "*[System[(EventID=4769)]]" -MaxEvents 50 |
-  Where-Object { $_.Message -match 'MSSQLSvc' -and $_.Message -match 'SVC_HIS_Sync' } | Select-Object -First 1 | Format-List *
+# Trên DC01, sau khi chạy §6 trên WS01:
+$ev = Get-WinEvent -LogName Security -FilterXPath "*[System[(EventID=4769)]]" -MaxEvents 5000
+$ev | ForEach-Object {
+    $d = @{}; ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }
+    [pscustomobject]@{ Time=$_.TimeCreated; User=$d.TargetUserName; Service=$d.ServiceName; Enc=$d.TicketEncryptionType; Ip=$d.IpAddress }
+} | Where-Object { $_.Service -like 'SVC_HIS_Database*' } | Format-Table -AutoSize
 ```
-> Rỗng -> nhiễu HIS chưa nối được bằng Windows auth (xem kiểm tra 4.3(f)). Thiếu 4769 hợp lệ này thì SC2 không có traffic để đo FP của whitelist.
+Kết quả mong đợi: dòng `User = SVC_HIS_Sync@CLINIC.LOCAL`, `Enc = 0x12`, `Ip = ::ffff:172.31.10.30`.
+> Rỗng -> HIS client chưa nối được bằng Windows auth qua mạng: kiểm tra §4.3(f), log `C:\Users\Public\his_sync_*.log` trên WS01, và chắc chắn đồng bộ HIS chạy ở WS01 (không phải SRV02). Thiếu 4769 hợp lệ này thì SC2 không có traffic để đo FP của whitelist.
 
 ---
 
@@ -277,7 +282,7 @@ Xem `04_evaluation_and_datasets/REPLAY_RUNBOOK.md` (bật ELK, nạp `.evtx`, ch
 | 4624/4625 | Security | DC01, WS01 | Nhiễu giao ca |
 | 4740 | Security | DC01 | Nhiễu sự cố khóa tài khoản (nền, không đụng luật) |
 | 4724 | Security | DC01 | Nhiễu IT admin reset mật khẩu (nền, không đụng luật) |
-| 4769 | Security | DC01 | SC2 (tấn công 0x17/0x12 + HIS hợp lệ 0x12 tới MSSQLSvc) |
+| 4769 | Security | DC01 | SC2 (tấn công 0x17/0x12 + HIS client hợp lệ 0x12 tới `SVC_HIS_Database`, từ WS01) |
 | 5140/5145 | Security | SRV02 | Truy cập SMB BenhAn$ (lẻ + xuất XML hàng loạt cuối ngày) |
 | 15457 | Application | SRV02 | SC3-P3 (xp_cmdshell) |
 | 33205 | Application | SRV02 | SC3 (role-change, SELECT/DELETE, tắt audit) + nền backup + đọc hàng loạt hợp lệ |

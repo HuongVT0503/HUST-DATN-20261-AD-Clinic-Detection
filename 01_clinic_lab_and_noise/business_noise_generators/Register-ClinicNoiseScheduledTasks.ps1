@@ -2,9 +2,11 @@
 .SYNOPSIS
     Register-ClinicNoiseScheduledTasks.ps1
     Đăng ký 2 kịch bản sinh nhiễu nghiệp vụ phòng khám (Giao ca 4624/4625 và Đồng bộ XML BHYT)
-    vào Windows Task Scheduler để tự động chạy ngầm định kỳ mỗi 5 phút.
+    vào Windows Task Scheduler trên WS01 để tự động chạy ngầm định kỳ mỗi 5 phút.
 .NOTES
-    cách capture CANONICAL là chạy driver Invoke-ClinicNoiseSoak_v2.ps1 (nén ca sáng/chiều/đêm + 2 tuần + sự cố vào 1 đợt soak tất định). Script Register này là tùy chọn chạy NỀN liên tục;
+    Cách capture chính là driver Invoke-ClinicNoiseSoak.ps1 (nén ca sáng/chiều/đêm + 2 tuần + sự cố
+    vào 1 đợt soak tất định). Script này là tùy chọn khi muốn nhiễu chạy NỀN liên tục.
+    Chạy trên WS01 (máy trạm cài HIS client), Run as administrator.
 #>
 
 $ErrorActionPreference = "Stop"
@@ -27,21 +29,22 @@ Register-ScheduledTask -TaskName "ClinicLab_DoctorShiftChange_Noise" `
                        
 
 
-# Task sync phai chay tren SRV02 de 1644 ghi dung IP nguon = SRV02 (whitelist V4 neo theo IP nay).
-if ($env:COMPUTERNAME -ne "SRV02") {
-    Write-Warning "Task HIS Sync nen dang ky tren SRV02, khong phai $env:COMPUTERNAME. Bo qua task sync o may nay."
+# Task sync phai chay tren may tram (WS01): ket noi WS01 -> SRV02 moi di Kerberos (sinh 4769 hop le).
+# Chay tren SRV02 la loopback -> NTLM/shared memory, khong co 4769.
+if ($env:COMPUTERNAME -ne "WS01") {
+    Write-Warning "Task HIS Sync phai dang ky tren WS01, khong phai $env:COMPUTERNAME. Bo qua task sync o may nay."
     return
 }
 
 # 2. Task đồng bộ XML BHYT & tra cứu HIS lẻ.
-# Chạy dưới SVC_HIS_Sync (không phải SYSTEM) để 1644/33205 gán đúng danh tính HIS -> whitelist V4 theo tài khoản.
+# Chạy dưới SVC_HIS_Sync (không phải SYSTEM) để 4769/1644/33205 gán đúng danh tính HIS -> whitelist V4 theo tài khoản.
 $SyncUser = "CLINIC\SVC_HIS_Sync"
 $SyncPass = "Password123!"
 $ActionSync  = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$SyncScript`" -SyncCycles 5"
 $TriggerSync = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 1)
 
-# Chạy bằng credential SVC_HIS_Sync. Nếu task không khởi động: cấp quyền "Log on as a batch job"
-# cho SVC_HIS_Sync (secpol.msc -> User Rights Assignment).
+# Chạy bằng credential SVC_HIS_Sync. Task cần quyền "Log on as a batch job" cho SVC_HIS_Sync trên WS01
+# (secpol.msc -> Local Policies -> User Rights Assignment); thiếu thì task không khởi động.
 Register-ScheduledTask -TaskName "ClinicLab_HIS_XML_BHYT_Sync_Noise" `
                        -Action $ActionSync `
                        -Trigger $TriggerSync `

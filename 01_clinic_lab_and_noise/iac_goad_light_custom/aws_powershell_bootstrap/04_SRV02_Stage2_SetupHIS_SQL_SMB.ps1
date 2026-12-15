@@ -8,8 +8,8 @@
     - Cài Sysmon.
 .NOTES
     Bản tách tay của PLAY 4 trong provisioning_clinic.yml.
-    SQL cài ở Mixed Mode (/SECURITYMODE=SQL) vì Init_HIS_EMR_Schema.sql cần tạo SQL Login
-    cho SVC_HIS_Sync. Nếu muốn full Server Audit chuẩn hơn thì cân nhắc SQL Developer Edition
+    SQL cài ở Mixed Mode (/SECURITYMODE=SQL, có tài khoản sa); nhiễu và kịch bản đều nối bằng
+    Windows auth. Nếu muốn full Server Audit chuẩn hơn thì cân nhắc SQL Developer Edition
     (miễn phí cho lab) thay cho Express, xem ghi chú trong keep.md.
 #>
 
