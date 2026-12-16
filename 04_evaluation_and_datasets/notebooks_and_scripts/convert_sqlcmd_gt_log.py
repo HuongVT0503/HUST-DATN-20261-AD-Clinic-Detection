@@ -1,5 +1,6 @@
 """
-Chuyen log output cua sqlcmd (cac khoi PRINT '<Nhan>_BatDau' / <timestamp> / '<Nhan>_KetThuc') thanh CSV 'timestamp,scenario,phase' ma label_alerts_from_ground_truth.py doc duoc.
+Chuyen log output cua sqlcmd (cac khoi PRINT '<Nhan>_BatDau' / <timestamp> / '<Nhan>_KetThuc')
+thanh CSV 'timestamp,scenario,phase' ma label_alerts_from_ground_truth.py doc duoc.
 
 Tu dong nhan dien encoding qua BOM (UTF-8 BOM, UTF-16LE BOM, UTF-16BE BOM, hoac khong BOM/latin-1)
 vi cac log nay duoc Windows/PowerShell/sqlcmd ghi ra o nhieu encoding khac nhau tuy cach redirect
@@ -11,7 +12,8 @@ Dung:
   python3 convert_sqlcmd_gt_log.py ground_truth_sql.log ground_truth_sql.csv
   python3 convert_sqlcmd_gt_log.py ground_truth_variant.log ground_truth_variant.csv --variant
 
---variant: ep tat ca nhan thanh scenario "SC3-VAR-AUDITFIRST" (dung cho bien the SC3 "tat audit truoc"), bo qua ten nhan that trong file (vd "VARIANT_BatDau").
+--variant: ep tat ca nhan thanh scenario "SC3-VAR-AUDITFIRST" (dung cho bien the SC3 "tat audit truoc"),
+bo qua ten nhan that trong file (vd "VARIANT_BatDau").
 """
 import re
 import csv

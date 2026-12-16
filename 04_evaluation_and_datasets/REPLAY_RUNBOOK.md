@@ -120,17 +120,21 @@ for V in v1 v2 v4; do for S in 1 2 3; do
     --force-version ${V^^} --scenario SC${S} --match-scenario --pad 5s --ground-truth $GT \
     --out ../alerts_exported_csv/${V}_sc${S}_labeled.csv
 done; done
-# V3 bước 1: chọn ngưỡng: --sweep in "max sự kiện baseline/1 cửa sổ/1 nhóm" + bảng N -> alerts/TP/FP (không ghi file)
-#   Quy tắc chọn N (cố định trước, ghi vào quyển): N = max baseline + 1 (nhỏ nhất mà nền KHÔNG sinh cảnh báo)
-#   Nếu ngưỡng đó làm mất kịch bản (cột phat_hien_kich_ban = '-') -> kết quả thật của V3, ghi nhận, không hạ N cho đẹp số
+# V3 bước 1: chọn ngưỡng: --sweep in "max sự kiện baseline/1 cửa sổ/1 nhóm" + bảng N -> alerts/TP/FP (không ghi file).
+#   Quy tắc chọn N (cố định trước, ghi vào quyển): N = max baseline + 1 (nhỏ nhất mà nền KHÔNG sinh cảnh báo).
+#   Nếu ngưỡng đó làm mất kịch bản (cột phat_hien_kich_ban = '-') thì đó là kết quả thật của V3, ghi nhận, không hạ N cho đẹp số.
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc1.csv --scenario SC1 --match-scenario --pad 5s \
   --window 1min --group-col source.ip --ground-truth $GT --sweep 1-60
-# V3 bước 2 — chạy với N/T đã chọn, cột group theo file luật V3
+# V3 bước 2 — chạy với ngưỡng auto (= max baseline + 1, in luôn N chọn được):
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc1.csv --force-version V3 --scenario SC1 --match-scenario --pad 5s \
-  --threshold <N1> --window <T1> --group-col source.ip --ground-truth $GT --out ../alerts_exported_csv/v3_sc1_labeled.csv
-#   ... tương tự SC2 (--group-col winlog.event_data.TargetUserName), SC3 (cột danh tính của 33205)
+  --threshold auto --window 1min --group-col source.ip --ground-truth $GT --out ../alerts_exported_csv/v3_sc1_labeled.csv
+python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc2.csv --force-version V3 --scenario SC2 --match-scenario --pad 5s \
+  --threshold auto --window 10min --group-col winlog.event_data.TargetUserName --ground-truth $GT --out ../alerts_exported_csv/v3_sc2_labeled.csv
+python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc3.csv --force-version V3 --scenario SC3 --match-scenario --pad 5s \
+  --threshold auto --window 1min --group-col winlog.event_data.server_principal_name --ground-truth $GT --out ../alerts_exported_csv/v3_sc3_labeled.csv
+#   Nếu cột group không đúng (lỗi [!] Khong co cot ...) -> đổi tên theo danh sách cột script in ra.
 python3 -I calculate_confusion_matrix.py --labeled ../alerts_exported_csv/v*_sc*_labeled.csv \
-  --scenario-list SC1 SC2 SC3 --out metrics_summary.csv
+  --scenario-list SC1 SC2 SC3 --versions V1 V2 V3 V4 --out metrics_summary.csv
 python3 -I plot_precision_recall_tradeoff.py --metrics metrics_summary.csv --outdir ../figures
 ```
 `--pad 5s`: nới mỗi khoảng ±5 giây vì nhiều pha chỉ dài <1 giây, trong khi event ghi ở máy khác (DC01/SRV02) có thể lệch đồng hồ/độ trễ vài giây.

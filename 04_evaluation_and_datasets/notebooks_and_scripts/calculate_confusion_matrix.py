@@ -42,6 +42,10 @@ def main():
     ap.add_argument("--scenario-list", nargs="*", default=None,
                     help="Danh sach kich ban (vd SC1 SC2 SC3). Neu co, mau so Recall = do dai list.")
     ap.add_argument("--out", default="metrics_summary.csv")
+    ap.add_argument("--versions", nargs="*", default=["V1", "V2", "V3", "V4"],
+                    help="Phien ban luon co mat trong bang, ke ca khi 0 canh bao (vd V3 nguong cao).")
+    ap.add_argument("--by-scenario-out", default="metrics_by_scenario.csv",
+                    help="Bang chi tiet theo (phien ban, kich ban): so canh bao, TP_raw, FP, phat hien?")
     args = ap.parse_args()
 
     frames = []
@@ -59,7 +63,9 @@ def main():
     total_scen = len(scen_set) if scen_set else args.scenarios
 
     rows = []
-    for ver, g in data.groupby("rule_version"):
+    versions = sorted(set(data["rule_version"].dropna().astype(str)) | set(args.versions))
+    for ver in versions:
+        g = data[data["rule_version"].astype(str) == ver]
         tp_alerts = (g["label"] == "TP").sum()
         fp = int((g["label"] == "FP").sum())
         # Gop TP ve muc kich ban: moi nhom kich ban co >=1 TP -> phat hien
@@ -68,12 +74,14 @@ def main():
             detected &= scen_set
         tp = len(detected)
         fn = total_scen - tp
-        precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+        # 0 canh bao -> Precision khong xac dinh (0/0): de trong (NaN), khong gan 0 hay 1
+        precision = tp / (tp + fp) if (tp + fp) > 0 else float("nan")
         recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
         rows.append({
             "rule_version": ver,
             "TP": tp, "FN": fn, "FP": fp,
             "TP_alerts_raw": int(tp_alerts),
+            "alerts": int(len(g)),
             "precision": round(precision, 4),
             "recall": round(recall, 4),
             "scenarios_detected": ",".join(sorted(detected)) if detected else "",
@@ -85,6 +93,22 @@ def main():
     print("[+] Bang Trade-off (alert-level):")
     print(out.to_string(index=False))
     print(f"\n[+] Da ghi {args.out}")
+
+    # Bang chi tiet theo kich ban (can cot 'scenario', do --scenario cua buoc gan nhan ghi vao)
+    if "scenario" in data.columns:
+        det = []
+        for ver in versions:
+            for sc in sorted(scen_set) if scen_set else sorted(set(data["scenario"].dropna().map(fam))):
+                g = data[(data["rule_version"].astype(str) == ver) & (data["scenario"].map(fam) == sc)]
+                tp_raw = int((g["label"] == "TP").sum())
+                det.append({"rule_version": ver, "scenario": sc, "alerts": int(len(g)),
+                            "TP_alerts_raw": tp_raw, "FP": int((g["label"] == "FP").sum()),
+                            "detected": "yes" if tp_raw > 0 else "no"})
+        det = pd.DataFrame(det)
+        det.to_csv(args.by_scenario_out, index=False)
+        print("\n[+] Chi tiet theo kich ban:")
+        print(det.to_string(index=False))
+        print(f"[+] Da ghi {args.by_scenario_out}")
     print(f"    (Mau so Recall = {total_scen} kich ban. TP_alerts_raw = so dong canh bao trung,")
     print("     chi de tham khao; TP dung trong Precision/Recall la so KICH BAN phat hien.)")
 

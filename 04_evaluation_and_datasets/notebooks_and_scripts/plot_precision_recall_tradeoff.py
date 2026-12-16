@@ -37,10 +37,17 @@ def main():
 
     # --- Bieu do 1: PR space ---
     fig, ax = plt.subplots(figsize=(6, 5))
-    ax.plot(df["recall"], df["precision"], "-o", color="#2563eb")
+    ok = df[df["precision"].notna()]
+    ax.plot(ok["recall"], ok["precision"], "-o", color="#2563eb")
     for _, r in df.iterrows():
-        ax.annotate(str(r["rule_version"]), (r["recall"], r["precision"]),
-                    textcoords="offset points", xytext=(6, 6))
+        if pd.isna(r["precision"]):
+            # 0 canh bao: Precision khong xac dinh -> ve diem rong o y=0, ghi chu ro
+            ax.plot(r["recall"], 0, "o", mfc="none", color="#6b7280")
+            ax.annotate(f"{r['rule_version']} (0 canh bao)", (r["recall"], 0),
+                        textcoords="offset points", xytext=(6, 6), color="#6b7280")
+        else:
+            ax.annotate(str(r["rule_version"]), (r["recall"], r["precision"]),
+                        textcoords="offset points", xytext=(6, 6))
     ax.set_xlabel("Recall")
     ax.set_ylabel("Precision")
     ax.set_title("Dich chuyen V1->V4 tren khong gian Precision-Recall")
@@ -55,7 +62,8 @@ def main():
     for i, v in enumerate(df["FP"]):
         ax.text(i, v, str(v), ha="center", va="bottom")
     ax.set_xlabel("Phien ban luat")
-    ax.set_ylabel("So canh bao gia (FP)")
+    ax.set_ylabel("So canh bao gia (FP, thang symlog)")
+    ax.set_yscale("symlog", linthresh=10)  # V2 FP lon hon han -> thang log de cot nho van thay
     ax.set_title("So luong False Positive theo phien ban")
     p2 = os.path.join(args.outdir, "false_positive_by_version.png")
     fig.tight_layout(); fig.savefig(p2, dpi=150); plt.close(fig)

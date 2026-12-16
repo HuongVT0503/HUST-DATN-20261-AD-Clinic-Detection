@@ -50,7 +50,7 @@ def build_intervals(gt_files, pad="0s"):
             df = pd.read_csv(f, header=None, names=["timestamp", "scenario", "phase"])
         if not need.issubset(df.columns):
             sys.exit(f"[!] {f} thieu cot {need - set(df.columns)} (can: timestamp,scenario,phase)")
-        df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True, errors="coerce")
+        df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True, errors="coerce", format="ISO8601")
         frames.append(df)
     gt = pd.concat(frames, ignore_index=True)
 
@@ -187,7 +187,8 @@ def main():
     ap.add_argument("--scenario", default=None,
                     help="Gan cung cot 'scenario' (vd SC1) khi moi file CSV la 1 saved query cua 1 kich ban.")
     # V3: ap nguong trong script (saved query Kibana khong tu dem theo cua so)
-    ap.add_argument("--threshold", type=int, default=None, help="V3: so su kien toi thieu trong 1 cua so -> 1 canh bao")
+    ap.add_argument("--threshold", default=None,
+                    help="V3: so su kien toi thieu trong 1 cua so -> 1 canh bao. 'auto' = max baseline + 1 (quy tac chon nguong cua do an).")
     ap.add_argument("--window", default="1min", help="V3: do dai cua so (vd 1min, 10min)")
     ap.add_argument("--group-col", default=None, help="V3: cot gom nhom (vd source.ip, winlog.event_data.TargetUserName)")
     ap.add_argument("--sweep", default=None,
@@ -201,7 +202,10 @@ def main():
     alerts = pd.read_csv(args.alerts)
     if args.time_col not in alerts.columns:
         sys.exit(f"[!] File alerts khong co cot thoi gian '{args.time_col}'. Dung --time-col de chi dinh.")
-    alerts[args.time_col] = pd.to_datetime(alerts[args.time_col], utc=True, errors="coerce")
+    alerts[args.time_col] = pd.to_datetime(alerts[args.time_col], utc=True, errors="coerce", format="ISO8601")
+    n_bad = int(alerts[args.time_col].isna().sum())
+    if n_bad:
+        print(f"[!] {n_bad} dong khong doc duoc thoi gian (khong phai ISO 8601) -> bi tinh FP. Kiem dateFormat Kibana.")
 
     if args.scenario:
         alerts["scenario"] = args.scenario
@@ -211,7 +215,14 @@ def main():
         return
 
     if args.threshold:
-        alerts = apply_threshold(alerts, args.time_col, args.group_col, args.threshold, args.window)
+        if str(args.threshold).lower() == "auto":
+            benign = label_rows(alerts, intervals, args.time_col, args.match_scenario)
+            benign = benign[benign["label"] == "FP"]
+            n = max_count_in_window(benign, args.time_col, args.group_col, args.window) + 1
+            print(f"[+] V3 nguong auto = max baseline + 1 = {n}")
+        else:
+            n = int(args.threshold)
+        alerts = apply_threshold(alerts, args.time_col, args.group_col, n, args.window)
 
     if args.force_version:
         alerts["rule_version"] = args.force_version
