@@ -1,0 +1,77 @@
+{
+  "description": "emr-anonymize-postingest: ban rut gon cua emr-anonymize, dung qua _update_by_query SAU khi pipeline clinic-classic-fields da tach statement/SearchFilter tu param1..17 (xem REPLAY_RUNBOOK muc 4c). KHONG forward sang routing pipeline (khac emr_anonymize_ingest_pipeline.json, pipeline do danh cho luc nap moi/live, khi message co san tren may DC/SQL that).",
+  "_comment_cach_dung": [
+    "Ly do can ban rieng: tren may phan tich (khong phai DC/SQL) khong co truong 'message' va 'winlog.event_data.statement' luc nap -> pipeline emr-anonymize goc chay luc nap se KHONG tim thay gi de che (gsub ignore_missing=true, khong loi nhung cung khong lam gi).",
+    "Statement/SearchFilter chi xuat hien SAU khi chay clinic-classic-fields (REPLAY_RUNBOOK muc 4b). Vi vay an danh phai chay SAU buoc do, 1 lan, bang _update_by_query (xem muc 4c).",
+    "Tao pipeline: PUT _ingest/pipeline/emr-anonymize-postingest voi noi dung file nay (bo cac khoa _comment_*)."
+  ],
+  "processors": [
+    {
+      "gsub": {
+        "field": "message",
+        "pattern": "\\b0\\d{11}\\b",
+        "replacement": "<CCCD_REDACTED>",
+        "ignore_missing": true,
+        "description": "Che so CCCD 12 chu so trong message (4624/4625/4769/5140/5145 co san message tren moi may Windows)"
+      }
+    },
+    {
+      "gsub": {
+        "field": "message",
+        "pattern": "\\b[A-Z]{2}\\d{13}\\b",
+        "replacement": "<BHYT_REDACTED>",
+        "ignore_missing": true
+      }
+    },
+    {
+      "gsub": {
+        "field": "message",
+        "pattern": "(Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh|NGUYEN VAN BENH NHAN)\\s*\\(\\d+\\)",
+        "replacement": "<PATIENT_REDACTED>",
+        "ignore_missing": true
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.statement",
+        "pattern": "\\b0\\d{11}\\b",
+        "replacement": "<CCCD_REDACTED>",
+        "ignore_missing": true,
+        "description": "Che CCCD trong statement cua 33205 (da tach boi clinic-classic-fields)"
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.statement",
+        "pattern": "\\b[A-Z]{2}\\d{13}\\b",
+        "replacement": "<BHYT_REDACTED>",
+        "ignore_missing": true
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.statement",
+        "pattern": "(Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh|NGUYEN VAN BENH NHAN)\\s*\\(\\d+\\)",
+        "replacement": "<PATIENT_REDACTED>",
+        "ignore_missing": true
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.SearchFilter",
+        "pattern": "\\b0\\d{11}\\b",
+        "replacement": "<CCCD_REDACTED>",
+        "ignore_missing": true,
+        "description": "Phong khi SC1 ADSI filter chua vo tinh chua CCCD (binh thuong chi chua ten AD attribute)"
+      }
+    }
+  ],
+  "on_failure": [
+    {
+      "set": {
+        "field": "error.anonymize",
+        "value": "{{ _ingest.on_failure_message }}"
+      }
+    }
+  ]
+}

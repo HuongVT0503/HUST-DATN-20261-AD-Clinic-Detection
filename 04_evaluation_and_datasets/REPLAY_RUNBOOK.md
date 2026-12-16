@@ -18,8 +18,8 @@ Máy 8GB: WSL2 mặc định chỉ được ~50% RAM, ES (heap 1.5GB) + Kibana d
 - Tạo `%UserProfile%\.wslconfig` với `[wsl2]` / `memory=5GB` / `swap=4GB`, rồi `wsl --shutdown`.
 - Khi nạp `.evtx` (mục 3) thì `docker compose stop kibana`; nạp xong mới `docker compose start kibana`.
 
-## 2. (Tùy chọn) Ẩn danh ngay khi nạp
-Không bắt buộc cho phân tích nội bộ (dữ liệu bệnh nhân là giả lập). Nếu bật: PUT pipeline `emr-anonymize` (bỏ các khóa `_comment_*`), rồi trong `winlogbeat_evtx_replay.yml` đổi dòng `pipeline:` sang `"emr-anonymize"`. Pipeline này gọi tiếp `winlogbeat-8.12.2-routing` ở cuối nên vẫn giữ trường ECS.
+## 2. (Chỉ dùng khi nạp log TRỰC TIẾP từ DC/SQL Server thật, có `message`) Ẩn danh ngay khi nạp
+Dành cho triển khai thật ở phòng khám (Winlogbeat chạy ngay trên DC/SRV02, `message` có sẵn), KHÔNG áp dụng cho dataset replay trên máy phân tích (xem mục 4c - đó mới là bước ẩn danh dùng trong đồ án này). Nếu bật ở đây: PUT pipeline `emr-anonymize` (bỏ các khóa `_comment_*`), rồi trong `winlogbeat_evtx_replay.yml` đổi dòng `pipeline:` sang `"emr-anonymize"`. Pipeline này gọi tiếp `winlogbeat-8.12.2-routing` ở cuối nên vẫn giữ trường ECS.
 ```bash
 python3 -c "import json,sys;d=json.load(open(sys.argv[1]));[d.pop(k) for k in list(d) if k.startswith('_comment')];print(json.dumps(d))" \
   elk_docker_wsl2/emr_anonymize_ingest_pipeline.json \
@@ -70,6 +70,21 @@ curl -s -X POST "localhost:9200/winlogbeat-clinic-replay-*/_update_by_query?pipe
 curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:winlog.event_data.SearchFilter"   # = số 1644
 curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:winlog.event_data.action_id"      # = số 33205
 ```
+
+## 4c. Ẩn danh dataset replay (bắt buộc cho đồ án — chạy SAU mục 4b, 1 lần)
+Lý do tách riêng bước này: `message` và `winlog.event_data.statement` chưa tồn tại lúc nạp thô (mục 2 không có tác dụng ở đây) -chỉ sinh ra SAU khi `clinic-classic-fields` chạy (mục 4b). Vì vậy ẩn danh phải chạy SAU 4b, nhắm vào `statement`/`SearchFilter`/`message` đã tách xong. Dùng pipeline rút gọn `emr-anonymize-postingest` (không forward sang routing pipeline, khác bản ở mục 2 dành cho nạp trực tiếp từ DC/SQL thật).
+
+Lưu ý đã kiểm tra: `enable_xp_cmdshell_15457.sql`, `abuse_svc_his_read_delete_emr.sql`, `Invoke-HISXmlSync_QD130_QD4750.ps1` chỉ ghi lại TÊN CỘT (`SoCCCD`, `HoTen`...) và mã hồ sơ tổng hợp (`BA2026_0001`) trong `statement`, KHÔNG có giá trị CCCD/BHYT/họ tên thật dạng literal trong các audit log đã thu - nên `gsub` chạy xong có thể ra 0 lần thay thế, đó là bình thường (khớp với cách SQL Server Audit chỉ ghi câu lệnh, không ghi kết quả truy vấn). Bước này vẫn PHẢI chạy: (1) đúng tinh thần Luật BVDLCN 91/2025/QH15 - ẩn danh trước khi dùng số liệu cho đồ án/công khai, không phải "vì có PII mới làm"; (2) phòng trường hợp phát sinh literal value (vd nếu sau này đổi câu truy vấn có tham số).
+```bash
+cd 03_siem_rules_v1_to_v4/elk_docker_wsl2
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));[d.pop(k) for k in list(d) if k.startswith('_comment')];print(json.dumps(d))" emr_anonymize_postingest_pipeline.json \
+| curl -s -X PUT "localhost:9200/_ingest/pipeline/emr-anonymize-postingest" -H 'Content-Type: application/json' --data-binary @-
+curl -s -X POST "localhost:9200/winlogbeat-clinic-replay-*/_update_by_query?pipeline=emr-anonymize-postingest&conflicts=proceed"
+# Kiểm đã chạy (đếm số doc có field đổi, không phản ánh số lần thay thế — gsub có thể 0 match mà vẫn chạy qua):
+curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=winlog.event_data.statement:*REDACTED*"
+curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=message:*REDACTED*"
+```
+Chạy xong mới sang mục 5 (Kibana/export CSV) — mọi số liệu V1→V4, Confusion Matrix sau đó đều lấy từ index ĐÃ ẩn danh.
 
 ## 5. Chạy V1->V4, xuất cảnh báo ra CSV
 1. Kibana -> Stack Management -> **Advanced Settings**: `dateFormat:tz` = `UTC`, `dateFormat` = `YYYY-MM-DDTHH:mm:ss.SSSZ` (để cột `@timestamp` trong CSV là ISO UTC, khớp ground truth).
