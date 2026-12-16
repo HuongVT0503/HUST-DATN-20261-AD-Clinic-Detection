@@ -86,6 +86,8 @@ curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=message:*REDACTED*"
 ```
 Chạy xong mới sang mục 5 (Kibana/export CSV) — mọi số liệu V1→V4, Confusion Matrix sau đó đều lấy từ index ĐÃ ẩn danh.
 
+**Chú ý** nếu gsub CCCD trên `message` KHÔNG giới hạn `"if": "ctx.event?.code == '33205'"`, nó chạy trên MỌI loại event — và Logon GUID toàn số 0 (`{00000000-0000-0000-0000-000000000000}`, phổ biến ở sự kiện 4624 logon SYSTEM) vô tình khớp pattern "12 chữ số bắt đầu bằng 0" -> bị redact nhầm => Pipeline cần điều kiện `if` giới hạn chỉ chạy trên `event.code == 33205`
+
 ## 5. Chạy V1->V4, xuất cảnh báo ra CSV
 1. Kibana -> Stack Management -> **Advanced Settings**: `dateFormat:tz` = `UTC`, `dateFormat` = `YYYY-MM-DDTHH:mm:ss.SSSZ` (để cột `@timestamp` trong CSV là ISO UTC, khớp ground truth).
 2. Stack Management -> **Data Views** -> tạo `winlogbeat-clinic-replay-*` (time field `@timestamp`).
