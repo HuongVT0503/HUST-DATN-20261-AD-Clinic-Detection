@@ -1,0 +1,5 @@
+rule_version,TP,FN,FP,TP_alerts_raw,alerts,precision,recall,scenarios_detected
+V1,2,1,0,2,2,1.0,0.6667,"SC1,SC3"
+V2,3,0,1766,84,1850,0.0017,1.0,"SC1,SC2,SC3"
+V3,1,2,0,1,1,1.0,0.3333,SC3
+V4,3,0,19,10,29,0.1364,1.0,"SC1,SC2,SC3"

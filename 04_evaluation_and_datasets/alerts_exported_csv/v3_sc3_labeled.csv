@@ -1,0 +1,2 @@
+@timestamp,event.code,winlog.computer_name,source.ip,winlog.event_data.SubjectUserName,winlog.event_data.TargetUserName,winlog.event_data.ServiceName,winlog.event_data.TicketEncryptionType,process.command_line,message,scenario,event_count,rule_version,label,matched_scenario,matched_phase
+2026-12-15 08:16:54.373+00:00,33205,SRV02.clinic.local,-,-,-,-,-,-,-,SC3,2,V3,TP,SC3-P2,2026-12-15 08:16:48.278174+00:00..2026-12-15 08:16:58.373725+00:00

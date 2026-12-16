@@ -1,0 +1,2 @@
+@timestamp,event.code,winlog.computer_name,source.ip,winlog.event_data.SubjectUserName,winlog.event_data.TargetUserName,winlog.event_data.ServiceName,winlog.event_data.TicketEncryptionType,process.command_line,message,scenario,rule_version,label,matched_scenario,matched_phase
+2026-12-15 08:04:47.962+00:00,1,WS01.clinic.local,-,-,-,-,-,"""C:\Windows\system32\setspn.exe"" -T clinic.local -Q */*",-,SC1,V1,TP,SC1-1A,2026-12-15 08:04:42.928521500+00:00..2026-12-15 08:04:53.231421800+00:00

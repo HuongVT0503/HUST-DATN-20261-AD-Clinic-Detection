@@ -1,0 +1,13 @@
+rule_version,scenario,alerts,TP_alerts_raw,FP,detected
+V1,SC1,1,1,0,yes
+V1,SC2,0,0,0,no
+V1,SC3,1,1,0,yes
+V2,SC1,1446,69,1377,yes
+V2,SC2,23,2,21,yes
+V2,SC3,381,13,368,yes
+V3,SC1,0,0,0,no
+V3,SC2,0,0,0,no
+V3,SC3,1,1,0,yes
+V4,SC1,19,1,18,yes
+V4,SC2,2,2,0,yes
+V4,SC3,8,7,1,yes

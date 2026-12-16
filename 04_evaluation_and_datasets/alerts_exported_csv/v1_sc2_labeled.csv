@@ -1,0 +1,1 @@
+@timestamp,event.code,winlog.computer_name,source.ip,winlog.event_data.SubjectUserName,winlog.event_data.TargetUserName,winlog.event_data.ServiceName,winlog.event_data.TicketEncryptionType,process.command_line,message,scenario,rule_version,label,matched_scenario,matched_phase
