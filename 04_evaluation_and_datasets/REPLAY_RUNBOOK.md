@@ -7,6 +7,8 @@
 - Đã có `ground_truth.csv` (WS01) và `ground_truth_sql.log` (SRV02).
 - `winlogbeat.exe` (bản 8.12.x khớp `.env`): tải tại https://www.elastic.co/downloads/beats/winlogbeat
 
+**Quy ước git cho thư mục này:** `.evtx`, `ground_truth*.csv/log` (raw dataset — có thể chứa PII literal ở log kết quả truy vấn, không phải chỉ câu lệnh) **KHÔNG push lên git**, phát hành sau qua GitHub Release riêng. `alerts_exported_csv/*.csv` (kết quả export, đã qua pipeline ẩn danh ở mục 4c) và các file `*_labeled.csv`, `metrics_summary.csv`, `figures/*.png` **PUSH bình thường** — đây là kết quả phân tích, không phải raw dataset.
+
 ## 1. Bật ELK
 ```bash
 cd 03_siem_rules_v1_to_v4/elk_docker_wsl2
@@ -19,7 +21,7 @@ Máy 8GB: WSL2 mặc định chỉ được ~50% RAM, ES (heap 1.5GB) + Kibana d
 - Khi nạp `.evtx` (mục 3) thì `docker compose stop kibana`; nạp xong mới `docker compose start kibana`.
 
 ## 2. (Chỉ dùng khi nạp log TRỰC TIẾP từ DC/SQL Server thật, có `message`) Ẩn danh ngay khi nạp
-Dành cho triển khai thật ở phòng khám (Winlogbeat chạy ngay trên DC/SRV02, `message` có sẵn), KHÔNG áp dụng cho dataset replay trên máy phân tích (xem mục 4c - đó mới là bước ẩn danh dùng trong đồ án này). Nếu bật ở đây: PUT pipeline `emr-anonymize` (bỏ các khóa `_comment_*`), rồi trong `winlogbeat_evtx_replay.yml` đổi dòng `pipeline:` sang `"emr-anonymize"`. Pipeline này gọi tiếp `winlogbeat-8.12.2-routing` ở cuối nên vẫn giữ trường ECS.
+Dành cho triển khai thật ở phòng khám (Winlogbeat chạy ngay trên DC/SRV02, `message` có sẵn), KHÔNG áp dụng cho dataset replay trên máy phân tích (xem mục 4c — đó mới là bước ẩn danh dùng trong đồ án này). Nếu bật ở đây: PUT pipeline `emr-anonymize` (bỏ các khóa `_comment_*`), rồi trong `winlogbeat_evtx_replay.yml` đổi dòng `pipeline:` sang `"emr-anonymize"`. Pipeline này gọi tiếp `winlogbeat-8.12.2-routing` ở cuối nên vẫn giữ trường ECS.
 ```bash
 python3 -c "import json,sys;d=json.load(open(sys.argv[1]));[d.pop(k) for k in list(d) if k.startswith('_comment')];print(json.dumps(d))" \
   elk_docker_wsl2/emr_anonymize_ingest_pipeline.json \
@@ -29,7 +31,7 @@ python3 -c "import json,sys;d=json.load(open(sys.argv[1]));[d.pop(k) for k in li
 ## 3. Nạp từng `.evtx` (deterministic replay)
 Winlogbeat đọc `.evtx` qua Windows Event Log API nên **chạy `winlogbeat.exe` trên Windows** (ES trong WSL2 vẫn gọi được qua `localhost:9200`). Config dùng routing pipeline `winlogbeat-%{[agent.version]}-routing` (bắt buộc, thiếu thì không có `process.command_line`/`process.parent.name` → luật Sysmon 0 hit).
 
-File config `winlogbeat_evtx_replay.yml` nằm ở `02_telemetry_and_scenarios/telemetry_configs/`. Copy `winlogbeat.exe` tải về + file config này vào CÙNG 1 thư mục (ví dụ `03_siem_rules_v1_to_v4/elk_docker_wsl2/`) trước khi chạy, để khỏi gõ đường dẫn dài mỗi lệnh:
+File config `winlogbeat_evtx_replay.yml` nằm ở `02_telemetry_and_scenarios/telemetry_configs/`, KHÔNG phải trong `elk_docker_wsl2/`. Copy `winlogbeat.exe` tải về + file config này vào CÙNG 1 thư mục (ví dụ `03_siem_rules_v1_to_v4/elk_docker_wsl2/`) trước khi chạy, để khỏi gõ đường dẫn dài mỗi lệnh:
 ```powershell
 copy ..\..\02_telemetry_and_scenarios\telemetry_configs\winlogbeat_evtx_replay.yml .
 ```
@@ -72,9 +74,9 @@ curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:winlog.even
 ```
 
 ## 4c. Ẩn danh dataset replay (bắt buộc cho đồ án — chạy SAU mục 4b, 1 lần)
-Lý do tách riêng bước này: `message` và `winlog.event_data.statement` chưa tồn tại lúc nạp thô (mục 2 không có tác dụng ở đây) -chỉ sinh ra SAU khi `clinic-classic-fields` chạy (mục 4b). Vì vậy ẩn danh phải chạy SAU 4b, nhắm vào `statement`/`SearchFilter`/`message` đã tách xong. Dùng pipeline rút gọn `emr-anonymize-postingest` (không forward sang routing pipeline, khác bản ở mục 2 dành cho nạp trực tiếp từ DC/SQL thật).
+Lý do tách riêng bước này: `message` và `winlog.event_data.statement` chưa tồn tại lúc nạp thô (mục 2 không có tác dụng ở đây) — chỉ sinh ra SAU khi `clinic-classic-fields` chạy (mục 4b). Vì vậy ẩn danh phải chạy SAU 4b, nhắm vào `statement`/`SearchFilter`/`message` đã tách xong. Dùng pipeline rút gọn `emr-anonymize-postingest` (không forward sang routing pipeline, khác bản ở mục 2 dành cho nạp trực tiếp từ DC/SQL thật).
 
-Lưu ý đã kiểm tra: `enable_xp_cmdshell_15457.sql`, `abuse_svc_his_read_delete_emr.sql`, `Invoke-HISXmlSync_QD130_QD4750.ps1` chỉ ghi lại TÊN CỘT (`SoCCCD`, `HoTen`...) và mã hồ sơ tổng hợp (`BA2026_0001`) trong `statement`, KHÔNG có giá trị CCCD/BHYT/họ tên thật dạng literal trong các audit log đã thu - nên `gsub` chạy xong có thể ra 0 lần thay thế, đó là bình thường (khớp với cách SQL Server Audit chỉ ghi câu lệnh, không ghi kết quả truy vấn). Bước này vẫn PHẢI chạy: (1) đúng tinh thần Luật BVDLCN 91/2025/QH15 - ẩn danh trước khi dùng số liệu cho đồ án/công khai, không phải "vì có PII mới làm"; (2) phòng trường hợp phát sinh literal value (vd nếu sau này đổi câu truy vấn có tham số).
+Lưu ý đã kiểm tra: `enable_xp_cmdshell_15457.sql`, `abuse_svc_his_read_delete_emr.sql`, `Invoke-HISXmlSync_QD130_QD4750.ps1` chỉ ghi lại TÊN CỘT (`SoCCCD`, `HoTen`...) và mã hồ sơ tổng hợp (`BA2026_0001`) trong `statement`, KHÔNG có giá trị CCCD/BHYT/họ tên thật dạng literal trong các audit log đã thu — nên `gsub` chạy xong có thể ra 0 lần thay thế, đó là bình thường (khớp với cách SQL Server Audit chỉ ghi câu lệnh, không ghi kết quả truy vấn). Bước này vẫn PHẢI chạy: (1) đúng tinh thần Luật BVDLCN 91/2025/QH15 — ẩn danh trước khi dùng số liệu cho đồ án/công khai, không phải "vì có PII mới làm"; (2) phòng trường hợp phát sinh literal value (vd nếu sau này đổi câu truy vấn có tham số).
 ```bash
 cd 03_siem_rules_v1_to_v4/elk_docker_wsl2
 python3 -c "import json,sys;d=json.load(open(sys.argv[1]));[d.pop(k) for k in list(d) if k.startswith('_comment')];print(json.dumps(d))" emr_anonymize_postingest_pipeline.json \
@@ -86,7 +88,7 @@ curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=message:*REDACTED*"
 ```
 Chạy xong mới sang mục 5 (Kibana/export CSV) — mọi số liệu V1→V4, Confusion Matrix sau đó đều lấy từ index ĐÃ ẩn danh.
 
-**Chú ý** nếu gsub CCCD trên `message` KHÔNG giới hạn `"if": "ctx.event?.code == '33205'"`, nó chạy trên MỌI loại event — và Logon GUID toàn số 0 (`{00000000-0000-0000-0000-000000000000}`, phổ biến ở sự kiện 4624 logon SYSTEM) vô tình khớp pattern "12 chữ số bắt đầu bằng 0" -> bị redact nhầm => Pipeline cần điều kiện `if` giới hạn chỉ chạy trên `event.code == 33205`
+**Gotcha đã gặp thật (16/12), đã sửa trong `emr_anonymize_postingest_pipeline.json`:** nếu gsub CCCD trên `message` KHÔNG giới hạn `"if": "ctx.event?.code == '33205'"`, nó chạy trên MỌI loại event — và Logon GUID toàn số 0 (`{00000000-0000-0000-0000-000000000000}`, cực phổ biến ở sự kiện 4624 logon SYSTEM) tình cờ khớp đúng pattern "12 chữ số bắt đầu bằng 0" → bị redact nhầm hàng nghìn dòng không liên quan PII. Pipeline hiện tại đã thêm điều kiện `if` giới hạn chỉ chạy trên `event.code == 33205`. Nếu đã lỡ chạy bản cũ (không có `if`) → xóa data stream, nạp lại từ đầu (mục 3) với pipeline bản mới, không chạy `_update_by_query` ẩn danh trên index đã bị redact nhầm (sẽ không tự sửa lại được vì giá trị gốc đã mất).
 
 ## 5. Chạy V1->V4, xuất cảnh báo ra CSV
 1. Kibana -> Stack Management -> **Advanced Settings**: `dateFormat:tz` = `UTC`, `dateFormat` = `YYYY-MM-DDTHH:mm:ss.SSSZ` (để cột `@timestamp` trong CSV là ISO UTC, khớp ground truth).
@@ -97,18 +99,33 @@ Chạy xong mới sang mục 5 (Kibana/export CSV) — mọi số liệu V1→V4
 6. **V3:** saved query V3 chỉ lọc nền; ngưỡng áp trong script ở mục 6 (`--threshold/--window/--group-col`). Không dùng Elastic Threshold rule vì Alerting cần bật security, và rule chỉ chạy trên dữ liệu "now", không quét log replay quá khứ.
 
 ## 6. Gán nhãn + tính số + vẽ
+Các script `.py` trong `notebooks_and_scripts/` cần `pandas`. Trên Ubuntu/Debian mới (PEP 668, lỗi `externally-managed-environment` khi `pip install` thẳng), tạo venv 1 lần:
 ```bash
-cd ../notebooks_and_scripts
-# ground_truth.csv (WS01) không có header -> script tự nhận. ground_truth_sql.log (output sqlcmd, Tee-Object = UTF-8) -> chuyển tay thành CSV
-# 'timestamp,scenario,phase' (vd 2026-12-15T07:XX:XX+00:00,SC3-P4,START), lưu ground_truth_sql.csv.
-# Nếu có biến thể SC3 "tắt audit trước" (ground_truth_variant.log) -> chuyển cùng cách, đặt tên pha SC3-VAR-AUDITFIRST, gộp vào ground_truth_sql.csv (hoặc file riêng, liệt kê thêm vào $GT).
-GT="../evtx_master_datasets/ground_truth.csv ../evtx_master_datasets/ground_truth_sql.csv"
+cd ~/HUST-DATN-20261-AD-Clinic-Detection
+sudo apt install -y python3-venv   # hoặc python3.<bản>-venv nếu lệnh này không có gói
+python3 -m venv .venv
+source .venv/bin/activate   # phải chạy lại mỗi khi mở terminal mới trước khi chạy script .py
+pip install pandas
+```
+```bash
+cd 04_evaluation_and_datasets/notebooks_and_scripts
+# ground_truth.csv (WS01) không có header -> script tự nhận.
+# ground_truth_sql.log / ground_truth_variant.log (output sqlcmd qua Tee-Object hoặc redirect `>`, encoding không cố định — có thể UTF-8+BOM hoặc UTF-16+BOM tùy cách Windows ghi) -> convert bằng script có sẵn, không chuyển tay:
+python3 convert_sqlcmd_gt_log.py ../evtx_master_datasets/ground_truth_sql.log ../evtx_master_datasets/ground_truth_sql.csv
+# Nếu có biến thể SC3 "tắt audit trước" (ground_truth_variant.log) -> thêm --variant (tự gán scenario SC3-VAR-AUDITFIRST, không cần sửa tay):
+python3 convert_sqlcmd_gt_log.py ../evtx_master_datasets/ground_truth_variant.log ../evtx_master_datasets/ground_truth_variant.csv --variant
+GT="../evtx_master_datasets/ground_truth.csv ../evtx_master_datasets/ground_truth_sql.csv ../evtx_master_datasets/ground_truth_variant.csv"
 for V in v1 v2 v4; do for S in 1 2 3; do
   python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_${V}_sc${S}.csv \
     --force-version ${V^^} --scenario SC${S} --match-scenario --pad 5s --ground-truth $GT \
     --out ../alerts_exported_csv/${V}_sc${S}_labeled.csv
 done; done
-# V3: N/T là số đã tune từ baseline (ghi rõ lý do trong quyển), cột group theo file luật V3
+# V3 bước 1: chọn ngưỡng: --sweep in "max sự kiện baseline/1 cửa sổ/1 nhóm" + bảng N -> alerts/TP/FP (không ghi file)
+#   Quy tắc chọn N (cố định trước, ghi vào quyển): N = max baseline + 1 (nhỏ nhất mà nền KHÔNG sinh cảnh báo)
+#   Nếu ngưỡng đó làm mất kịch bản (cột phat_hien_kich_ban = '-') -> kết quả thật của V3, ghi nhận, không hạ N cho đẹp số
+python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc1.csv --scenario SC1 --match-scenario --pad 5s \
+  --window 1min --group-col source.ip --ground-truth $GT --sweep 1-60
+# V3 bước 2 — chạy với N/T đã chọn, cột group theo file luật V3
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc1.csv --force-version V3 --scenario SC1 --match-scenario --pad 5s \
   --threshold <N1> --window <T1> --group-col source.ip --ground-truth $GT --out ../alerts_exported_csv/v3_sc1_labeled.csv
 #   ... tương tự SC2 (--group-col winlog.event_data.TargetUserName), SC3 (cột danh tính của 33205)

@@ -31,6 +31,8 @@ Vi du:
       --alerts alerts_v3_sc1.csv --force-version V3 --scenario SC1 --match-scenario \
       --threshold 50 --window 1min --group-col source.ip \
       --ground-truth ground_truth.csv ground_truth_sql.csv --out v3_sc1_labeled.csv
+
+  Chon nguong V3: them --sweep 1-30 (thay --threshold/--out khong dung) -> in baseline + bang N.
 """
 import argparse
 import sys
@@ -76,7 +78,7 @@ def scenario_family(scen):
     return str(scen).split("-")[0].strip().upper()
 
 
-def apply_threshold(alerts, time_col, group_col, n, window):
+def apply_threshold(alerts, time_col, group_col, n, window, quiet=False):
     """V3 (Sigma Correlation event_count): gop su kien -> canh bao.
     Moi nhom: lay su kien som nhat chua dung t0, dem su kien trong [t0, t0+window];
     >= n -> 1 canh bao (moc thoi gian t0), roi nhay qua het cua so do. < n -> bo su kien t0, xet tiep."""
@@ -101,15 +103,80 @@ def apply_threshold(alerts, time_col, group_col, n, window):
             else:
                 i += 1
     out = pd.DataFrame(rows, columns=list(alerts.columns) + ["event_count"])
-    print(f"[+] V3: {len(df)} su kien -> {len(out)} canh bao (nguong >= {n}/{window}, nhom theo {group_col or 'tat ca'})")
+    if not quiet:
+        print(f"[+] V3: {len(df)} su kien -> {len(out)} canh bao (nguong >= {n}/{window}, nhom theo {group_col or 'tat ca'})")
     return out
+
+
+def label_rows(alerts, intervals, time_col, match_scenario):
+    """Gan TP/FP: canh bao roi trong [START-pad, END+pad] (cung nhom kich ban neu match_scenario) -> TP."""
+    labels, matched_scen, matched_phase = [], [], []
+    for _, row in alerts.iterrows():
+        t = row[time_col]
+        hit = None
+        if pd.notna(t):
+            for scen, st, en in intervals:
+                if st <= t <= en:
+                    if match_scenario and "scenario" in alerts.columns:
+                        if scenario_family(row.get("scenario", "")) != scenario_family(scen):
+                            continue
+                    hit = (scen, st, en)
+                    break
+        if hit:
+            labels.append("TP"); matched_scen.append(hit[0]); matched_phase.append(f"{hit[1]}..{hit[2]}")
+        else:
+            labels.append("FP"); matched_scen.append(""); matched_phase.append("")
+    alerts = alerts.copy()
+    alerts["label"] = labels
+    alerts["matched_scenario"] = matched_scen
+    alerts["matched_phase"] = matched_phase
+    return alerts
+
+
+def max_count_in_window(df, time_col, group_col, window):
+    """So su kien lon nhat roi vao 1 cua so [t, t+window] cua cung 1 nhom."""
+    w = pd.Timedelta(window)
+    best = 0
+    groups = df.groupby(group_col, dropna=False) if group_col else [("ALL", df)]
+    for _, g in groups:
+        ts = sorted(g[time_col].dropna().tolist())
+        j = 0
+        for i in range(len(ts)):
+            while j < len(ts) and ts[j] <= ts[i] + w:
+                j += 1
+            best = max(best, j - i)
+    return best
+
+
+def sweep(alerts, intervals, args):
+    """V3: in bang nguong N -> so canh bao/TP/FP, kem baseline (su kien ngoai khoang tan cong)."""
+    if args.group_col and args.group_col not in alerts.columns:
+        sys.exit(f"[!] Khong co cot '{args.group_col}'. Cac cot dang co: {list(alerts.columns)}")
+    base = label_rows(alerts, intervals, args.time_col, args.match_scenario)
+    benign = base[base["label"] == "FP"]
+    attack = base[base["label"] == "TP"]
+    b_max = max_count_in_window(benign, args.time_col, args.group_col, args.window)
+    a_max = max_count_in_window(attack, args.time_col, args.group_col, args.window)
+    print(f"[+] Su kien: {len(base)} (trong khoang tan cong: {len(attack)}, nen/baseline: {len(benign)})")
+    print(f"[+] Cua so {args.window}, nhom theo {args.group_col or 'tat ca'}:")
+    print(f"    max su kien BASELINE / 1 cua so / 1 nhom = {b_max}")
+    print(f"    max su kien TAN CONG / 1 cua so / 1 nhom = {a_max}")
+    print(f"    -> Nguong theo baseline (khong FP tren nen) = {b_max + 1}")
+    lo, hi = (int(x) for x in args.sweep.split("-"))
+    print("\n  N | alerts | TP_raw | FP | phat_hien_kich_ban")
+    for n in range(lo, hi + 1):
+        out = apply_threshold(alerts, args.time_col, args.group_col, n, args.window, quiet=True)
+        lab = label_rows(out, intervals, args.time_col, args.match_scenario)
+        tp = int((lab["label"] == "TP").sum()); fp = int((lab["label"] == "FP").sum())
+        fams = sorted(set(scenario_family(s) for s in lab.loc[lab["label"] == "TP", "matched_scenario"]))
+        print(f"{n:>3} | {len(lab):>6} | {tp:>6} | {fp:>2} | {','.join(fams) or '-'}")
 
 
 def main():
     ap = argparse.ArgumentParser(description="Gan nhan TP/FP cho canh bao SIEM theo ground truth.")
     ap.add_argument("--alerts", required=True, help="CSV canh bao xuat tu Kibana")
     ap.add_argument("--ground-truth", nargs="+", required=True, help="Mot/nhieu CSV timestamp,scenario,phase")
-    ap.add_argument("--out", required=True, help="CSV ket qua co cot label")
+    ap.add_argument("--out", default=None, help="CSV ket qua co cot label")
     ap.add_argument("--time-col", default="@timestamp", help="Ten cot thoi gian trong file alerts")
     ap.add_argument("--version-col", default="rule_version", help="Ten cot phien ban luat")
     ap.add_argument("--force-version", default=None, help="Gan cung 1 phien ban (vd V1) neu file khong co cot do")
@@ -123,8 +190,12 @@ def main():
     ap.add_argument("--threshold", type=int, default=None, help="V3: so su kien toi thieu trong 1 cua so -> 1 canh bao")
     ap.add_argument("--window", default="1min", help="V3: do dai cua so (vd 1min, 10min)")
     ap.add_argument("--group-col", default=None, help="V3: cot gom nhom (vd source.ip, winlog.event_data.TargetUserName)")
+    ap.add_argument("--sweep", default=None,
+                    help="V3: thu nguong trong khoang (vd 1-30), in bang + baseline roi thoat, KHONG ghi --out.")
     args = ap.parse_args()
 
+    if not args.sweep and not args.out:
+        sys.exit("[!] Can --out (tru khi dung --sweep).")
     intervals = build_intervals(args.ground_truth, args.pad)
 
     alerts = pd.read_csv(args.alerts)
@@ -134,6 +205,10 @@ def main():
 
     if args.scenario:
         alerts["scenario"] = args.scenario
+
+    if args.sweep:
+        sweep(alerts, intervals, args)
+        return
 
     if args.threshold:
         alerts = apply_threshold(alerts, args.time_col, args.group_col, args.threshold, args.window)
@@ -145,30 +220,11 @@ def main():
     else:
         alerts["rule_version"] = "UNKNOWN"
 
-    labels, matched_scen, matched_phase = [], [], []
-    for _, row in alerts.iterrows():
-        t = row[args.time_col]
-        hit = None
-        if pd.notna(t):
-            for scen, st, en in intervals:
-                if st <= t <= en:
-                    if args.match_scenario and "scenario" in alerts.columns:
-                        if scenario_family(row.get("scenario", "")) != scenario_family(scen):
-                            continue
-                    hit = (scen, st, en)
-                    break
-        if hit:
-            labels.append("TP"); matched_scen.append(hit[0]); matched_phase.append(f"{hit[1]}..{hit[2]}")
-        else:
-            labels.append("FP"); matched_scen.append(""); matched_phase.append("")
-
-    alerts["label"] = labels
-    alerts["matched_scenario"] = matched_scen
-    alerts["matched_phase"] = matched_phase
+    alerts = label_rows(alerts, intervals, args.time_col, args.match_scenario)
     alerts.to_csv(args.out, index=False)
 
-    n_tp = labels.count("TP"); n_fp = labels.count("FP")
-    print(f"[+] Da ghi {args.out}: {len(labels)} canh bao -> TP(raw)={n_tp}, FP={n_fp}")
+    n_tp = int((alerts["label"] == "TP").sum()); n_fp = int((alerts["label"] == "FP").sum())
+    print(f"[+] Da ghi {args.out}: {len(alerts)} canh bao -> TP(raw)={n_tp}, FP={n_fp}")
     print("    (TP 'raw' la so DONG canh bao trung khoang tan cong. TP muc alert-level/kich ban")
     print("     se duoc gop o calculate_confusion_matrix.py.)")
 
