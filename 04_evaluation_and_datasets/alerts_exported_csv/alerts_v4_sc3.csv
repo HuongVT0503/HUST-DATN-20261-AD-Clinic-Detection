@@ -1,0 +1,9 @@
+"@timestamp","event.code","winlog.computer_name","source.ip","winlog.event_data.SubjectUserName","winlog.event_data.TargetUserName","winlog.event_data.ServiceName","winlog.event_data.TicketEncryptionType","process.command_line",message
+"2026-12-15T09:24:27.140+00:00",33205,"SRV02.clinic.local","-","-","-","-","-","-","-"
+"2026-12-15T09:24:27.140+00:00",33205,"SRV02.clinic.local","-","-","-","-","-","-","-"
+"2026-12-15T08:17:14.897+00:00",33205,"SRV02.clinic.local","-","-","-","-","-","-","-"
+"2026-12-15T08:16:54.373+00:00",33205,"SRV02.clinic.local","-","-","-","-","-","-","-"
+"2026-12-15T08:16:54.373+00:00",33205,"SRV02.clinic.local","-","-","-","-","-","-","-"
+"2026-12-15T08:16:53.373+00:00",33205,"SRV02.clinic.local","-","-","-","-","-","-","-"
+"2026-12-15T08:14:58.225+00:00",15457,"SRV02.clinic.local","-","-","-","-","-","-","-"
+"2026-12-15T08:14:04.553+00:00",33205,"SRV02.clinic.local","-","-","-","-","-","-","-"

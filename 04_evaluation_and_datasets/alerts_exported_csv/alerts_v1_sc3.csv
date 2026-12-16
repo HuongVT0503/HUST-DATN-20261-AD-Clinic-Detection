@@ -1,0 +1,2 @@
+"@timestamp","event.code","winlog.computer_name","source.ip","winlog.event_data.SubjectUserName","winlog.event_data.TargetUserName","winlog.event_data.ServiceName","winlog.event_data.TicketEncryptionType","process.command_line",message
+"2026-12-15T08:14:58.244+00:00",1,"SRV02.clinic.local","-","-","-","-","-","""C:\Windows\system32\cmd.exe"" /c whoami & hostname","-"

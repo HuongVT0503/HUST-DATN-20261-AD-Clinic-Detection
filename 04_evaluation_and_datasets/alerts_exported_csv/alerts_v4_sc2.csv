@@ -1,0 +1,87 @@
+"@timestamp","event.code","winlog.computer_name","source.ip","winlog.event_data.SubjectUserName","winlog.event_data.TargetUserName","winlog.event_data.ServiceName","winlog.event_data.TicketEncryptionType","process.command_line",message
+"2026-12-15T08:11:59.425+00:00",4769,"DC01.clinic.local","172.31.10.30","-","Administrator@CLINIC.LOCAL","SVC_HIS_Database",0x12,"-","A Kerberos service ticket was requested.
+
+Account Information:
+	Account Name:		Administrator@CLINIC.LOCAL
+	Account Domain:		CLINIC.LOCAL
+	Logon GUID:		{8CB72E64-31D4-D7A2-31CC-691C74010F73}
+	MSDS-SupportedEncryptionTypes:	N/A
+	Available Keys:	N/A
+
+Service Information:
+	Service Name:		SVC_HIS_Database
+	Service ID:		S-1-5-21-2138721702-3527101721-2932789645-1108
+	MSDS-SupportedEncryptionTypes:	0x1C (RC4, AES128-SHA96, AES256-SHA96)
+	Available Keys:	AES-SHA1, RC4
+
+Domain Controller Information:
+	MSDS-SupportedEncryptionTypes:	0x1F (DES, RC4, AES128-SHA96, AES256-SHA96)
+	Available Keys:	AES-SHA1, RC4
+
+Network Information:
+	Client Address:		::ffff:172.31.10.30
+	Client Port:		55072
+	Advertized Etypes:	
+		AES256-CTS-HMAC-SHA1-96
+		AES128-CTS-HMAC-SHA1-96
+		RC4-HMAC-NT
+		RC4-HMAC-NT-EXP
+		RC4-HMAC-OLD-EXP
+
+Additional Information:
+	Ticket Options:		0x40810000
+	Ticket Encryption Type:	0x12
+	Session Encryption Type:	0x12
+	Failure Code:		0x0
+	Transited Services:	-
+
+Ticket information
+	Request ticket hash:		mOwdpNfCCWCglYIg71uA6H4uzg+hOu6VwWsmxp0FcfE=
+	Response ticket hash:		N1iZBq7d6/mR32T47cHkFowRxKTrKt6RmgPeIGY5Zd0=
+
+This event is generated every time access is requested to a resource such as a computer or a Windows service.  The service name indicates the resource to which access was requested.
+
+This event can be correlated with Windows logon events by comparing the Logon GUID fields in each event.  The logon event occurs on the machine that was accessed, which is often a different machine than the domain controller which issued the service ticket.
+
+Pre-authentication types, ticket options, encryption types and result codes are defined in RFC 4120."
+"2026-12-15T08:10:24.015+00:00",4769,"DC01.clinic.local","172.31.10.30","-","Administrator@CLINIC.LOCAL","SVC_HIS_Database",0x12,"-","A Kerberos service ticket was requested.
+
+Account Information:
+	Account Name:		Administrator@CLINIC.LOCAL
+	Account Domain:		CLINIC.LOCAL
+	Logon GUID:		{BA7169EC-D615-AEE0-57C1-C20B541177EC}
+	MSDS-SupportedEncryptionTypes:	N/A
+	Available Keys:	N/A
+
+Service Information:
+	Service Name:		SVC_HIS_Database
+	Service ID:		S-1-5-21-2138721702-3527101721-2932789645-1108
+	MSDS-SupportedEncryptionTypes:	0x1C (RC4, AES128-SHA96, AES256-SHA96)
+	Available Keys:	AES-SHA1, RC4
+
+Domain Controller Information:
+	MSDS-SupportedEncryptionTypes:	0x1F (DES, RC4, AES128-SHA96, AES256-SHA96)
+	Available Keys:	AES-SHA1, RC4
+
+Network Information:
+	Client Address:		::ffff:172.31.10.30
+	Client Port:		55070
+	Advertized Etypes:	
+		RC4-HMAC-NT
+
+Additional Information:
+	Ticket Options:		0x40800010
+	Ticket Encryption Type:	0x12
+	Session Encryption Type:	0x17
+	Failure Code:		0x0
+	Transited Services:	-
+
+Ticket information
+	Request ticket hash:		5OVdkl7X925DHlq4HyMgNRzjRB9n/phIHdP0207cY3o=
+	Response ticket hash:		wIMKa14QjVvyMMinzkmbhziJ62prJt4+7gj2/6gfAzo=
+
+This event is generated every time access is requested to a resource such as a computer or a Windows service.  The service name indicates the resource to which access was requested.
+
+This event can be correlated with Windows logon events by comparing the Logon GUID fields in each event.  The logon event occurs on the machine that was accessed, which is often a different machine than the domain controller which issued the service ticket.
+
+Pre-authentication types, ticket options, encryption types and result codes are defined in RFC 4120."
