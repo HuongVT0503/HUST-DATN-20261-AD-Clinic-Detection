@@ -28,6 +28,11 @@ python3 -c "import json,sys;d=json.load(open(sys.argv[1]));[d.pop(k) for k in li
 
 ## 3. Nạp từng `.evtx` (deterministic replay)
 Winlogbeat đọc `.evtx` qua Windows Event Log API nên **chạy `winlogbeat.exe` trên Windows** (ES trong WSL2 vẫn gọi được qua `localhost:9200`). Config dùng routing pipeline `winlogbeat-%{[agent.version]}-routing` (bắt buộc, thiếu thì không có `process.command_line`/`process.parent.name` → luật Sysmon 0 hit).
+
+File config `winlogbeat_evtx_replay.yml` nằm ở `02_telemetry_and_scenarios/telemetry_configs/`. Copy `winlogbeat.exe` tải về + file config này vào CÙNG 1 thư mục (ví dụ `03_siem_rules_v1_to_v4/elk_docker_wsl2/`) trước khi chạy, để khỏi gõ đường dẫn dài mỗi lệnh:
+```powershell
+copy ..\..\02_telemetry_and_scenarios\telemetry_configs\winlogbeat_evtx_replay.yml .
+```
 ```powershell
 # Chạy 1 lần để cài sẵn ingest pipeline của Winlogbeat vào ES:
 .\winlogbeat.exe setup --pipelines -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\dc01_sysmon.evtx"
@@ -40,6 +45,8 @@ Winlogbeat đọc `.evtx` qua Windows Event Log API nên **chạy `winlogbeat.ex
 .\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\srv02_sysmon_sqlservr.evtx"
 .\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\ws01_security.evtx"
 .\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\ws01_sysmon_setspn.evtx"
+# Biến thể SC3 "tắt audit trước" (nếu có, file riêng, KHÔNG thay thế srv02_application_33205_15457.evtx):
+.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\srv02_application_variant_audit_first.evtx"
 ```
 Nạp lại từ đầu: `curl -X DELETE "localhost:9200/_data_stream/winlogbeat-clinic-replay-*"` + xóa file `evtx-registry.yml` (registry nhớ vị trí đã đọc). Nếu ES bị ngắt giữa chừng (Winlogbeat báo `retry`), các event gửi lại có thể bị trùng -> nạp lại từ đầu, kiểm trùng ở mục 4.
 
@@ -75,8 +82,9 @@ curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:winlog.even
 ## 6. Gán nhãn + tính số + vẽ
 ```bash
 cd ../notebooks_and_scripts
-# ground_truth.csv (WS01) không có header -> script tự nhận. ground_truth_sql.log (UTF-16, output sqlcmd) -> chuyển tay thành CSV
-# 'timestamp,scenario,phase' (vd 2026-12-09T15:20:01+00:00,SC3-P4,START), lưu ground_truth_sql.csv.
+# ground_truth.csv (WS01) không có header -> script tự nhận. ground_truth_sql.log (output sqlcmd, Tee-Object = UTF-8) -> chuyển tay thành CSV
+# 'timestamp,scenario,phase' (vd 2026-12-15T07:XX:XX+00:00,SC3-P4,START), lưu ground_truth_sql.csv.
+# Nếu có biến thể SC3 "tắt audit trước" (ground_truth_variant.log) -> chuyển cùng cách, đặt tên pha SC3-VAR-AUDITFIRST, gộp vào ground_truth_sql.csv (hoặc file riêng, liệt kê thêm vào $GT).
 GT="../evtx_master_datasets/ground_truth.csv ../evtx_master_datasets/ground_truth_sql.csv"
 for V in v1 v2 v4; do for S in 1 2 3; do
   python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_${V}_sc${S}.csv \
