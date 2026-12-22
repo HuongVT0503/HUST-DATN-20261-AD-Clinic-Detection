@@ -40,13 +40,13 @@ for ($r = 1; $r -le $QueryRounds; $r++) {
     # 1a. Ra soat tai khoan co SPN (kiem ke Kerberoastable) - viec bao mat hop le cua IT.
     $s1 = [adsisearcher]"(&(objectCategory=user)(servicePrincipalName=*))"
     $s1.PageSize = 10
-    $null = $s1.FindAll()
+    $res = $s1.FindAll(); $null = $res.Count; $res.Dispose()   # doc ket qua thi truy van moi duoc gui toi DC
     Write-Host "   [vong $r] Ra soat tai khoan co servicePrincipalName (1644, selection_sensitive)." -ForegroundColor Yellow
 
     # 1b. Ra soat tai khoan quyen cao (adminCount=1) - kiem ke dinh ky.
     $s2 = [adsisearcher]"(&(objectCategory=user)(adminCount=1))"
     $s2.PageSize = 10
-    $null = $s2.FindAll()
+    $res = $s2.FindAll(); $null = $res.Count; $res.Dispose()
     Write-Host "   [vong $r] Ra soat tai khoan adminCount=1 (1644, selection_sensitive)." -ForegroundColor Yellow
 
     Start-Sleep -Milliseconds $rng.Next(1000, 3000)

@@ -56,6 +56,9 @@ if ($machine -eq "WS01") {
             $argList = @("-NoProfile","-ExecutionPolicy","Bypass","-File","`"$syncScript`"") + $r.Args
             Start-Process powershell.exe -Credential $cred -WorkingDirectory $root -WindowStyle Hidden -Wait `
                 -ArgumentList $argList -RedirectStandardOutput $r.Log -ErrorAction Stop
+            if (Select-String -Path $r.Log -SimpleMatch "[LOI SQL]" -Quiet) {
+                Write-Warning "HIS sync chay nhung truy van SQL LOI -> khong co 33205 hop le. Xem $($r.Log), sua xong moi tan cong."
+            }
             Write-Host "    Xong. Log: $($r.Log)" -ForegroundColor Gray
         } catch {
             Write-Warning "Khong chay duoc duoi SVC_HIS_Sync: $($_.Exception.Message)"

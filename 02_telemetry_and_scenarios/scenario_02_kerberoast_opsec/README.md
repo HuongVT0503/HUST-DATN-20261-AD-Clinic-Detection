@@ -3,7 +3,10 @@
 | File | Vai trò | Event | Tool cần | Luật bắt |
 | --- | --- | --- | --- | --- |
 | `attack_rc4_downgrade_0x17.ps1` | 2A: ép vé RC4 0x17 (dễ crack) | 4769, etype 0x17 | **Rubeus.exe** (ngoài) | V1 bắt |
-| `evasion_aes256_opsec_0x12.ps1` | 2B: xin vé AES256 0x12 | 4769, etype 0x12 | Không (native .NET) | V1 bỏ lọt, V2/V3/V4 bắt |
+| `evasion_aes256_opsec_0x12.ps1` | 2B: xin vé AES256 0x12 | 4769, etype 0x12 | Không (native .NET) | V1 bỏ lọt, V2/V4 bắt |
+| `variant_lowslow_single_ticket_0x12.ps1` | 2C: chờ ≥ 60 giây sau 2B, `klist purge`, rồi xin đúng 1 vé 0x12 | 4769, etype 0x12 | Không (native .NET) | V2/V4 bắt; V3 bắt hay không tùy ngưỡng baseline |
+
+> 2B và 2C xin vé cho cùng một SPN. Nếu không xóa cache vé (`klist purge`) trước khi xin, Windows trả lại vé cũ, không gửi TGS-REQ lên KDC nên DC01 không có Event 4769 mới.
 
 ## Vì sao pha 2A cần Rubeus còn 2B thì không
 

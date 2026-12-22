@@ -182,45 +182,95 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise
 .\Invoke-ClinicNoiseSoak.ps1
 ```
 - Trên WS01 driver chạy phần đồng bộ HIS bằng `Start-Process -Credential CLINIC\SVC_HIS_Sync`; output ghi ở `C:\Users\Public\his_sync_*.log`. Log rỗng hoặc báo lỗi đăng nhập -> kiểm tra mật khẩu `SVC_HIS_Sync` và kiểm tra §4.3(f).
+- Kiểm tra ngay sau khi soak xong, trước khi tấn công: SRV02 phải có 33205 SELECT của HIS (§8.4). Bằng 0 -> truy vấn HIS lỗi, xem `his_sync_*.log`; thiếu phần này thì baseline của SC3 sai.
+- Đổi bộ nhiễu: thêm `-Seed <số>`. Hai lần chạy phải chọn 2 seed cách xa nhau (vd `20225135` và `20260002`), vì phần giao ca dùng `seed + số tuần` nên 2 seed liền nhau sẽ trùng một phần nhiễu.
 - `-SkipITAdmin` nếu tài khoản chưa có quyền reset mật khẩu; `-SkipBackup` nếu chưa tạo `C:\SQLBackup`.
 - Muốn nhiễu chạy nền liên tục thay cho driver: `.\Register-ClinicNoiseScheduledTasks.ps1` trên WS01 (task sync chạy dưới `SVC_HIS_Sync`, cần quyền *Log on as a batch job* trên WS01).
 
 ---
 
 ## 7. Chạy 3 kịch bản (ghi ground truth)
+### 7.0 Mở phiên của tài khoản đã chiếm (WS01)
+SC1 và SC2 chạy bằng user thường `BS_BacSi001`, không chạy bằng Administrator (Administrator cũng là danh tính của nhiễu IT admin). Trong PowerShell Administrator:
+```powershell
+"timestamp,scenario,phase" | Set-Content C:\ground_truth.csv -Encoding UTF8
+icacls C:\ground_truth.csv /grant "CLINIC\Domain Users:(M)"
+runas /user:CLINIC\BS_BacSi001 "powershell -NoExit -ExecutionPolicy Bypass"   # mat khau: xem Import-ClinicADUsers.ps1
+```
+Chạy §7.1 và §7.2 trong cửa sổ mới (gõ `whoami` phải ra `clinic\bs_bacsi001`).
+
 ### 7.1 Kịch bản 1 (WS01)
 ```powershell
 cd ...\scenario_01_adsi_slow_recon
-.\sharphound_setspn_default.ps1      # 1A (V1 bắt) - Sysmon 1 trên WS01
-.\evasion_adsi_low_and_slow_spn.ps1  # 1B (V1 bỏ lọt) - 1644 trên DC01
+.\sharphound_setspn_default.ps1      # 1A (V1 bat) - Sysmon 1 tren WS01
+.\evasion_adsi_low_and_slow_spn.ps1  # 1B (V1 bo lot) - 1644 tren DC01
 ```
 ### 7.2 Kịch bản 2 (WS01)
 ```powershell
 cd ...\scenario_02_kerberoast_opsec
-.\attack_rc4_downgrade_0x17.ps1      # 2A - cần Rubeus.exe trong C:\Tools
+.\attack_rc4_downgrade_0x17.ps1      # 2A - need Rubeus.exe trong C:\Tools
+Start-Sleep 15                       # tách mốc 2 pha
 .\evasion_aes256_opsec_0x12.ps1      # 2B - .NET native
-.\variant_lowslow_single_ticket_0x12.ps1   # 2C BIẾN THỂ (chỉ lần thu đánh giá): 1 vé, né ngưỡng V3, V4 vẫn bắt theo ngữ cảnh
+.\variant_lowslow_single_ticket_0x12.ps1   # 2C (chỉ lần thu đánh giá): tự chờ 60 giây, xóa cache vé, xin đúng 1 vé
 ```
 > Biến thể 2C chỉ chạy ở lần thu dùng để ĐÁNH GIÁ, KHÔNG dùng lúc tune ngưỡng V3 (giữ tính độc lập tune/test).
 
 ### 7.3 Kịch bản 3 (SRV02: P2 leo quyền, rồi P3->P4->P5)
 `SVC_HIS_Database` là Windows login -> dùng `runas /netonly`, không `-U/-P`.
 ```powershell
-# P2 (quyền local-admin của SVC_HIS_Database):
+# P2 (quyền local-admin của SVC_HIS_Database). Ghi mốc P2, thiếu thì cảnh báo role-change bị gán nhầm thành FP:
+function Moc($n) { $n, "", (Get-Date).ToString('yyyy-MM-dd HH:mm:ss.fffffff') | Out-File C:\ground_truth_sql.log -Append }
+Moc P2_BatDau
 net stop MSSQLSERVER ; net start MSSQLSERVER /m
 sqlcmd -S localhost -E -Q "ALTER SERVER ROLE sysadmin ADD MEMBER [CLINIC\SVC_HIS_Database];"
 net stop MSSQLSERVER ; net start MSSQLSERVER
+Moc P2_KetThuc
+Start-Sleep 15
 # P3 -> P4 -> P5 (đọc/xóa khi audit CÒN ON; tắt audit CUỐI):
 cd ...\scenario_03_his_db_tampering
 sqlcmd -S SRV02.clinic.local -E -i .\enable_xp_cmdshell_15457.sql       | Tee-Object C:\ground_truth_sql.log -Append
+Start-Sleep 15
 sqlcmd -S SRV02.clinic.local -E -i .\abuse_svc_his_read_delete_emr.sql  | Tee-Object C:\ground_truth_sql.log -Append
+Start-Sleep 15
 sqlcmd -S SRV02.clinic.local -E -i .\disable_sql_audit_33205.sql        | Tee-Object C:\ground_truth_sql.log -Append
 ```
-Biến thể SC3 (chỉ lần thu đánh giá, thứ tự KHÁC: tắt audit TRƯỚC rồi mới đọc/xóa, để chứng minh lệnh tắt audit tự sinh 33205 CRITICAL). Chạy trên 1 bản dataset riêng vì sau khi tắt audit sẽ không còn 33205 cho các bước sau:
+Biến thể SC3 (chỉ lần thu đánh giá, thứ tự KHÁC: tắt audit TRƯỚC rồi mới đọc/xóa, để chứng minh lệnh tắt audit tự sinh 33205 CRITICAL). Chạy trên 1 bản dataset riêng vì sau khi tắt audit sẽ không còn 33205 cho các bước sau. Làm SAU khi đã xuất `.evtx` ở §8; nạp lại dữ liệu + bật lại audit (§7.4, phần SRV02) rồi mới chạy:
 ```powershell
-sqlcmd -S SRV02.clinic.local -E -i .\variant_disable_audit_first.sql    | Tee-Object C:\ground_truth_sql.log -Append
+wevtutil cl Application      # đã xuất file chính ở §8 rồi mới xóa; không xóa thì sự kiện bị đếm 2 lần
+sqlcmd -S SRV02.clinic.local -E -i .\variant_disable_audit_first.sql    | Tee-Object C:\ground_truth_variant.log -Append
+wevtutil epl Application "C:\evtx\srv02_application_variant_audit_first.evtx"
 ```
-Ground truth: `C:\ground_truth.csv` (WS01, SC1/SC2) + `C:\ground_truth_sql.log` (SRV02, SC3).
+Ground truth: `C:\ground_truth.csv` (WS01, SC1/SC2) + `C:\ground_truth_sql.log` (SRV02, SC3) + `C:\ground_truth_variant.log` (SRV02, biến thể SC3).
+
+Kiểm mốc ngay sau khi tấn công xong, trước khi xuất log (script chỉ đọc file):
+```powershell
+cd ...\02_telemetry_and_scenarios
+.\Test-GroundTruth.ps1 -Path C:\ground_truth.csv        # WS01
+.\Test-GroundTruth.ps1 -Path C:\ground_truth_sql.log    # SRV02
+```
+Ra `[LỖI]` (thiếu pha, END <= START, 2 pha cách nhau < 1 giây) thì chưa Stop máy: làm §7.4 rồi thu lại. `[CẢNH BÁO]` thì xem lại, không bắt buộc thu lại (pha P5 thường chỉ dài vài ms).
+
+### 7.4 Đưa lab về trạng thái sạch trước khi chạy lại
+Sau một lần tấn công, bệnh án đã bị xóa, audit đã tắt, `SVC_HIS_Database` vẫn là sysadmin. Phải trả lại trước mỗi lần thu mới. **Copy `C:\evtx` và ground truth cũ ra khỏi máy trước, vì các lệnh dưới xóa log.**
+```powershell
+# SRV02 (CLINIC\Administrator)
+cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\his_mssql_database
+sqlcmd -S localhost -E -Q "ALTER SERVER ROLE sysadmin DROP MEMBER [CLINIC\SVC_HIS_Database];"
+sqlcmd -S localhost -E -Q "EXEC sp_configure 'show advanced options',1; RECONFIGURE; EXEC sp_configure 'xp_cmdshell',0; RECONFIGURE; EXEC sp_configure 'show advanced options',0; RECONFIGURE;"
+sqlcmd -S localhost -E -i .\Init_HIS_EMR_Schema.sql            # nạp lại 50 bệnh án; báo user đã tồn tại là bình thường
+sqlcmd -S localhost -E -i .\Configure_SQL_Server_Audit_33205.sql
+# -> chạy lại khối kiểm tra §4.3 (c) và (d): 3 audit = 1, đủ 50 bệnh án
+
+# DC01: mở khóa và trả mật khẩu các tài khoản mà bộ nhiễu đã khóa/reset
+Search-ADAccount -LockedOut | Unlock-ADAccount
+"YT_YTa005","LT_LeTan003" | ForEach-Object { Set-ADAccountPassword $_ -Reset -NewPassword (ConvertTo-SecureString "Clinic@2026!" -AsPlainText -Force) }
+
+# Cả 3 máy, làm CUỐI CÙNG ngay trước khi soak nhiễu:
+wevtutil cl Security ; wevtutil cl Microsoft-Windows-Sysmon/Operational
+wevtutil cl "Directory Service"        # chỉ DC01
+wevtutil cl Application                # chỉ SRV02
+Remove-Item C:\ground_truth*, C:\evtx -Recurse -ErrorAction SilentlyContinue
+```
 
 ---
 
@@ -261,6 +311,27 @@ $ev | ForEach-Object {
 ```
 Kết quả mong đợi: dòng `User = SVC_HIS_Sync@CLINIC.LOCAL`, `Enc = 0x12`, `Ip = ::ffff:172.31.10.30`.
 > Rỗng -> HIS client chưa nối được bằng Windows auth qua mạng: kiểm tra §4.3(f), log `C:\Users\Public\his_sync_*.log` trên WS01, và chắc chắn đồng bộ HIS chạy ở WS01 (không phải SRV02). Thiếu 4769 hợp lệ này thì SC2 không có traffic để đo FP của whitelist.
+
+### 8.3. Kiểm tra SC2-2C và SC1-1B có để lại log không (DC01, trước khi Stop máy)
+```powershell
+# Điền START/END của SC2-2C trong C:\ground_truth.csv (WS01). Nới 5 giây mỗi đầu.
+$s = [datetime]'<START SC2-2C>' ; $e = [datetime]'<END SC2-2C>'
+Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4769; StartTime=$s.AddSeconds(-5); EndTime=$e.AddSeconds(5)} | ForEach-Object {
+    $d = @{}; ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }
+    [pscustomobject]@{ Time=$_.TimeCreated; User=$d.TargetUserName; Service=$d.ServiceName; Enc=$d.TicketEncryptionType }
+} | Where-Object Service -eq 'SVC_HIS_Database'          # phải ra ĐÚNG 1 dòng
+
+# SC1-1B: truy vấn LDAP nhạy cảm từ WS01. Phải thấy bộ lọc servicePrincipalName / adminCount=1 / description trong khoảng SC1-1B.
+Get-WinEvent -FilterHashtable @{LogName='Directory Service'; Id=1644} |
+    Where-Object { $_.Properties[4].Value -like '172.31.10.30*' -and $_.Properties[1].Value -match 'servicePrincipalName|adminCount=1|description=' } |
+    Select-Object TimeCreated, @{n='User';e={$_.Properties[16].Value}}, @{n='Filter';e={$_.Properties[1].Value}} | Format-Table -Wrap
+```
+
+### 8.4. Kiểm tra 33205 SELECT hợp lệ của HIS (SRV02, ngay sau khi soak nhiễu)
+```powershell
+(Get-WinEvent -FilterHashtable @{LogName='Application'; Id=33205} | Where-Object { $_.Message -match 'SVC_HIS_Sync' -and $_.Message -match 'HoSoBenhAn' }).Count
+```
+Driver chạy 18 lượt tra cứu lẻ + 1 lượt đọc hàng loạt, nên số này phải từ 19 trở lên.
 
 ---
 

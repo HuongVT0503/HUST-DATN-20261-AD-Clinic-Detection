@@ -90,7 +90,21 @@ Chạy xong mới sang mục 5 (Kibana/export CSV) — mọi số liệu V1→V4
 
 **Gotcha đã gặp thật (16/12), đã sửa trong `emr_anonymize_postingest_pipeline.json`:** nếu gsub CCCD trên `message` KHÔNG giới hạn `"if": "ctx.event?.code == '33205'"`, nó chạy trên MỌI loại event — và Logon GUID toàn số 0 (`{00000000-0000-0000-0000-000000000000}`, cực phổ biến ở sự kiện 4624 logon SYSTEM) tình cờ khớp đúng pattern "12 chữ số bắt đầu bằng 0" → bị redact nhầm hàng nghìn dòng không liên quan PII. Pipeline hiện tại đã thêm điều kiện `if` giới hạn chỉ chạy trên `event.code == 33205`. Nếu đã lỡ chạy bản cũ (không có `if`) → xóa data stream, nạp lại từ đầu (mục 3) với pipeline bản mới, không chạy `_update_by_query` ẩn danh trên index đã bị redact nhầm (sẽ không tự sửa lại được vì giá trị gốc đã mất).
 
+## 4d. Đếm sự kiện theo nguồn log (chạy SAU 4b, 4c)
+```bash
+cd 04_evaluation_and_datasets/notebooks_and_scripts
+mkdir -p ../seed_1
+python3 count_events_by_source.py --out ../seed_1/event_counts.csv
+```
+Script chỉ đọc, dùng `_count` API. Danh sách câu đếm ở `event_count_queries.csv` (cú pháp Lucene, sửa được). Trường không có trong index thì in `THIEU_TRUONG` thay vì số 0. Tổng 8 nguồn phải bằng tổng index.
+Nếu index có cả file biến thể SC3 thì số `SRV02 Application` gồm cả file đó; dòng "phần từ file biến thể SC3" cho biết cần trừ bao nhiêu.
+
 ## 5. Chạy V1->V4, xuất cảnh báo ra CSV
+Trước khi xuất, lưu phiên bản luật của lần chạy (luật phải commit trước, và import lại saved query nếu file `.ndjson` có đổi):
+```bash
+python3 save_rule_version.py ../seed_1
+python3 save_rule_version.py ../seed_2 --compare ../seed_1   # seed 2: báo lỗi nếu luật khác seed 1
+```
 1. Kibana -> Stack Management -> **Advanced Settings**: `dateFormat:tz` = `UTC`, `dateFormat` = `YYYY-MM-DDTHH:mm:ss.SSSZ` (để cột `@timestamp` trong CSV là ISO UTC, khớp ground truth).
 2. Stack Management -> **Data Views** -> tạo `winlogbeat-clinic-replay-*` (time field `@timestamp`).
 3. Stack Management -> **Saved Objects** -> Import `kql_queries/elastic_kibana_saved_queries.ndjson`.
@@ -99,13 +113,13 @@ Chạy xong mới sang mục 5 (Kibana/export CSV) — mọi số liệu V1→V4
 6. **V3:** saved query V3 chỉ lọc nền; ngưỡng áp trong script ở mục 6 (`--threshold/--window/--group-col`). Không dùng Elastic Threshold rule vì Alerting cần bật security, và rule chỉ chạy trên dữ liệu "now", không quét log replay quá khứ.
 
 ## 6. Gán nhãn + tính số + vẽ
-Các script `.py` trong `notebooks_and_scripts/` cần `pandas`. Trên Ubuntu/Debian mới (PEP 668, lỗi `externally-managed-environment` khi `pip install` thẳng), tạo venv 1 lần:
+Các script `.py` trong `notebooks_and_scripts/` cần `pandas` và `matplotlib`. Trên Ubuntu/Debian mới (PEP 668, lỗi `externally-managed-environment` khi `pip install` thẳng), tạo venv 1 lần:
 ```bash
 cd ~/HUST-DATN-20261-AD-Clinic-Detection
 sudo apt install -y python3-venv   # hoặc python3.<bản>-venv nếu lệnh này không có gói
 python3 -m venv .venv
 source .venv/bin/activate   # phải chạy lại mỗi khi mở terminal mới trước khi chạy script .py
-pip install pandas
+pip install pandas matplotlib
 ```
 ```bash
 cd 04_evaluation_and_datasets/notebooks_and_scripts
@@ -116,7 +130,9 @@ python3 convert_sqlcmd_gt_log.py ../evtx_master_datasets/ground_truth_sql.log ..
 python3 convert_sqlcmd_gt_log.py ../evtx_master_datasets/ground_truth_variant.log ../evtx_master_datasets/ground_truth_variant.csv --variant
 GT="../evtx_master_datasets/ground_truth.csv ../evtx_master_datasets/ground_truth_sql.csv ../evtx_master_datasets/ground_truth_variant.csv"
 for V in v1 v2 v4; do for S in 1 2 3; do
-  python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_${V}_sc${S}.csv \
+  # Luật SC1 dựa trên 1644: chỉ tính TP khi truy vấn đến từ WS01 (V1 dùng Sysmon, không có source.ip)
+  IP=""; if [ $S = 1 ] && [ $V != v1 ]; then IP="--attack-ip 172.31.10.30"; fi
+  python3 -I label_alerts_from_ground_truth.py $IP --alerts ../alerts_exported_csv/alerts_${V}_sc${S}.csv \
     --force-version ${V^^} --scenario SC${S} --match-scenario --pad 5s --ground-truth $GT \
     --out ../alerts_exported_csv/${V}_sc${S}_labeled.csv
 done; done
@@ -124,10 +140,10 @@ done; done
 #   Quy tắc chọn N (cố định trước, ghi vào quyển): N = max baseline + 1 (nhỏ nhất mà nền KHÔNG sinh cảnh báo).
 #   Nếu ngưỡng đó làm mất kịch bản (cột phat_hien_kich_ban = '-') thì đó là kết quả thật của V3, ghi nhận, không hạ N cho đẹp số.
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc1.csv --scenario SC1 --match-scenario --pad 5s \
-  --window 1min --group-col source.ip --ground-truth $GT --sweep 1-60
+  --window 1min --group-col source.ip --attack-ip 172.31.10.30 --ground-truth $GT --sweep 1-60
 # V3 bước 2 — chạy với ngưỡng auto (= max baseline + 1, in luôn N chọn được):
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc1.csv --force-version V3 --scenario SC1 --match-scenario --pad 5s \
-  --threshold auto --window 1min --group-col source.ip --ground-truth $GT --out ../alerts_exported_csv/v3_sc1_labeled.csv
+  --threshold auto --window 1min --group-col source.ip --attack-ip 172.31.10.30 --ground-truth $GT --out ../alerts_exported_csv/v3_sc1_labeled.csv
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc2.csv --force-version V3 --scenario SC2 --match-scenario --pad 5s \
   --threshold auto --window 10min --group-col winlog.event_data.TargetUserName --ground-truth $GT --out ../alerts_exported_csv/v3_sc2_labeled.csv
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc3.csv --force-version V3 --scenario SC3 --match-scenario --pad 5s \
@@ -139,6 +155,11 @@ python3 -I plot_precision_recall_tradeoff.py --metrics metrics_summary.csv --out
 ```
 `--pad 5s`: nới mỗi khoảng ±5 giây vì nhiều pha chỉ dài <1 giây, trong khi event ghi ở máy khác (DC01/SRV02) có thể lệch đồng hồ/độ trễ vài giây.
 `--match-scenario`: cảnh báo của luật SC1 chỉ được tính TP nếu rơi vào khoảng SC1 (tránh ăn may vào khoảng SC2/SC3).
+`--attack-ip`: DC01 tự truy vấn LDAP liên tục, các 1644 đó rơi trùng khoảng tấn công thì vẫn là nhiễu, không phải TP.
+Precision đếm theo cảnh báo; Detection Rate đếm theo kịch bản, tách `DR_T` (bản thường) và `DR_LT` (bản lẩn tránh). Định nghĩa ở đầu `calculate_confusion_matrix.py`.
+Script báo `END <= START` -> mốc ground truth của pha đó hỏng, pha đó bị bỏ qua: sửa script tấn công rồi thu lại, không sửa tay file CSV.
+Chạy nhiều seed: mỗi seed 1 index sạch (xóa data stream, mục 3) và để riêng `.evtx`, ground truth, CSV trong `seed_1/`, `seed_2/` (cùng cấp với `alerts_exported_csv/`).
+Ngưỡng V3: seed 1 dùng `--threshold auto`, ghi lại N in ra; seed 2 dùng đúng N đó (`--threshold <N>`), không chạy `auto` lại, vì `auto` tính lại N theo nền của seed 2 thì 2 seed không còn cùng luật V3.
 `metrics_summary.csv` + 2 ảnh trong `figures/` là số liệu thật (Chương Kết quả).
 
 ## 7. Giải phóng RAM

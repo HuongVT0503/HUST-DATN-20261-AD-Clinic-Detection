@@ -37,6 +37,14 @@ $SharePath = "\\$TargetServer\BenhAn$"
 # -E = Trusted Connection (danh tinh Windows cua tien trinh = CLINIC\SVC_HIS_Sync).
 $SqlConn = "tcp:$TargetServer,1433"
 
+# -C: tin chung chi tu ky cua SQL Server trong lab. -b: loi SQL -> exit code khac 0
+function Invoke-HisQuery([string]$Query) {
+    $out = sqlcmd -S $SqlConn -E -C -b -Q $Query 2>&1
+    if ($LASTEXITCODE -eq 0) { return $true }
+    Write-Host "   [LOI SQL] $($out | Out-String)" -ForegroundColor Red
+    return $false
+}
+
 for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
     Write-Host "`n--- [Chu ky dong bo HIS/BHYT $cycle / $SyncCycles] ---" -ForegroundColor Cyan
 
@@ -49,8 +57,7 @@ for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
     # 2. Tra cuu le 1 ho so benh an qua Windows auth (33205 SELECT hop le + 4769 0x12 toi SVC_HIS_Database).
     $RandomID = "BA2026_{0:D4}" -f ($rng.Next(1, 51))
     $SingleQuery = "SET NOCOUNT ON; SELECT MaBenhAn, HoTen, ChanDoanICD10, DaKySoTT13 FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE MaBenhAn = '$RandomID';"
-    sqlcmd -S $SqlConn -E -Q $SingleQuery 2>$null | Out-Null
-    Write-Host "   Tra cuu le 01 ho so benh an ($RandomID) qua Kerberos (Event 33205 + 4769 0x12 toi SVC_HIS_Database)." -ForegroundColor Green
+    if (Invoke-HisQuery $SingleQuery) { Write-Host "   Tra cuu le 01 ho so benh an ($RandomID) qua Kerberos (Event 33205 + 4769 0x12 toi SVC_HIS_Database)." -ForegroundColor Green }
 
     # 3. Dong bo XML BHYT (QD 130/4750) qua SMB Share (Event 5140/5145), chu ky vai phut
     if (Test-Path $SharePath) {
@@ -72,8 +79,7 @@ if ($EndOfDayRun) {
     # 4a. Doc hang loat hop le: ca ngay benh an de lap bao cao BHYT (33205 SELECT cum lon, HOP LE).
     #     So ho so doc = toan bo 50, mo phong tong hop cuoi ngay. Day la FP tiem tang cua SC3-V3.
     $BulkQuery = "SET NOCOUNT ON; SELECT MaBenhAn, MaTheBHYT, ChanDoanICD10, PhacDoDieuTri, DaKySoTT13 FROM HIS_ClinicDB.dbo.HoSoBenhAn ORDER BY NgayCapNhat;"
-    sqlcmd -S $SqlConn -E -Q $BulkQuery 2>$null | Out-Null
-    Write-Host "   Doc hang loat toan bo ho so lap bao cao BHYT cuoi ngay (33205 SELECT cum lon, HOP LE)." -ForegroundColor Green
+    if (Invoke-HisQuery $BulkQuery) { Write-Host "   Doc hang loat toan bo ho so lap bao cao BHYT cuoi ngay (33205 SELECT cum lon, HOP LE)." -ForegroundColor Green }
 
     # 4b. Xuat XML BHYT hang loat ra share (5140/5145 cum lon, HOP LE).
     if (Test-Path $SharePath) {

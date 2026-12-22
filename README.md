@@ -30,7 +30,7 @@ Các phòng khám này có vấn đề bảo mật sau:
 * **Quá tải cảnh báo giả (Alert Fatigue):** Khi nhân sự IT nới lỏng điều kiện bắt của luật giám sát để phát hiện các hành vi lẩn tránh nói trên một cách thô sơ, hệ thống sẽ bắt nhầm các hoạt động nghiệp vụ y tế đặc thù (y bác sĩ đăng nhập đổi ca trên máy trạm dùng chung, phần mềm HIS tự động truy vấn CSDL và xuất tệp XML bảo hiểm y tế định kỳ...). Chính những nhân sự IT đó sẽ phải xử lí rất nhiều cảnh báo giả, làm giảm khả năng rà soát, có thể dẫn đến bỏ sót các cuộc tấn công thật sự.
 
 ### 2. Giải pháp của Đồ án
-Đồ án giải quyết mâu thuẫn giữa **khả năng phát hiện tấn công lẩn tránh (Recall)** và **kiểm soát số lượng cảnh báo giả (Precision)** thông qua phương pháp kiểm thử tất định (Deterministic Log Replay) trên tập nhật ký tĩnh (`.evtx`) và tinh chỉnh bộ luật phát hiện qua 4 phiên bản (**V1 -> V2 -> V3 -> V4**). Giải pháp kết hợp việc lập hồ sơ hành vi (Sliding Window Threshold), giám sát liên tầng (Active Directory + SQL Server Audit) và lọc ngoại lệ theo ngữ cảnh nghiệp vụ y tế, giúp nhân sự IT phòng khám bảo đảm an toàn cho hệ thống mà chỉ cần bỏ ra một khoảng thời gian ngắn đầu các buổi làm việc để rà soát một số lượng nhỏ cảnh báo có độ tin cậy cao.
+Đồ án giải quyết mâu thuẫn giữa **khả năng phát hiện tấn công lẩn tránh (Detection Rate)** và **kiểm soát số lượng cảnh báo giả (Precision)** thông qua phương pháp kiểm thử tất định (Deterministic Log Replay) trên tập nhật ký tĩnh (`.evtx`) và tinh chỉnh bộ luật phát hiện qua 4 phiên bản (**V1 -> V2 -> V3 -> V4**). Giải pháp kết hợp việc lập hồ sơ hành vi (Sliding Window Threshold), giám sát liên tầng (Active Directory + SQL Server Audit) và lọc ngoại lệ theo ngữ cảnh nghiệp vụ y tế, giúp nhân sự IT phòng khám bảo đảm an toàn cho hệ thống mà chỉ cần bỏ ra một khoảng thời gian ngắn đầu các buổi làm việc để rà soát một số lượng nhỏ cảnh báo có độ tin cậy cao.
 
 ---
 
@@ -72,7 +72,7 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 |                                                                                      |
 |  [ ELK Stack Offline (WSL2 Docker) ]            [ Đo lường & viết tài liệu hướng dẫn vận hành ]     |
 |  • V1 (Mặc định) : Bỏ lọt lẩn tránh      ====>  + Tính Confusion Matrix (TP, FP, FN) |
-|  • V2 (Nới lỏng) : Bùng nổ FP                   + Vẽ đồ thị Precision-Recall V1->V4  |
+|  • V2 (Nới lỏng) : Bùng nổ FP                   + Vẽ đồ thị Precision-DR V1->V4      |
 |  • V3 (Threshold): Lọc cửa sổ trượt             + Giảm phần lớn cảnh báo giả         |
 |  • V4 (Ngữ cảnh) : Whitelist HIS + TT13         + Playbook rà soát 30 phút đầu giờ   |
 |                                                                                      |
@@ -122,7 +122,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 ├── 04_evaluation_and_datasets/               # [PHẦN 3B] Tập dữ liệu .evtx chuẩn & công cụ đo lường thực nghiệm
 │   ├── evtx_master_datasets/                 # Các tệp log mẫu (.evtx) đã gán nhãn thời gian và ẩn danh hóa (phân phối qua GitHub Release, xem README_DATASET_MANIFEST.md)
 │   ├── alerts_exported_csv/                  # Kết quả cảnh báo xuất từ SIEM qua 4 vòng lặp V1 -> V4
-│   ├── notebooks_and_scripts/                # Script Python/Jupyter tính Confusion Matrix & vẽ đồ thị Precision-Recall
+│   ├── notebooks_and_scripts/                # Script Python/Jupyter tính Confusion Matrix & vẽ đồ thị Precision-Detection Rate
 │   └── figures/                              # Biểu đồ thực nghiệm
 │
 └── docs/                                     # Tài liệu căn cứ pháp lý (2025-2026), trích dẫn học thuật & Playbook
@@ -159,7 +159,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 - [ ] nạp thử nghiệm `.evtx` vào Kibana qua `winlogbeat_evtx_replay.yml`.
 
 ### tự động hóa đo lường & vẽ biểu đồ (Phần 3B)
-- [ ] Hoàn thiện `calculate_confusion_matrix.py` tự động đọc dữ liệu từ `alerts_exported_csv/` và xuất bảng thống kê TP, FP, FN, Precision, Recall.
+- [ ] Hoàn thiện `calculate_confusion_matrix.py` tự động đọc dữ liệu từ `alerts_exported_csv/` và xuất bảng thống kê TP, FP, Precision, Detection Rate.
 - [ ] Chạy script `plot_precision_recall_tradeoff.py` (sử dụng `matplotlib` và `seaborn`) để xuất biểu đồ so sánh sự sụt giảm cảnh báo giả từ V2 xuống V4 lưu vào `04_evaluation_and_datasets/figures/`.
 - [ ] `Clinic_IT_Morning_Review_Playbook.md` hướng dẫn quy trình tune rule, kiếm tra cảnh báo cho nhân viên IT phòng khám.
 

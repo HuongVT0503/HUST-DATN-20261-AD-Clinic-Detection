@@ -4,7 +4,7 @@
 plot_precision_recall_tradeoff.py
 
 Doc metrics_summary.csv (dau ra cua calculate_confusion_matrix.py) va ve 2 bieu do luu vao figures/:
-  1) Dich chuyen V1->V4 tren khong gian Precision-Recall.
+  1) Dich chuyen V1->V4 tren khong gian Precision-Detection Rate.
   2) Cot so False Positive theo phien ban (truc quan "giam nhieu").
 
 Vi du:
@@ -19,6 +19,8 @@ import matplotlib
 matplotlib.use("Agg")  # khong can GUI
 import matplotlib.pyplot as plt
 
+plt.rcParams["font.family"] = "DejaVu Sans"  # co san trong matplotlib, du dau tieng Viet
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -29,44 +31,43 @@ def main():
     if not os.path.exists(args.metrics):
         sys.exit(f"[!] Khong thay {args.metrics}. Chay calculate_confusion_matrix.py truoc.")
     df = pd.read_csv(args.metrics)
-    for c in ("rule_version", "precision", "recall", "FP"):
+    for c in ("rule_version", "precision", "detection_rate", "FP"):
         if c not in df.columns:
             sys.exit(f"[!] {args.metrics} thieu cot '{c}'.")
     df = df.sort_values("rule_version").reset_index(drop=True)
     os.makedirs(args.outdir, exist_ok=True)
 
-    # --- Bieu do 1: PR space ---
-    fig, ax = plt.subplots(figsize=(6, 5))
-    ok = df[df["precision"].notna()]
-    ax.plot(ok["recall"], ok["precision"], "-o", color="#2563eb")
-    for _, r in df.iterrows():
-        if pd.isna(r["precision"]):
-            # 0 canh bao: Precision khong xac dinh -> ve diem rong o y=0, ghi chu ro
-            ax.plot(r["recall"], 0, "o", mfc="none", color="#6b7280")
-            ax.annotate(f"{r['rule_version']} (0 canh bao)", (r["recall"], 0),
-                        textcoords="offset points", xytext=(6, 6), color="#6b7280")
-        else:
-            ax.annotate(str(r["rule_version"]), (r["recall"], r["precision"]),
-                        textcoords="offset points", xytext=(6, 6))
-    ax.set_xlabel("Recall")
+    # --- Bieu do 1: Precision - Detection Rate ---
+    df["y"] = df["precision"].fillna(0)   # 0 canh bao: Precision khong xac dinh -> diem rong o y=0
+    fig, ax = plt.subplots(figsize=(7, 5.5))
+    ax.plot(df["detection_rate"], df["y"], linestyle="--", linewidth=1.5, color="#2563eb", zorder=2)
+    for (x, y), g in df.groupby(["detection_rate", "y"]):
+        empty = g["precision"].isna().all()
+        ax.plot(x, y, "o", ms=9, mec="#2563eb", mfc="white" if empty else "#2563eb", zorder=3)
+        name = ", ".join(g["rule_version"].astype(str))   # cac phien ban trung toa do -> gop nhan
+        label = f"{name} (0 cảnh báo)" if empty else f"{name} ({x:.2f}; {y:.4g})"
+        ax.annotate(label, (x, y), textcoords="offset points",
+                    xytext=(10, -14) if empty else (10, -4) if x > 0.8 else (10, 8), color="#111827", zorder=4)
+    ax.set_xlabel("Detection Rate")
     ax.set_ylabel("Precision")
-    ax.set_title("Dich chuyen V1->V4 tren khong gian Precision-Recall")
-    ax.set_xlim(-0.02, 1.05); ax.set_ylim(-0.02, 1.05)
+    ax.set_title("Dịch chuyển V1→V4 trên không gian Precision–Detection Rate")
+    ax.set_xlim(-0.04, 1.34); ax.set_ylim(-0.08, 1.12)
+    ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])   # chua le phai cho nhan V2, V4
     ax.grid(True, alpha=0.3)
     p1 = os.path.join(args.outdir, "precision_recall_tradeoff.png")
-    fig.tight_layout(); fig.savefig(p1, dpi=150); plt.close(fig)
+    fig.tight_layout(); fig.savefig(p1, dpi=300); plt.close(fig)
 
     # --- Bieu do 2: FP theo phien ban ---
     fig, ax = plt.subplots(figsize=(6, 4))
     ax.bar(df["rule_version"].astype(str), df["FP"], color="#dc2626")
     for i, v in enumerate(df["FP"]):
         ax.text(i, v, str(v), ha="center", va="bottom")
-    ax.set_xlabel("Phien ban luat")
-    ax.set_ylabel("So canh bao gia (FP, thang symlog)")
+    ax.set_xlabel("Phiên bản luật")
+    ax.set_ylabel("Số cảnh báo giả (FP, thang symlog)")
     ax.set_yscale("symlog", linthresh=10)  # V2 FP lon hon han -> thang log de cot nho van thay
-    ax.set_title("So luong False Positive theo phien ban")
+    ax.set_title("Số cảnh báo giả theo phiên bản")
     p2 = os.path.join(args.outdir, "false_positive_by_version.png")
-    fig.tight_layout(); fig.savefig(p2, dpi=150); plt.close(fig)
+    fig.tight_layout(); fig.savefig(p2, dpi=300); plt.close(fig)
 
     print(f"[+] Da luu:\n    {p1}\n    {p2}")
 

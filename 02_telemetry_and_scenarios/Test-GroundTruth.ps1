@@ -1,0 +1,71 @@
+﻿<#
+.SYNOPSIS
+    Test-GroundTruth.ps1
+    Kiểm mốc ground truth NGAY sau khi tấn công, trước khi Stop máy. Chỉ đọc file, không sửa gì
+.DESCRIPTION
+    LỖI (phải thu lại pha đó): thiếu pha, START/END không thành cặp, END <= START, khoảng cách tới pha sau < 1 giây hoặc 2 pha chồng nhau
+    CẢNH BÁO (xem lại): khoảng cách < 10 giây (bước gán nhãn nới mỗi đầu 5 giây nên 2 pha sẽ chạm nhau), pha chạy 2 lần, pha quá ngắn (< 50 ms) hoặc quá dài
+.EXAMPLE
+    .\Test-GroundTruth.ps1 -Path C:\ground_truth.csv            # WS01
+    .\Test-GroundTruth.ps1 -Path C:\ground_truth_sql.log        # SRV02
+#>
+param(
+    [Parameter(Mandatory = $true)][string]$Path,
+    [string[]]$Expected
+)
+$ErrorActionPreference = "Stop"
+$Inv = [Globalization.CultureInfo]::InvariantCulture
+$lines = @(Get-Content -Path $Path)
+$marks = @()
+
+for ($i = 0; $i -lt $lines.Count; $i++) {
+    $l = $lines[$i].Trim()
+    if ($l -match '^"?(\d{4}-\d\d-\d\dT[^",]+)"?,"?([^",]+)"?,"?(START|END)"?$') {
+        # ground_truth.csv
+        $marks += [pscustomobject]@{ Phase = $Matches[2]; Kind = $Matches[3]; Time = [DateTimeOffset]::Parse($Matches[1], $Inv) }
+    } elseif ($l -match '^(\w+)_(BatDau|KetThuc)$') {
+        # ground_truth_sql.log: nhãn, sau đó vài dòng mới tới thời gian
+        $phase = "SC3-" + $Matches[1]
+        $kind = if ($Matches[2] -eq 'BatDau') { 'START' } else { 'END' }
+        $time = $null
+        for ($j = $i + 1; $j -lt [Math]::Min($i + 15, $lines.Count); $j++) {
+            if ($lines[$j] -match '\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+') { $time = [DateTimeOffset]::Parse($Matches[0] + "Z", $Inv); break }
+        }
+        if ($time) { $marks += [pscustomobject]@{ Phase = $phase; Kind = $kind; Time = $time } }
+    }
+}
+if (-not $Expected) {
+    if ($marks.Phase -contains 'SC3-VARIANT') { $Expected = 'SC3-VARIANT' }
+    elseif ($marks.Phase -like 'SC3-*') { $Expected = 'SC3-P2', 'SC3-P3', 'SC3-P2_P4', 'SC3-P5' }
+    else { $Expected = 'SC1-1A', 'SC1-1B', 'SC2-2A', 'SC2-2B', 'SC2-2C' }
+}
+
+$errors = @(); $warnings = @(); $spans = @()
+foreach ($p in $Expected) { if ($marks.Phase -notcontains $p) { $errors += "${p}: thiếu, không có mốc nào." } }
+
+foreach ($g in ($marks | Group-Object Phase)) {
+    $s = @($g.Group | Where-Object Kind -eq 'START'); $e = @($g.Group | Where-Object Kind -eq 'END')
+    if ($s.Count -ne $e.Count) { $errors += "$($g.Name): $($s.Count) START nhưng $($e.Count) END." }
+    if ($s.Count -gt 1) { $warnings += "$($g.Name): chạy $($s.Count) lần, cả $($s.Count) khoảng đều được tính là tấn công." }
+    for ($k = 0; $k -lt [Math]::Min($s.Count, $e.Count); $k++) {
+        $sec = ($e[$k].Time - $s[$k].Time).TotalSeconds
+        $spans += [pscustomobject]@{ Phase = $g.Name; Start = $s[$k].Time; End = $e[$k].Time; Seconds = [Math]::Round($sec, 3) }
+        # SC1-1B cố ý chạy chậm nên được dài hơn
+        $max = if ($g.Name -eq 'SC1-1B') { 3600 } else { 300 }
+        if ($sec -le 0) { $errors += "$($g.Name): END <= START." }
+        elseif ($sec -lt 0.05) { $warnings += "$($g.Name): chỉ dài $([Math]::Round($sec * 1000, 1)) ms, kiểm tra xem log có sự kiện không." }
+        elseif ($sec -gt $max) { $warnings += "$($g.Name): dài $([Math]::Round($sec)) giây (> $max)." }
+    }
+}
+$spans = @($spans | Sort-Object Start)
+for ($k = 1; $k -lt $spans.Count; $k++) {
+    $gap = ($spans[$k].Start - $spans[$k - 1].End).TotalSeconds
+    $msg = "$($spans[$k - 1].Phase) -> $($spans[$k].Phase): cách nhau $([Math]::Round($gap, 3)) giây"
+    if ($gap -lt 1) { $errors += "$msg (cần >= 1)." } elseif ($gap -lt 10) { $warnings += "$msg (nên >= 10)." }
+}
+
+$spans | Format-Table Phase, @{n = 'Start'; e = { $_.Start.ToString('HH:mm:ss.fff') } }, @{n = 'End'; e = { $_.End.ToString('HH:mm:ss.fff') } }, Seconds -AutoSize | Out-String -Width 160 | Write-Host
+$warnings | ForEach-Object { Write-Host "[CẢNH BÁO] $_" -ForegroundColor Yellow }
+$errors | ForEach-Object { Write-Host "[LỖI] $_" -ForegroundColor Red }
+if ($errors) { throw "Ground truth chưa đạt: $($errors.Count) lỗi. Chưa Stop máy, sửa rồi thu lại." }
+Write-Host "[OK] $($spans.Count) khoảng tấn công hợp lệ." -ForegroundColor Green

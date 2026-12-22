@@ -47,18 +47,18 @@ Số thật sẽ đếm từ `04_evaluation_and_datasets/alerts_exported_csv/` s
 
 Ký hiệu dùng chung cho cả repo (chỗ nào cần nhắc thì trỏ về đây, không tự chế số):
 - N: tổng số sự kiện trong tập replay (đếm sau khi có .evtx).
-- TP_Vi, FN_Vi, FP_Vi: số cảnh báo đúng / bỏ lọt / nhầm của phiên bản luật Vi, đếm ở mức alert-level.
+- TP_Vi, FP_Vi: số cảnh báo đúng / nhầm của phiên bản luật Vi, đếm ở mức alert-level.
 - P_Vi = TP_Vi / (TP_Vi + FP_Vi) : Precision.
-- R_Vi = TP_Vi / (TP_Vi + FN_Vi) : Recall.
+- DR_Vi = số kịch bản có ít nhất 1 cảnh báo đúng / 3 : Detection Rate, đếm theo kịch bản (định nghĩa ở Precision_Recall_Alert_Level_Granularity.md).
 - GiamFP_Vi = (FP_V2 - FP_Vi) / FP_V2 * 100% : phần trăm FP giảm so với V2.
 
-| Phiên bản | TP | FN | FP (trên N log) | Precision | Recall | Kỳ vọng định tính |
-| --- | --- | --- | --- | --- | --- | --- |
-| V2 nới lỏng | TP_V2 | FN_V2 | FP_V2 | P_V2 | R_V2 | Recall cao, FP cao nhất (bùng nổ cảnh báo) |
-| V3 ngưỡng   | TP_V3 | FN_V3 | FP_V3 | P_V3 | R_V3 | FP giảm nhờ ngưỡng / cửa sổ trượt |
-| V4 ngữ cảnh | TP_V4 | FN_V4 | FP_V4 | P_V4 | R_V4 | FP thấp nhất nhờ whitelist, Recall tụt không đáng kể |
+| Phiên bản | TP | FP (trên N log) | Precision | Detection Rate | Kỳ vọng định tính |
+| --- | --- | --- | --- | --- | --- |
+| V2 nới lỏng | TP_V2 | FP_V2 | P_V2 | DR_V2 | DR cao, FP cao nhất (bùng nổ cảnh báo) |
+| V3 ngưỡng   | TP_V3 | FP_V3 | P_V3 | DR_V3 | FP giảm nhờ ngưỡng / cửa sổ trượt |
+| V4 ngữ cảnh | TP_V4 | FP_V4 | P_V4 | DR_V4 | FP thấp nhất nhờ whitelist, DR tụt không đáng kể |
 
-Giả thuyết cần kiểm chứng bằng số thật: nới luật để tăng Recall (V2) thì Precision tụt mạnh do FP tăng (base-rate); V3, V4 kéo FP xuống để Precision tăng mà Recall giữ gần nguyên.
+Giả thuyết cần kiểm chứng bằng số thật: nới luật để tăng Detection Rate (V2) thì Precision tụt mạnh do FP tăng (base-rate); V3, V4 kéo FP xuống để Precision tăng mà Detection Rate giữ gần nguyên.
 
 ## 5. Đọc thêm
 

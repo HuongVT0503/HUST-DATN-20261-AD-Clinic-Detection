@@ -64,6 +64,9 @@ def build_intervals(gt_files, pad="0s"):
             if en is None:
                 print(f"[i] {scen}: START khong co END tuong ung (bo qua khoang {st}).")
                 continue
+            if en <= st:
+                print(f"[!] {scen}: END <= START ({st}) -> moc ground truth loi, BO QUA pha nay. Kiem tra lai script tan cong.")
+                continue
             intervals.append((scen, st - pd.Timedelta(pad), en + pd.Timedelta(pad)))
     if not intervals:
         sys.exit("[!] Khong dung duoc khoang tan cong nao tu ground truth. Kiem tra START/END.")
@@ -108,13 +111,16 @@ def apply_threshold(alerts, time_col, group_col, n, window, quiet=False):
     return out
 
 
-def label_rows(alerts, intervals, time_col, match_scenario):
-    """Gan TP/FP: canh bao roi trong [START-pad, END+pad] (cung nhom kich ban neu match_scenario) -> TP."""
+def label_rows(alerts, intervals, time_col, match_scenario, attack_ip=None):
+    """Gan TP/FP: canh bao roi trong [START-pad, END+pad] (cung nhom kich ban neu match_scenario) -> TP.
+    attack_ip: canh bao trong khoang nhung source.ip khac may tan cong la nhieu nen -> FP."""
+    if attack_ip and "source.ip" not in alerts.columns:
+        sys.exit("[!] --attack-ip can cot 'source.ip' trong file alerts.")
     labels, matched_scen, matched_phase = [], [], []
     for _, row in alerts.iterrows():
         t = row[time_col]
         hit = None
-        if pd.notna(t):
+        if pd.notna(t) and (not attack_ip or str(row["source.ip"]) == attack_ip):
             for scen, st, en in intervals:
                 if st <= t <= en:
                     if match_scenario and "scenario" in alerts.columns:
@@ -152,7 +158,7 @@ def sweep(alerts, intervals, args):
     """V3: in bang nguong N -> so canh bao/TP/FP, kem baseline (su kien ngoai khoang tan cong)."""
     if args.group_col and args.group_col not in alerts.columns:
         sys.exit(f"[!] Khong co cot '{args.group_col}'. Cac cot dang co: {list(alerts.columns)}")
-    base = label_rows(alerts, intervals, args.time_col, args.match_scenario)
+    base = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
     benign = base[base["label"] == "FP"]
     attack = base[base["label"] == "TP"]
     b_max = max_count_in_window(benign, args.time_col, args.group_col, args.window)
@@ -166,7 +172,7 @@ def sweep(alerts, intervals, args):
     print("\n  N | alerts | TP_raw | FP | phat_hien_kich_ban")
     for n in range(lo, hi + 1):
         out = apply_threshold(alerts, args.time_col, args.group_col, n, args.window, quiet=True)
-        lab = label_rows(out, intervals, args.time_col, args.match_scenario)
+        lab = label_rows(out, intervals, args.time_col, args.match_scenario, args.attack_ip)
         tp = int((lab["label"] == "TP").sum()); fp = int((lab["label"] == "FP").sum())
         fams = sorted(set(scenario_family(s) for s in lab.loc[lab["label"] == "TP", "matched_scenario"]))
         print(f"{n:>3} | {len(lab):>6} | {tp:>6} | {fp:>2} | {','.join(fams) or '-'}")
@@ -182,6 +188,8 @@ def main():
     ap.add_argument("--force-version", default=None, help="Gan cung 1 phien ban (vd V1) neu file khong co cot do")
     ap.add_argument("--match-scenario", action="store_true",
                     help="Chi tinh TP khi canh bao trung dung nhom kich ban (can cot 'scenario' trong alerts).")
+    ap.add_argument("--attack-ip", default=None,
+                    help="Chi tinh TP khi source.ip = IP nay (SC1: 1644 nen cua DC01 roi trung khoang tan cong se la FP).")
     ap.add_argument("--pad", default="0s",
                     help="Noi moi khoang [START-pad, END+pad] (vd 5s): bu lech dong ho giua cac may + do tre ghi log.")
     ap.add_argument("--scenario", default=None,
@@ -216,7 +224,7 @@ def main():
 
     if args.threshold:
         if str(args.threshold).lower() == "auto":
-            benign = label_rows(alerts, intervals, args.time_col, args.match_scenario)
+            benign = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
             benign = benign[benign["label"] == "FP"]
             n = max_count_in_window(benign, args.time_col, args.group_col, args.window) + 1
             print(f"[+] V3 nguong auto = max baseline + 1 = {n}")
@@ -231,13 +239,12 @@ def main():
     else:
         alerts["rule_version"] = "UNKNOWN"
 
-    alerts = label_rows(alerts, intervals, args.time_col, args.match_scenario)
+    alerts = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
     alerts.to_csv(args.out, index=False)
 
     n_tp = int((alerts["label"] == "TP").sum()); n_fp = int((alerts["label"] == "FP").sum())
     print(f"[+] Da ghi {args.out}: {len(alerts)} canh bao -> TP(raw)={n_tp}, FP={n_fp}")
-    print("    (TP 'raw' la so DONG canh bao trung khoang tan cong. TP muc alert-level/kich ban")
-    print("     se duoc gop o calculate_confusion_matrix.py.)")
+    print("    (TP dem theo tung canh bao; Precision va Detection Rate tinh o calculate_confusion_matrix.py.)")
 
 
 if __name__ == "__main__":

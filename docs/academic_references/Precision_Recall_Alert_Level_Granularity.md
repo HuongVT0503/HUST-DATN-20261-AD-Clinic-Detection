@@ -10,23 +10,23 @@ Khi đánh giá trên tập 100.000 sự kiện .evtx, có hai cách đếm:
 - Alert-level (gộp nhóm): đếm số cảnh báo đẩy lên dashboard sau khi SIEM đã gom nhóm sự kiện theo cửa sổ thời gian (event aggregation).
 
 Trong đồ án này tôi chuẩn hóa theo alert-level cho cả V1 đến V4, vì đây là con số mà nhân sự IT phòng khám thật sự phải xử lý mỗi sáng. Đây là lựa chọn có chủ đích, không phải mặc định.
-"sao 100.000 log mà TP chỉ có 3" -> 1 chuỗi tấn công sau khi gộp sinh ra 1 cảnh báo gộp, nên TP tối đa bằng số kịch bản (3).
-[Trong quyển phải chú thích: "đơn vị của TP, FP, FN là số lượng cảnh báo (alerts) sau event aggregation".]
+[Trong quyển phải chú thích: "TP, FP đếm theo số lượng cảnh báo (alerts); tỉ lệ phát hiện đếm theo kịch bản".]
 
-## 2. Bốn thành phần và công thức
+## 2. Hai chỉ số và công thức
 
-- TP: số kịch bản tấn công bị phát hiện đúng (tối đa 3).
-- FN: số kịch bản lẩn tránh bị bỏ lọt (không sinh cảnh báo).
-- FP: số cảnh báo nhầm sinh ra từ lưu lượng nghiệp vụ hợp lệ.
+- Mức cảnh báo: TP = số cảnh báo đúng, FP = số cảnh báo nhầm sinh ra từ lưu lượng nghiệp vụ hợp lệ.
+- Mức kịch bản: Detection Rate (DR) = số kịch bản có ít nhất 1 cảnh báo đúng / tổng số kịch bản (3). Tách DR_T (bản thường) và DR_LT (bản lẩn tránh).
 - TN: số sự kiện hợp lệ được bỏ qua chính xác.
 
 Công thức:
 
-    Precision = TP / (TP + FP)
-    Recall    = TP / (TP + FN)
+    Precision      = TP / (TP + FP)
+    Detection Rate = số kịch bản phát hiện được / 3
     Giam FP so voi V2 (%) = (FP_V2 - FP_Vi) / FP_V2 * 100
 
-TN được định nghĩa cho đủ 4 ô của ma trận nhầm lẫn, nhưng không đưa vào công thức Precision/Recall. Lý do nằm ở nghịch lý Base-Rate (xem file Base_Rate_Fallacy): TN trong SOC là con số khổng lồ, nếu đưa vào các độ đo như Accuracy sẽ làm sai lệch hoàn toàn bức tranh, nên vận hành SOC chỉ dùng TP, FP, FN.
+Không lấy số kịch bản làm TP trong Precision: tử số đếm kịch bản còn mẫu số đếm cảnh báo là trộn 2 đơn vị.
+
+TN được định nghĩa cho đủ 4 ô của ma trận nhầm lẫn, nhưng không đưa vào công thức Precision/Detection Rate. Lý do nằm ở nghịch lý Base-Rate (xem file Base_Rate_Fallacy): TN trong SOC là con số khổng lồ, nếu đưa vào các độ đo như Accuracy sẽ làm sai lệch hoàn toàn bức tranh, nên vận hành SOC chỉ dùng TP, FP, FN.
 
 ## 3. Vì sao dùng PR curve chứ không ROC
 

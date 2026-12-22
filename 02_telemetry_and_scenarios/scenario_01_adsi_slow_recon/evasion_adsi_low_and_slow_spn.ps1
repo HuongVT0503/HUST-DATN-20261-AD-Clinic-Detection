@@ -40,8 +40,11 @@ for ($i = 1; $i -le $QueryCount; $i++) {
     $searcher = [adsisearcher]$filter
     $searcher.PageSize  = 1          # tra ve it, cham, giong truy van le hop le
     $searcher.SizeLimit = 5
-    $null = $searcher.FindAll()
-    Write-Host "[$i/$QueryCount] Truy van ADSI: $filter" -ForegroundColor Gray
+    # FindAll() chua gui truy van; phai doc ket qua (.Count) thi LDAP search moi toi DC -> moi co 1644
+    $results = $searcher.FindAll()
+    $n = $results.Count
+    $results.Dispose()
+    Write-Host "[$i/$QueryCount] Truy van ADSI: $filter -> $n ket qua" -ForegroundColor Gray
 
     # Do tre lon (low and slow) de xuong duoi nguong 50 truy van/phut cua V3
     Start-Sleep -Seconds (Get-Random -Minimum $MinDelaySeconds -Maximum $MaxDelaySeconds)
