@@ -70,6 +70,10 @@ def build_intervals(gt_files, pad="0s"):
             intervals.append((scen, st - pd.Timedelta(pad), en + pd.Timedelta(pad)))
     if not intervals:
         sys.exit("[!] Khong dung duoc khoang tan cong nao tu ground truth. Kiem tra START/END.")
+    # Sap theo thoi gian bat dau (KHONG theo ten scenario): groupby('scenario') tra ve theo thu tu chu cai,
+    # vd 'SC3-VAR-AUDITOFF' dung truoc 'SC3-VAR-P2'; neu 2 cua so lo cham nhau, label_rows (break o khop dau)
+    # se gan nham pha som hon. Sap theo start -> khop dung pha xay ra truoc ve thoi gian.
+    intervals.sort(key=lambda x: x[1])
     print(f"[+] Dung duoc {len(intervals)} khoang tan cong:")
     for scen, st, en in intervals:
         print(f"    {scen}: {st} -> {en}")
@@ -155,13 +159,6 @@ def label_rows(alerts, intervals, time_col, match_scenario, attack_ip=None):
     return alerts
 
 
-def drop_baseline_ip(df, ip):
-    """Loai cac dong co source.ip = ip khoi tap NEN (khi tinh nguong). Khong doi gi neu khong co cot/ip."""
-    if ip and "source.ip" in df.columns:
-        return df[df["source.ip"].astype(str) != str(ip)]
-    return df
-
-
 def max_count_in_window(df, time_col, group_col, window, distinct_col=None):
     """Gia tri lon nhat trong 1 cua so [t, t+window] cua cung 1 nhom:
     so su kien (distinct_col=None) hoac so gia tri rieng biet cua distinct_col (value_count)."""
@@ -185,7 +182,7 @@ def sweep(alerts, intervals, args):
     if args.group_col and args.group_col not in alerts.columns:
         sys.exit(f"[!] Khong co cot '{args.group_col}'. Cac cot dang co: {list(alerts.columns)}")
     base = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
-    benign = drop_baseline_ip(base[base["label"] == "FP"], args.baseline_exclude_ip)
+    benign = base[base["label"] == "FP"]   # DC01 (hoac IP loai tru) da bi loai o main() truoc khi vao day
     attack = base[base["label"] == "TP"]
     dc = getattr(args, "distinct_col", None)
     b_max = max_count_in_window(benign, args.time_col, args.group_col, args.window, dc)
@@ -218,8 +215,11 @@ def main():
                     help="Chi tinh TP khi canh bao trung dung nhom kich ban (can cot 'scenario' trong alerts).")
     ap.add_argument("--attack-ip", default=None,
                     help="Chi tinh TP khi source.ip = IP nay (SC1: 1644 nen cua DC01 roi trung khoang tan cong se la FP).")
-    ap.add_argument("--baseline-exclude-ip", default=None,
-                    help="Loai source.ip nay khoi NEN khi tinh nguong auto (vd DC01 172.31.10.10 tu truy van LDAP rat nhieu, khong dai dien baseline may tram).")
+    ap.add_argument("--exclude-source-ip", "--baseline-exclude-ip", dest="exclude_source_ip", default=None,
+                    help="Loai HOAN TOAN source.ip nay khoi pham vi luat (ca luc tinh nguong, ap nguong LAN gan nhan) "
+                         "- vd SC1-V3 loai DC01 172.31.10.10 vi DC tu truy van LDAP noi bo rat nhieu, khong thuoc "
+                         "pham vi 'may tram quet LDAP'. Luat SC1-V3/KQL cung loai DC01 nen offline va luat nhat quan. "
+                         "(Ten cu --baseline-exclude-ip van dung duoc.)")
     ap.add_argument("--pad", default="0s",
                     help="Noi moi khoang [START-pad, END+pad] (vd 5s): bu lech dong ho giua cac may + do tre ghi log.")
     ap.add_argument("--scenario", default=None,
@@ -247,6 +247,14 @@ def main():
     if n_bad:
         print(f"[!] {n_bad} dong khong doc duoc thoi gian (khong phai ISO 8601) -> bi tinh FP. Kiem dateFormat Kibana.")
 
+    if args.exclude_source_ip:
+        if "source.ip" in alerts.columns:
+            before = len(alerts)
+            alerts = alerts[alerts["source.ip"].astype(str) != str(args.exclude_source_ip)].copy()
+            print(f"[+] Loai source.ip={args.exclude_source_ip} khoi pham vi luat (nhat quan voi KQL SC1-V3): {before} -> {len(alerts)} dong.")
+        else:
+            print("[!] --exclude-source-ip duoc dat nhung file alerts khong co cot 'source.ip' -> bo qua.")
+
     if args.scenario:
         alerts["scenario"] = args.scenario
 
@@ -257,7 +265,7 @@ def main():
     if args.threshold:
         if str(args.threshold).lower() == "auto":
             benign = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
-            benign = drop_baseline_ip(benign[benign["label"] == "FP"], args.baseline_exclude_ip)
+            benign = benign[benign["label"] == "FP"]   # IP loai tru da bo o main()
             n = max_count_in_window(benign, args.time_col, args.group_col, args.window, args.distinct_col) + 1
             print(f"[+] V3 nguong auto = max baseline + 1 = {n}")
         else:

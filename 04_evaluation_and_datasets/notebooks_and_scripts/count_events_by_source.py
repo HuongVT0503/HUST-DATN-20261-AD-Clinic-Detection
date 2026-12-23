@@ -74,7 +74,7 @@ def main():
 
     src = [r["so_su_kien"] for r in out if r["bang"] == "nguon_log"]
     if all(isinstance(c, int) for c in src):
-        print(f"\n[+] Tong 8 nguon log = {sum(src)}, tong index = {total}")
+        print(f"\n[+] Tong {len(src)} nguon log = {sum(src)}, tong index = {total}")
         if sum(src) != total:
             print("[!] Hai so lech nhau: co document khong thuoc nguon nao trong danh sach.")
             problems += 1

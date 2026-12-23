@@ -8,7 +8,6 @@ nguon_log;SRV02 Sysmon;winlog.computer_name:SRV02.clinic.local AND winlog.channe
 nguon_log;WS01 Security;winlog.computer_name:WS01.clinic.local AND winlog.channel:Security
 nguon_log;WS01 Sysmon;winlog.computer_name:WS01.clinic.local AND winlog.channel:"Microsoft-Windows-Sysmon/Operational"
 nguon_log;WS01 PowerShell 4104;winlog.computer_name:WS01.clinic.local AND winlog.channel:"Microsoft-Windows-PowerShell/Operational"
-telemetry;SRV02 Application, phần từ file biến thể SC3;winlog.computer_name:SRV02.clinic.local AND log.file.path:*variant_audit_first*
 telemetry;SC1: 1644 có bộ lọc SPN từ WS01;event.code:1644 AND source.ip:172.31.10.30 AND winlog.event_data.SearchFilter_lc:*serviceprincipalname*
 telemetry;SC2: 4769 tới SVC_HIS_Database;event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database
 telemetry;SC2: trong đó vé 0x17;event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database AND winlog.event_data.TicketEncryptionType:0x17

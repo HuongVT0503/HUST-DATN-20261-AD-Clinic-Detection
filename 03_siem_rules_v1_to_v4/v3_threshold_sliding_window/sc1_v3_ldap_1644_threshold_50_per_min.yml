@@ -15,6 +15,9 @@ correlation:
     - 11111111-0001-4002-a002-000000000011   # sc1_v2_ldap_1644_all_queries
   group-by:
     - IpAddress        # neu 1644 khong co IpAddress dang field, xem muc 8.1 playbook
+  # PHAM VI: luat chi ap cho nguon KHONG phai Domain Controller. DC tu truy van LDAP noi bo tan suat cao,
+  #   khong thuoc moi de doa "may tram quet LDAP" -> loai DC01 (172.31.10.10). KQL saved query da them
+  #   `not source.ip: 172.31.10.10`, va offline dung `--exclude-source-ip 172.31.10.10` -> luat va cham nhan nhat quan.
   timespan: 1m
   condition:
     gte: 50            # PLACEHOLDER - GIU NGUYEN giua cac seed; N thuc thi truyen qua --threshold. Tune tu baseline

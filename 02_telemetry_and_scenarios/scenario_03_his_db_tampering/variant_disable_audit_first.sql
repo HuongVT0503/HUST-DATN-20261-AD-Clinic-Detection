@@ -27,8 +27,11 @@ GO
 SELECT SYSUTCDATETIME() AS VARIANT_P2_KetThuc;
 GO
 
--- Tach 2 khoang cho moc khong dinh nhau (pad 5s + de Test-GroundTruth thay gap >= 1s)
-WAITFOR DELAY '00:00:05';
+-- Tach 2 khoang (them-role P2 vs tat-audit) cho moc KHONG the chong lan khi gan nhan.
+--   Gan nhan dung --pad 5s (noi moi dau +-5s) -> 2 cua so cham nhau neu gap <= 2*pad = 10s.
+--   Them do tre ghi 33205 (QUEUE_DELAY=1000ms). Chon gap 20s (> 2*pad + tre) de canh bao
+--   tat-audit (SC3-VAR-AUDITOFF) KHONG the trum len moc ket thuc them-role (SC3-VAR-P2) -> moc 6b moi vung.
+WAITFOR DELAY '00:00:20';
 GO
 
 -- --- B1: TAT AUDIT TRUOC (anti-forensics som). Chinh lenh nay sinh 33205 STATE=OFF -> SC3-V4 CRITICAL ---
