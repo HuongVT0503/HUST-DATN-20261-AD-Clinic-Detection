@@ -22,6 +22,13 @@ END
 GO
 
 -- 2. Khởi tạo Server Audit đẩy sự kiện vào Windows Application Log (Sinh Event ID 33205)
+-- Đánh đổi thiết kế (ghi vào quyển): với phòng khám, dịch vụ khám chữa bệnh phải LIÊN TỤC.
+--   ON_FAILURE = SHUTDOWN (dừng SQL khi không ghi được audit) đảm bảo toàn vẹn kiểm toán nhưng
+--   làm TÊ LIỆT khám bệnh khi đầy đĩa/sự cố -> không chấp nhận được về mặt an toàn người bệnh.
+--   Nên chọn ON_FAILURE = CONTINUE (ưu tiên sẵn sàng dịch vụ), chấp nhận rủi ro rớt vài bản ghi audit
+--   khi quá tải; bù lại phải giám sát riêng dung lượng Application Log (wevtutil /ms đã nâng ở guide).
+-- QUEUE_DELAY = 1000 (ms): ghi audit theo lô ~1 giây để giảm chi phí I/O đồng bộ trên máy lab 8GB RAM;
+--   độ trễ này nhỏ hơn nhiều so với khoảng cách giữa các pha tấn công nên không ảnh hưởng ground truth.
 CREATE SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13]
 TO APPLICATION_LOG
 WITH (

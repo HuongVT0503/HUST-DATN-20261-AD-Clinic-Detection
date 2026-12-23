@@ -66,3 +66,7 @@ Những thứ tôi **thêm vào** mà GOAD-Light gốc không có (vì gốc là
 - Luật Sigma Kerberoasting gốc mà V1 kế thừa: win_security_susp_rc4_kerberos.yml (id 496a0e47-0a33-4dca-b009-9e6ca3591f39, Florian Roth): https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/security/win_security_susp_rc4_kerberos.yml
 - Log truy vấn LDAP tốn kém (Event ID 1644): https://techcommunity.microsoft.com/t5/core-infrastructure-and-security/how-to-find-expensive-inefficient-and-long-running-ldap-queries/ba-p/257859
 - SQL Server Audit và Event ID 33205: https://learn.microsoft.com/en-us/sql/relational-databases/security/auditing/sql-server-audit-records
+## Ghi chú SQL Server Edition & Audit (nơi các file bootstrap trỏ về)
+- **Edition:** SQL Server Express đủ cho lab (hỗ trợ Server Audit). **Database Audit Specification** chỉ chạy từ **SQL 2016 SP1 trở lên**; nếu `CREATE DATABASE AUDIT SPECIFICATION` báo `Msg 33075: Granular auditing is not available`, đổi sang **SQL Server Developer Edition** (miễn phí cho lab).
+- **Instance:** phải là DEFAULT instance `MSSQLSERVER` trên cổng 1433 để khớp SPN `MSSQLSvc/SRV02.clinic.local:1433`. Gói choco mặc định cài instance `SQLEXPRESS` -> dùng ConfigurationFile `.ini` với `INSTANCENAME="MSSQLSERVER"`.
+- **sysadmin:** `SQLSYSADMINACCOUNTS` chỉ nên là `CLINIC\Administrator` (người cài = DBA). KHÔNG đặt `BUILTIN\Administrators`, nếu không `SVC_HIS_Database` (là local admin để phục vụ leo thang SC3) sẽ thành sysadmin ngay từ đầu và vô hiệu hóa cả `DENY DELETE` lẫn bước leo thang single-user mode.

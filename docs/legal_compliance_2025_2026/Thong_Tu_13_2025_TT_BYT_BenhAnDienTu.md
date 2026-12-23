@@ -29,8 +29,7 @@ Trước 21/07/2025, Thông tư 46/2018/TT-BYT yêu cầu cơ sở phải đạt
 Thông tư 13/2025 gỡ rào cản đó nhưng kèm áp lực bảo mật:
 1. Gỡ yêu cầu mức cao, chỉ cần bảo đảm hạ tầng nền tảng (máy chủ CSDL, mạng LAN, lưu trữ sao lưu, phần mềm an toàn thông tin) và đạt an toàn hệ thống thông tin Cấp độ 2 hoặc Cấp độ 3 theo Nghị định 85/2016/NĐ-CP và Thông tư 12/2022/TT-BTTTT. Hệ quả là nhiều phòng khám chuyển sang CSDL bệnh án điện tử (`SRV02`) xác thực tập trung qua Active Directory (`DC01`) trong 2025 đến 2026, trong khi IT vẫn chỉ 2 đến 3 người kiêm nhiệm.
 2. Liên kết số định danh cá nhân (CCCD) với mỗi hồ sơ, và xác nhận bằng chữ ký số, sinh trắc học hoặc phương thức xác nhận điện tử hợp lệ. Hồ sơ bệnh án điện tử khi đó có giá trị pháp lý như bệnh án giấy theo Điều 69 Luật Khám bệnh, chữa bệnh.
-3. Toàn vẹn dữ liệu và hạn chế xóa: bệnh án đã ký xác nhận phải giữ toàn vẹn, không chỉnh sửa hay xóa vật lý trái phép; mọi đính chính thực hiện theo cơ chế ghi thêm phiên bản có lưu người sửa và thời gian. Thời hạn lưu trữ theo Luật Khám bệnh, chữa bệnh là nhiều năm 
-//(tra cứu con số cụ thể theo loại bệnh án trong văn bản gốc trước khi cite).
+3. Toàn vẹn dữ liệu và hạn chế xóa: bệnh án đã ký xác nhận phải giữ toàn vẹn, không chỉnh sửa hay xóa vật lý trái phép; mọi đính chính thực hiện theo cơ chế ghi thêm phiên bản có lưu người sửa và thời gian. Thông tư 13/2025/TT-BYT KHÔNG tự đặt thời hạn lưu trữ; bệnh án điện tử lưu trữ theo quy định lưu trữ hồ sơ bệnh án của Luật Khám bệnh, chữa bệnh. Các mức tối thiểu (gốc Điều 59 Luật KBCB 2009, kế thừa trong Luật KBCB 2023): hồ sơ bệnh án nội trú và ngoại trú lưu ít nhất 10 năm; hồ sơ tai nạn (lao động, sinh hoạt) ít nhất 15 năm; hồ sơ người bệnh tâm thần và người bệnh tử vong ít nhất 20 năm. (Số điều tương ứng trong Luật 2023 có thể khác, nên khi cite trong quyển ghi theo điều của Luật KBCB bản đang áp dụng.)
 
 ## 3. Ánh xạ sang CSDL và kịch bản tấn công số 3
 

@@ -2,7 +2,7 @@
 .SYNOPSIS
     02_DC01_Stage2_ConfigureAD_Audit.ps1
     Chạy trên DC01 SAU khi đã reboot và đăng nhập lại bằng CLINIC\Administrator.
-    - Nạp 6 OU, 5 Group, 200 định danh + 3 service account (gọi Import-ClinicADUsers.ps1).
+    - Nạp 6 OU, 5 Group, 200 định danh + 2 service account (gọi Import-ClinicADUsers.ps1).
     - Bật telemetry phía phòng thủ: Registry 1644, auditpol 4769/4624/4625, nới .evtx.
     - Cài Sysmon trên DC01.
 .NOTES

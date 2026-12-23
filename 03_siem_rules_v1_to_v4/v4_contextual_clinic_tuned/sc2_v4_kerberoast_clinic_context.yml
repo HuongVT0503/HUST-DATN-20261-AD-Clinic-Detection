@@ -32,6 +32,7 @@ detection:
   condition: selection_tgs_his and not reduction_machine and not filter_his_identity_source
 falsepositives:
   - "Tai khoan khac SVC_HIS_Sync nhung hop le can ket noi SQL bang Kerberos (them danh tinh do vao filter neu can)."
+  - "VI DU CU THE (UC02): SVC_Monitoring health-check SQL :1433 -> ServiceName=SVC_HIS_Database, khop luat va KHONG bi filter (chi loai SVC_HIS_Sync) -> V4 bao FP. Day la FP HOP LE de minh hoa quy trinh tinh chinh: analyst nhan dien benign roi them 'SVC_Monitoring@' vao filter_his_identity_source. Quyet dinh cua do an: GIU luat (khong whitelist san), bao dung so FP nay va tinh chinh o UC02."
 level: high
 tags:
   - attack.credential_access

@@ -38,8 +38,8 @@ for ($i = 0; $i -lt $lines.Count; $i++) {
 }
 if (-not $Expected) {
     if ($marks.Phase -contains 'SC3-VARIANT') { $Expected = 'SC3-VARIANT' }
-    elseif ($marks.Phase -like 'SC3-*') { $Expected = 'SC3-P2', 'SC3-P3', 'SC3-P2_P4', 'SC3-P5' }
-    else { $Expected = 'SC1-1A', 'SC1-1B', 'SC2-2A', 'SC2-2B', 'SC2-2C' }
+    elseif ($marks.Phase -like 'SC3-*') { $Expected = 'SC3-P2', 'SC3-P3', 'SC3-P4', 'SC3-P4C', 'SC3-P5' }
+    else { $Expected = 'SC1-1A', 'SC1-1B', 'SC2-2A', 'SC2-2B', 'SC2-2C', 'SC2-2D' }
 }
 
 $errors = @(); $warnings = @(); $spans = @()

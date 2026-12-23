@@ -117,7 +117,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 │   ├── v3_threshold_sliding_window/          # Luật V3: Tinh chỉnh ngưỡng thời gian (Sliding Window) & tần suất
 │   ├── v4_contextual_clinic_tuned/           # Luật V4: Tối ưu ngữ cảnh y tế & ràng buộc pháp lý Thông tư 13/2025
 │   ├── kql_queries/                          # Các truy vấn KQL/EQL đóng gói sẵn để import vào Kibana
-│   └── tuning_playbook/                      # Hướng dẫn vận hành & kiếm tra cảnh báo 30 phút đầu giờ cho IT phòng khám
+│   └── tuning_playbook/                      # Hướng dẫn vận hành & kiểm tra cảnh báo 30 phút đầu giờ cho IT phòng khám
 │
 ├── 04_evaluation_and_datasets/               # [PHẦN 3B] Tập dữ liệu .evtx chuẩn & công cụ đo lường thực nghiệm
 │   ├── evtx_master_datasets/                 # Các tệp log mẫu (.evtx) đã gán nhãn thời gian và ẩn danh hóa (phân phối qua GitHub Release, xem README_DATASET_MANIFEST.md)
@@ -137,31 +137,31 @@ HUST-DATN-20261-AD-Clinic-Detection/
 ## Checklist
 
 ### Tổng hợp căn cứ pháp lý
-- [ ] tổng hợp văn bản căn cứ pháp lý (`Luật BVDLCN 91/2025/QH15`, `Nghị định 356/2025/NĐ-CP`, `Thông tư 13/2025/TT-BYT`, `QĐ 130 & 4750/QĐ-BYT`) vào thư mục `docs/legal_compliance_2025_2026/`.
+- [x] tổng hợp văn bản căn cứ pháp lý (`Luật BVDLCN 91/2025/QH15`, `Nghị định 356/2025/NĐ-CP`, `Thông tư 13/2025/TT-BYT`, `QĐ 130 & 4750/QĐ-BYT`) vào thư mục `docs/legal_compliance_2025_2026/`.
 
 ### tạo danh mục 200 định danh y tế & lược đồ CSDL bệnh án (Phần 1A)
-- [ ]  `clinic_200_staff_identities.csv` và  `Import-ClinicADUsers.ps1` (phân chia rõ các nhóm OU: Bác sĩ, Y tá, Lễ tân, Hành chính, và tài khoản dịch vụ `SVC_HIS_Database`, `SVC_HIS_Sync`).
-- [ ] `Init_HIS_EMR_Schema.sql` khởi tạo bảng hồ sơ bệnh án điện tử giả lập; `Configure_SQL_Server_Audit_33205.sql` để ghi vết các thao tác `SELECT`, `UPDATE`, `DELETE` vào Windows Application Log.
+- [x]  `clinic_200_staff_identities.csv` và  `Import-ClinicADUsers.ps1` (phân chia rõ các nhóm OU: Bác sĩ, Y tá, Lễ tân, Hành chính, và tài khoản dịch vụ `SVC_HIS_Database`, `SVC_HIS_Sync`).
+- [x] `Init_HIS_EMR_Schema.sql` khởi tạo bảng hồ sơ bệnh án điện tử giả lập; `Configure_SQL_Server_Audit_33205.sql` để ghi vết các thao tác `SELECT`, `UPDATE`, `DELETE` vào Windows Application Log.
 
 ### tạo Bộ Script Sinh Nhiễu Nghiệp vụ Phòng khám (Phần 1B)
-- [ ] `Invoke-DoctorShiftChange_4624_4625.ps1` mô phỏng y bác sĩ đăng nhập/đăng xuất vào giờ giao ca (7h, 12h, 17h) kèm tỷ lệ 5% gõ sai mật khẩu.
-- [ ] `Invoke-HISXmlSync_QD130_QD4750.ps1` mô phỏng tk dịch vụ truy vấn CSDL và trích xuất tệp XML BHYT 5 phút/lần qua SMB Share `\\SRV02\BenhAn$`.
-- [ ] `anonymize_sensitive_emr_logs.py` để băm/ẩn danh hóa trường thông tin nhạy cảm của bệnh nhân trong log trước khi đưa vào SIEM.
+- [x] `Invoke-DoctorShiftChange_4624_4625.ps1` mô phỏng y bác sĩ đăng nhập/đăng xuất vào giờ giao ca (7h, 12h, 17h) kèm tỷ lệ 5% gõ sai mật khẩu.
+- [x] `Invoke-HISXmlSync_QD130_QD4750.ps1` mô phỏng tk dịch vụ truy vấn CSDL và trích xuất tệp XML BHYT 5 phút/lần qua SMB Share `\\SRV02\BenhAn$`.
+- [x] `anonymize_sensitive_emr_logs.py` để băm/GIẢ danh hóa (pseudonymization, không phải ẩn danh thật) trường thông tin nhạy cảm của bệnh nhân trong log trước khi đưa vào SIEM.
 
 ### 3 kịch bản tấn công lẩn tránh & cấu hình Telemetry (Phần 2)
-- [ ] Cấu hình `Enable-LDAP-1644-Diagnostics.reg` trên Domain Controller và `sysmon_clinic_config.xml` trên máy chủ HIS.
-- [ ] Kịch bản 1 (Dò quét AD/SPN chậm qua ADSI) và Kịch bản 2 (Kerberoasting so sánh hạ cấp mã hóa RC4 `0x17` với OpSec AES256 `0x12`).
-- [ ] Kịch bản 3 (Lạm dụng tài khoản dịch vụ HIS để đọc/xóa trái phép bảng bệnh án, bật `xp_cmdshell` sinh Event `15457` và tắt SQL Audit sinh Event `33205`).
+- [x] Cấu hình `Enable-LDAP-1644-Diagnostics.reg` trên Domain Controller và `sysmon_clinic_config.xml` trên máy chủ HIS.
+- [x] Kịch bản 1 (Dò quét AD/SPN chậm qua ADSI) và Kịch bản 2 (Kerberoasting so sánh hạ cấp mã hóa RC4 `0x17` với OpSec AES256 `0x12`).
+- [x] Kịch bản 3 (Lạm dụng tài khoản dịch vụ HIS để đọc/xóa trái phép bảng bệnh án, bật `xp_cmdshell` sinh Event `15457` và tắt SQL Audit sinh Event `33205`).
 
 ### thiết lập SIEM Offline (WSL2 Docker) & viết bộ luật Sigma V1 – V4 (Phần 3A)
-- [ ] Cấu hình `docker-compose.yml` cho Elastic Stack Single-node trên WSL2 với giới hạn bộ nhớ `ES_JAVA_OPTS="-Xms1536m -Xmx1536m"`  (laptop 8GB RAM.)
-- [ ] 4 phiên bản luật Sigma (`.yml`) và truy vấn KQL cho cả 3 kịch bản từ `v1_default_ootb` đến `v4_contextual_clinic_tuned`.
+- [x] Cấu hình `docker-compose.yml` cho Elastic Stack Single-node trên WSL2 với giới hạn bộ nhớ `ES_JAVA_OPTS="-Xms1536m -Xmx1536m"`  (laptop 8GB RAM.)
+- [x] 4 phiên bản luật Sigma (`.yml`) và truy vấn KQL cho cả 3 kịch bản từ `v1_default_ootb` đến `v4_contextual_clinic_tuned`.
 - [ ] nạp thử nghiệm `.evtx` vào Kibana qua `winlogbeat_evtx_replay.yml`.
 
 ### tự động hóa đo lường & vẽ biểu đồ (Phần 3B)
-- [ ] Hoàn thiện `calculate_confusion_matrix.py` tự động đọc dữ liệu từ `alerts_exported_csv/` và xuất bảng thống kê TP, FP, Precision, Detection Rate.
+- [x] Hoàn thiện `calculate_confusion_matrix.py` tự động đọc dữ liệu từ `alerts_exported_csv/` và xuất bảng thống kê TP, FP, Precision, Detection Rate.
 - [ ] Chạy script `plot_precision_recall_tradeoff.py` (sử dụng `matplotlib` và `seaborn`) để xuất biểu đồ so sánh sự sụt giảm cảnh báo giả từ V2 xuống V4 lưu vào `04_evaluation_and_datasets/figures/`.
-- [ ] `Clinic_IT_Morning_Review_Playbook.md` hướng dẫn quy trình tune rule, kiếm tra cảnh báo cho nhân viên IT phòng khám.
+- [x] `Clinic_IT_Morning_Review_Playbook.md` hướng dẫn quy trình tune rule, kiểm tra cảnh báo cho nhân viên IT phòng khám.
 
 ###  demo
 - [ ] chạy thử luồng demo 15 phút trên VS Code & trình duyệt (Kibana Dashboard + biểu đồ xuất từ script Python).
@@ -203,3 +203,8 @@ Quy trình thực nghiệm tách pha thu thập dữ liệu và pha phân tích:
 8. **Riddle, A., Westfall, K., Bates, A. (2024)**, *"ATLASv2: ATLAS Attack Engagements, Version 2"*, arXiv:2401.01341 (dataset benign + attack gán nhãn theo thời gian).
 9. **Ferriyan, A. et al. (2021)**, *"Generating Network Intrusion Detection Dataset Based on Real and Encrypted Synthetic Attack Traffic"*, Applied Sciences, 11(17), 7868. DOI 10.3390/app11177868.
 10. **CISA (2020)**, *#StopRansomware: Healthcare and Public Health (HPH) Sector* (Advisory AA20-302A). https://www.cisa.gov/stopransomware/healthcare-and-public-health-sector
+## Thuật ngữ viết tắt nội bộ
+- **PGNV**: Phiếu giao nhiệm vụ đồ án (bản mô tả yêu cầu đề tài).
+- **UC01/UC02...**: Use case vận hành trong quyển (UC02 = kịch bản IT phòng khám rà soát cảnh báo recon hợp lệ/độc hại).
+- **DR_T / DR_LT**: Detection Rate cho bản thường / bản lẩn tránh (định nghĩa ở `calculate_confusion_matrix.py`).
+- **SCx / Px / Vx**: Kịch bản x / pha x / phiên bản luật x (V1 mặc định → V4 ngữ cảnh).

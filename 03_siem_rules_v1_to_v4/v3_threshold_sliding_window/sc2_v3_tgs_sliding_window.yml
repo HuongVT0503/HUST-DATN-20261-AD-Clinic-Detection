@@ -1,24 +1,33 @@
-# [SC2-V3] Cua so truot tan suat ve TGS (4769) toi cung 1 tai khoan dich vu.
-# Kerberoast (ca OpSec 0x12) xin nhieu ve cho cung user-SPN; HIS hop le xin deu dan.
-# Provenance: base sc2_v2 (SigmaHQ 496a0e47-...); nguong = Sigma Correlation event_count.
-# Analogue thuc te: Elastic prebuilt "Newly Observed RC4 Kerberos Service Ticket Request".
-# gte va timespan la PLACEHOLDER - tune tu baseline 4769 that cua HIS.
-title: "[SC2-V3] Kerberoast qua cua so truot 4769 toi user-SPN (placeholder)"
+# [SC2-V3] Phat hien KERBEROAST SWEEP: dem SO SPN RIENG BIET ma MOT client xin ve trong cua so truot.
+#   4769: ServiceName = dich vu bi xin ve; TargetUserName = tai khoan DI XIN ve (client).
+#   Kerberoast that = 1 client xin ve cho NHIEU SPN rieng biet -> dung Sigma Correlation type=value_count
+#   dem so ServiceName RIENG BIET theo tung TargetUserName. HIS hop le chi xin 1 SPN (SVC_HIS_Database)
+#   nen so SPN rieng biet = 1, duoi nguong -> khong bao oan; SVC_HIS_Sync xin nhieu VE nhung van 1 SPN.
+# Provenance: base sc2_v2 (SigmaHQ 496a0e47-...); nguong = Sigma Correlation value_count.
+# Analogue thuc te: Elastic prebuilt "Kerberos Traffic from Unusual Process" / phat hien kerberoast theo so SPN.
+# gte la PLACEHOLDER - CHUA CHOT. Chay baseline bang `--threshold auto` (seed_1) de lay N (= max SPN rieng biet/client o nen + 1),
+#   roi SET gte = dung N do (REPLAY_RUNBOOK muc 6). KHONG chot so tay truoc khi chay lab. PROD phai tune lai tu baseline that.
+#
+# PHAM VI: V3 bat KIEU SWEEP (nhieu SPN) - pha SC2-2D. Kerberoast 1-SPN don le (2A/2B/2C) KHONG phai hien tuong
+#   dem SPN nen V3 khong bat kieu do -> do la viec cua V1 (chu ky enc-type 0x17) va V4 (neo danh tinh/ngu canh).
+#   Ba luat bu nhau: V1/V4 cho tan cong 1-ve, V3 cho sweep nhieu SPN.
+title: "[SC2-V3] Kerberoast sweep: so SPN rieng biet moi client xin ve (value_count, nguong tu baseline)"
 id: 11111111-0002-4003-a003-000000000022
 status: experimental
 description: >
-  Bat khi so ve TGS (4769) toi cung mot TargetUserName vuot nguong trong cua so thoi gian.
-  Bat ca RC4 lan AES (khong phu thuoc encryption-type). Giam FP so voi V2.
+  Bat khi MOT client (TargetUserName) xin ve TGS cho SO LUONG SPN (ServiceName) RIENG BIET vuot nguong
+  trong cua so thoi gian - dac trung cua kerberoast sweep. Bat ca RC4 lan AES (khong phu thuoc encryption-type).
 author: "Vu Thuy Huong (20225135 - HUST)"
 correlation:
-  type: event_count
+  type: value_count
   rules:
     - 11111111-0002-4002-a002-000000000012   # sc2_v2_kerberoast_rc4_and_aes_0x12
   group-by:
     - TargetUserName
   timespan: 10m
   condition:
-    gte: 10            # PLACEHOLDER: tune tu baseline
+    gte: 3             # PLACEHOLDER chua chot - set = N auto in ra o seed_1. Vd nen chi co HIS (1 SPN) -> auto=2; co client hop le cham 2 dich vu -> auto=3.
+    field: ServiceName
 level: high
 tags:
   - attack.credential_access

@@ -7,11 +7,14 @@ nguon_log;SRV02 Security;winlog.computer_name:SRV02.clinic.local AND winlog.chan
 nguon_log;SRV02 Sysmon;winlog.computer_name:SRV02.clinic.local AND winlog.channel:"Microsoft-Windows-Sysmon/Operational"
 nguon_log;WS01 Security;winlog.computer_name:WS01.clinic.local AND winlog.channel:Security
 nguon_log;WS01 Sysmon;winlog.computer_name:WS01.clinic.local AND winlog.channel:"Microsoft-Windows-Sysmon/Operational"
+nguon_log;WS01 PowerShell 4104;winlog.computer_name:WS01.clinic.local AND winlog.channel:"Microsoft-Windows-PowerShell/Operational"
 telemetry;SRV02 Application, phần từ file biến thể SC3;winlog.computer_name:SRV02.clinic.local AND log.file.path:*variant_audit_first*
 telemetry;SC1: 1644 có bộ lọc SPN từ WS01;event.code:1644 AND source.ip:172.31.10.30 AND winlog.event_data.SearchFilter_lc:*serviceprincipalname*
 telemetry;SC2: 4769 tới SVC_HIS_Database;event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database
 telemetry;SC2: trong đó vé 0x17;event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database AND winlog.event_data.TicketEncryptionType:0x17
 telemetry;SC2: trong đó vé 0x12;event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database AND winlog.event_data.TicketEncryptionType:0x12
+telemetry;SC2-2D: 4769 sweep tới nhiều SPN dịch vụ;event.code:4769 AND winlog.event_data.ServiceName:(SVC_PACS_Imaging OR SVC_LIS_Lab OR SVC_HIS_Report OR SVC_Backup_SQL)
+telemetry;SC2 nền: monitoring hợp lệ xin vé 2 SQL instance;event.code:4769 AND winlog.event_data.TargetUserName:SVC_Monitoring*
 telemetry;HIS: 4769 hợp lệ của SVC_HIS_Sync;event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database AND winlog.event_data.TargetUserName:SVC_HIS_Sync* AND source.ip:172.31.10.30
 telemetry;HIS: 33205 SELECT bệnh án của SVC_HIS_Sync;event.code:33205 AND winlog.event_data.action_id:SL AND winlog.event_data.object_name:HoSoBenhAn AND winlog.event_data.server_principal_name:*SVC_HIS_Sync*
 telemetry;SC3: 33205 đổi server role;event.code:33205 AND winlog.event_data.statement_lc:*alter*server*role*

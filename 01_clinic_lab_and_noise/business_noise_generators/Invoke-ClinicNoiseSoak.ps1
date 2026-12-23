@@ -20,7 +20,8 @@
 param(
     [int]$Seed = 20225135,
     [switch]$SkipITAdmin,     # bo qua IT admin neu tai khoan chua co quyen reset
-    [switch]$SkipBackup
+    [switch]$SkipBackup,
+    [switch]$SkipMonitoring   # bo qua health-check monitoring neu chua co tai khoan SVC_Monitoring
 )
 
 $ErrorActionPreference = "Continue"
@@ -85,6 +86,29 @@ if ($machine -eq "WS01") {
         }
     } else {
         Write-Host "`n[bo qua] IT admin (tai khoan chua co quyen reset)." -ForegroundColor DarkGray
+    }
+
+    # 4. Monitoring health-check HOP LE duoi danh tinh CLINIC\SVC_Monitoring: xin ve cho 2 SQL instance moi chu ky.
+    #    -> baseline SC2-V3 co 1 client da-SPN (2 SPN rieng biet) HOP LE, nen `--threshold auto` seed_1 ra N=3.
+    #    LUU Y: FP=0 tren chinh nen seed_1 la hien nhien (N=max+1); tach bach chi chung minh duoc o seed_2. KHONG ghi ground_truth (la nen).
+    #    (Pha nay xin :1433 nen cung sinh FP cho SC2-V4 - xem README scenario_02.)
+    if (-not $SkipMonitoring) {
+        Write-Host "`n--- Monitoring health-check 2 SQL instance duoi SVC_Monitoring (nen SC2-V3) ---" -ForegroundColor White
+        $monScript = Join-Path $root "Invoke-MonitoringHealthCheck_4769.ps1"
+        $monPass   = ConvertTo-SecureString "Password123!" -AsPlainText -Force
+        $monCred   = New-Object System.Management.Automation.PSCredential("CLINIC\SVC_Monitoring", $monPass)
+        $monLog    = "C:\Users\Public\sql_monitoring_healthcheck.log"
+        try {
+            $monArgs = @("-NoProfile","-ExecutionPolicy","Bypass","-File","`"$monScript`"","-Cycles","3")
+            Start-Process powershell.exe -Credential $monCred -WorkingDirectory $root -WindowStyle Hidden -Wait `
+                -ArgumentList $monArgs -RedirectStandardOutput $monLog -ErrorAction Stop
+            Write-Host "    Xong (danh tinh SVC_Monitoring). Log: $monLog" -ForegroundColor Gray
+        } catch {
+            Write-Warning "Khong chay duoc duoi SVC_Monitoring ($($_.Exception.Message)); chay tam duoi tai khoan hien tai (TargetUserName se khac SVC_Monitoring)."
+            & $monScript -Cycles 3
+        }
+    } else {
+        Write-Host "`n[bo qua] Monitoring health-check." -ForegroundColor DarkGray
     }
 }
 elseif ($machine -eq "SRV02") {

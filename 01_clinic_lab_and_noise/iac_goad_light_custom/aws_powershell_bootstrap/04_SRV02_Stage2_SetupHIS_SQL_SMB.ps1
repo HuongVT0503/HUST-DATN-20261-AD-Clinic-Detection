@@ -17,8 +17,10 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 Write-Host "[*] [SRV02 - Stage 2] Repo root: $RepoRoot" -ForegroundColor Cyan
 
-# 1. Thêm 2 service account và nhóm IT vào Local Administrators của SRV02
-Add-LocalGroupMember -Group "Administrators" -Member "CLINIC\SVC_HIS_Database", "CLINIC\SVC_HIS_Sync", "CLINIC\GRP_IT_Admin" -ErrorAction SilentlyContinue
+# 1. Local Administrators của SRV02: CHỈ SVC_HIS_Database (over-privilege có chủ đích, là điểm tựa
+#    leo thang single-user mode của Kịch bản 3 - xem scenario_03/README.md) + nhóm IT.
+#    KHÔNG thêm SVC_HIS_Sync (tài khoản đồng bộ chỉ đọc, không được là local admin - least privilege).
+Add-LocalGroupMember -Group "Administrators" -Member "CLINIC\SVC_HIS_Database", "CLINIC\GRP_IT_Admin" -ErrorAction SilentlyContinue
 
 # 2. Cài Chocolatey nếu chưa có
 Set-ExecutionPolicy Bypass -Scope Process -Force
@@ -45,7 +47,7 @@ INSTANCEID="MSSQLSERVER"
 SECURITYMODE="SQL"
 SAPWD="Password123!"
 TCPENABLED="1"
-SQLSYSADMINACCOUNTS="BUILTIN\Administrators"
+SQLSYSADMINACCOUNTS="CLINIC\Administrator"
 IACCEPTSQLSERVERLICENSETERMS="True"
 QUIET="True"
 UPDATEENABLED="False"

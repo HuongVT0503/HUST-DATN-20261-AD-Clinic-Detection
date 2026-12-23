@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
     Invoke-DoctorShiftChange_4624_4625.ps1
-    Sinh nhiễu nền: y bác sĩ đăng nhập đổi ca trên máy trạm chung WS01, tạo Event ID 4624/4625 bằng P/Invoke LogonUser (native, không giả log)
+    Sinh nhiễu nền: y bác sĩ đăng nhập đổi ca trên máy trạm chung WS01, tạo Event ID 4624/4625 bằng P/Invoke LogonUser (native, không giả log).
 .DESCRIPTION
     THIẾT KẾ:
     - Lịch ca sáng/chiều/đêm, số nhân sự mỗi ca KHÁC nhau, đổi theo tuần (xoay người trực). Ca đêm kíp trực mỏng
@@ -45,7 +45,9 @@ public class Win32Auth {
 "@
 Add-Type -TypeDefinition $LogonApiCode -ErrorAction SilentlyContinue
 
-# Danh sach nhan su theo vai tro
+# Danh sach nhan su theo vai tro: 30 BS + 40 YT + 15 LT = 85 tai khoan co dang nhap tren may tram dung chung.
+# (AD co 200 dinh danh; ~115 con lai la nhan su hanh chinh/khong truc ca/khong dung may tram chung -> ton tai lam
+#  nen danh ba thuc te + doi tuong cho SC1 do quet, nhung khong sinh 4624/4625 moi lan chay de giu nhieu bam sat ca truc.)
 $BacSi  = 1..30 | ForEach-Object { "BS_BacSi{0:D3}" -f $_ }
 $YTa    = 1..40 | ForEach-Object { "YT_YTa{0:D3}"   -f $_ }
 $LeTan  = 1..15 | ForEach-Object { "LT_LeTan{0:D3}" -f $_ }

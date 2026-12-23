@@ -1,9 +1,8 @@
 # Base-Rate Fallacy và bài toán báo động giả trong phát hiện xâm nhập
 
-// phần nền lý thuyết cho lập luận "tại sao phải tinh chỉnh luật cho chặt thay vì cứ nới rộng để bắt cho hết".
-// File này cũng là nơi DUY NHẤT giữ bộ số minh họa (TP/FP/FN giả định). Các file khác khi cần
-// nhắc tới số này thì trỏ về đây, không chép lại, tránh lặp con số y hệt ở nhiều chỗ.
-// Số thật sẽ thay vào sau khi chạy replay và đếm TP/FP/FN.
+> Phần nền lý thuyết cho lập luận "tại sao phải tinh chỉnh luật cho chặt thay vì cứ nới rộng để bắt cho hết".
+> File này là nơi DUY NHẤT giữ ký hiệu minh họa (TP/FP/FN dạng placeholder, chưa phải số thật). Các file khác khi cần nhắc tới thì trỏ về đây, không chép lại, tránh lặp ở nhiều chỗ.
+> Số thật sẽ thay vào sau khi chạy replay và đếm TP/FP/FN.
 
 ## 1. Nguồn gốc và cách trích dẫn
 

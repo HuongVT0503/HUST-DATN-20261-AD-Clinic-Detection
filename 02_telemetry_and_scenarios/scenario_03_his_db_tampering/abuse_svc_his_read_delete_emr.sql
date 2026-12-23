@@ -5,7 +5,7 @@
 -- Tien de: phien da o quyen sysadmin (lay o P2 qua single-user mode, xem README.md).
 -- Telemetry sinh ra (audit con ON): 33205 SELECT sl lon, 33205 DELETE ho so da ky (vuot DENY, vi pham TT13).
 
-SELECT SYSDATETIME() AS P4_BatDau;   -- P4 (doc dump + xoa); P2 da lam o guide §7.3
+SELECT SYSUTCDATETIME() AS P4_BatDau;   -- P4 (doc dump + xoa); P2 da lam o guide §7.3
 GO
 
 -- P2 (persistence) da chay o guide §7.3 qua single-user mode (ALTER SERVER ROLE sysadmin, sinh 33205 role-change 1 lan).
@@ -21,5 +21,5 @@ DELETE FROM HIS_ClinicDB.dbo.HoSoBenhAn
 WHERE DaKySoTT13 = 1;
 GO
 
-SELECT SYSDATETIME() AS P4_KetThuc;
+SELECT SYSUTCDATETIME() AS P4_KetThuc;
 GO

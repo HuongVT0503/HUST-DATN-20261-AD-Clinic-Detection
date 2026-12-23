@@ -1,10 +1,10 @@
 # Precision, Recall, đơn vị đếm ở mức cảnh báo (Alert-Level Granularity)
 
-// chốt cách định nghĩa và đếm TP/FP/FN xuyên suốt 4 phiên bản luật, giải thích vì sao đếm ở mức cảnh báo chứ không phải mức log thô. Các con số minh họa cụ thể: xem bảng ở Base_Rate_Fallacy_Axelsson1999.md (không chép lại số ở đây).
+> Chốt cách định nghĩa và đếm TP/FP/FN xuyên suốt 4 phiên bản luật, giải thích vì sao đếm ở mức cảnh báo chứ không phải mức log thô. Các con số minh họa cụ thể: xem bảng ở Base_Rate_Fallacy_Axelsson1999.md (không chép lại số ở đây).
 
 ## 1. Hai mức đếm: event-level và alert-level
 
-Khi đánh giá trên tập 100.000 sự kiện .evtx, có hai cách đếm:
+Khi đánh giá trên một tập log lớn (tổng số sự kiện thật sẽ điền sau khi chạy replay, không ghi số ước lượng trước), có hai cách đếm:
 
 - Event-level: đếm từng dòng log khớp điều kiện.
 - Alert-level (gộp nhóm): đếm số cảnh báo đẩy lên dashboard sau khi SIEM đã gom nhóm sự kiện theo cửa sổ thời gian (event aggregation).

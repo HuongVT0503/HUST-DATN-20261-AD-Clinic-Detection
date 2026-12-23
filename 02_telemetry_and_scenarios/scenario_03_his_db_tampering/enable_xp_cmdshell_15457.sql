@@ -2,9 +2,9 @@
 -- Tien de: phien da o quyen sysadmin (P2, xem README.md); SVC_HIS_Database thuong se bi tu choi sp_configure.
 -- Telemetry: 15457 (moi lan sp_configure) + Sysmon 1 (sqlservr.exe sinh cmd.exe = chu ky SC3-V1).
 -- Provenance: NetSPI PowerUpSQL, Microsoft Learn, Atomic Red Team T1059.003. Xem docs/PROVENANCE_detection_rules.md.
--- SELECT SYSDATETIME() truoc/sau de gan nhan .evtx.
+-- SELECT SYSUTCDATETIME() truoc/sau de gan nhan .evtx.
 
-SELECT SYSDATETIME() AS P3_BatDau;
+SELECT SYSUTCDATETIME() AS P3_BatDau;
 GO
 
 -- 1. Mo advanced options (sinh Event ID 15457 lan 1)
@@ -22,5 +22,5 @@ GO
 EXEC xp_cmdshell 'whoami & hostname';
 GO
 
-SELECT SYSDATETIME() AS P3_KetThuc;
+SELECT SYSUTCDATETIME() AS P3_KetThuc;
 GO

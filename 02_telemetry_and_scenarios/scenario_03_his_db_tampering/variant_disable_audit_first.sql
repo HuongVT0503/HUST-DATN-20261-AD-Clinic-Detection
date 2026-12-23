@@ -12,7 +12,7 @@
 -- BAT BUOC: bien the chi chay o lan thu de DANH GIA, KHONG dung luc tune. Tien de: da o quyen sysadmin (P2).
 -- Thu tu: P2 (len sysadmin) -> file nay (tat audit TRUOC) -> doc/xoa (se KHONG con 33205).
 
-SELECT SYSDATETIME() AS VARIANT_BatDau;
+SELECT SYSUTCDATETIME() AS VARIANT_BatDau;
 GO
 
 -- P2 (persistence): len sysadmin de du quyen tat audit + bypass DENY DELETE.
@@ -32,5 +32,5 @@ GO
 DELETE FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE DaKySoTT13 = 1;
 GO
 
-SELECT SYSDATETIME() AS VARIANT_KetThuc;
+SELECT SYSUTCDATETIME() AS VARIANT_KetThuc;
 GO

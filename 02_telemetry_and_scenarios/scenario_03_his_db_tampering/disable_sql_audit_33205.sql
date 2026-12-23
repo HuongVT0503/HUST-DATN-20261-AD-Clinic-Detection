@@ -5,7 +5,7 @@
 -- Telemetry: Event ID 33205 voi action_id/trang thai STATE = OFF tren audit [Audit_BaoVeDuLieuBenhAn_TT13]. 
 -- Provenance phat hien tamper: Microsoft Learn + Elastic "MSSQL Audit Stopped or Tampered". Xem docs/PROVENANCE_detection_rules.md.
 
-SELECT SYSDATETIME() AS P5_BatDau;
+SELECT SYSUTCDATETIME() AS P5_BatDau;
 GO
 
 -- ALTER SERVER AUDIT phai chay trong master, neu khong se bao Msg 33074.
@@ -16,5 +16,5 @@ GO
 ALTER SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13] WITH (STATE = OFF);
 GO
 
-SELECT SYSDATETIME() AS P5_KetThuc;
+SELECT SYSUTCDATETIME() AS P5_KetThuc;
 GO

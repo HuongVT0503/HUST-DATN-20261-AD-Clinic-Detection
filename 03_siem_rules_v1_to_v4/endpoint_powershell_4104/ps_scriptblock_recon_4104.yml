@@ -29,9 +29,14 @@ detection:
       - 'Invoke-Kerberoast'
       - 'setspn'
       - 'FromBase64String'
-  condition: selection
+  filter_automated_sync:
+    User|endswith: 'SVC_HIS_Sync'   # tac vu dong bo HIS tu dong (Invoke-HISXmlSync goi [adsisearcher]) -> nhieu nen, loai de khoi tu ban vao chan
+  condition: selection and not filter_automated_sync
+# LUU Y: Sigma 'contains' khong phan biet hoa thuong (tot); ban KQL phai dung ScriptBlockText_lc (da xu ly o pipeline).
+# 4104 cua IT_Admin01 (ra soat SPN hop le) KHONG loai - de thanh canh bao ra soat dau gio nhu 1644 (Playbook Nhom 2), nhat quan voi SC1.
+# Day la lop BO TRO: do nhieu con cao (moi script co tu khoa deu dinh), bao cao TACH RIENG, KHONG gop vao Precision loi cua SC1/SC2.
 falsepositives:
-  - "Script quan tri hop le co dung ADSI/setspn -> doi chieu danh tinh + thoi diem, dua vao whitelist tac vu quan tri da duyet."
+  - "Script quan tri hop le co dung ADSI/setspn (vd IT_Admin ra soat SPN) -> xu ly nhu canh bao ra soat dau gio, doi chieu danh tinh/thoi diem."
 level: medium
 tags:
   - attack.discovery

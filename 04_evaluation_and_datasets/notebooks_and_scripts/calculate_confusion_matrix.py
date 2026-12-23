@@ -9,7 +9,7 @@ Tu cac file canh bao DA GAN NHAN (output cua label_alerts_from_ground_truth.py),
   - Muc canh bao : TP, FP dem theo tung canh bao.  Precision = TP / (TP + FP).
   - Muc kich ban : Detection Rate (DR) = so kich ban co >=1 canh bao TP / tong so kich ban.
       DR_T  = DR tinh rieng ban thuong    (pha SC1-1A, SC2-2A, SC3-P3)
-      DR_LT = DR tinh rieng ban lan tranh (pha SC1-1B, SC2-2B, SC2-2C, SC3-P4, SC3-P5)
+      DR_LT = DR tinh rieng ban lan tranh (pha SC1-1B, SC2-2B, SC2-2C, SC2-2D, SC3-P4, SC3-P4C, SC3-P5)
   - TN khong dua vao cong thuc (xem docs/academic_references/Base_Rate_Fallacy_Axelsson1999.md).
 
 ĐAU VAO:  --labeled  cac CSV co cot rule_version, label, matched_scenario.
@@ -30,7 +30,7 @@ def fam(x):
 
 # Pha thuoc ban thuong; pha lan tranh liet ke TUONG MINH de pha la/sai chinh ta khong bi tinh nham vao DR_LT.
 BAN_THUONG = {"SC1-1A", "SC2-2A", "SC3-P3"}
-BAN_LAN_TRANH = {"SC1-1B", "SC2-2B", "SC2-2C", "SC3-P2", "SC3-P4", "SC3-P4C", "SC3-P5", "SC3-P2P4", "SC3-P2_P4"}
+BAN_LAN_TRANH = {"SC1-1B", "SC2-2B", "SC2-2C", "SC2-2D", "SC3-P2", "SC3-P4", "SC3-P4C", "SC3-P5", "SC3-P2P4", "SC3-P2_P4"}
 
 
 def main():

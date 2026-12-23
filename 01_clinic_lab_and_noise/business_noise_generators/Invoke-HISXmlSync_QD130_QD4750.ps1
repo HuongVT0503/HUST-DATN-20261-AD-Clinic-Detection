@@ -11,7 +11,7 @@
     - Vé 4769 hợp lệ này là traffic để đo FP của SC2 và kiểm whitelist SC2-V4 (neo danh tính SVC_HIS_Sync + IP máy trạm HIS). Kerberoast từ cùng WS01 nhưng bằng tài khoản khác thì không
       khớp whitelist -> tách hợp lệ/tấn công theo danh tính do KDC xác thực, không theo enc-type.
     - Phải chạy từ máy KHÁC SRV02. Chạy ngay trên SRV02 = loopback -> NTLM/shared memory, không có 4769.
-    - Chu kỳ "cuối ngày" tạo nền SELECT có WHERE theo ngày (HỢP LỆ, có phạm vi) để kiểm FP của nhánh đọc-cả-bảng SC3-V4
+    - Chu kỳ "cuối ngày" tạo nền SELECT hợp lệ CHẠY DƯỚI SVC_HIS_Sync -> SC3-V4 loại theo DANH TÍNH (principal = SVC_HIS_Sync), không phải theo có/không có WHERE
     - Seed cố định: số hồ sơ tra cứu, thứ tự, jitter đều phát từ seed -> tái lập được
     - Yêu cầu: Windows login CLINIC\SVC_HIS_Sync trên SQL (Init_HIS_EMR_Schema.sql mục 1b/4b)
     THAM SỐ TỰ QUYẾT (không có src): số chu kỳ, số hồ sơ đọc cuối ngày, khoảng jitter. Nguồn phương pháp sinh nhiễu: GHOSTS (CMU/SEI-2018-TR-005)
@@ -76,8 +76,9 @@ for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
 if ($EndOfDayRun) {
     Write-Host "`n=== [CHU KY CUOI NGAY] Bao cao BHYT: doc hang loat + xuat XML hang loat ===" -ForegroundColor Yellow
 
-    # 4a. Dong bo incremental cuoi ngay: doc cac benh an CAP NHAT TRONG NGAY de lap bao cao BHYT (33205 SELECT co WHERE, HOP LE)
-    #     SELECT co WHERE NgayCapNhat >= dau ngay -> KHONG khop nhanh "doc ca bang" cua SC3-V4 (nhanh do yeu cau SELECT khong WHERE)
+    # 4a. Dong bo incremental cuoi ngay: doc cac benh an CAP NHAT TRONG NGAY de lap bao cao BHYT (33205 SELECT co WHERE, HOP LE).
+    #     Truy van chay duoi SVC_HIS_Sync -> SC3-V4 loai theo DANH TINH (principal = SVC_HIS_Sync), KHONG dua vao co/khong co WHERE.
+    #     (WHERE theo ngay chi de giong nghiep vu that; neu principal khac SVC_HIS_Sync thi du co WHERE 1=1 van bi SC3-V4 bat.)
     $BulkQuery = "SET NOCOUNT ON; SELECT MaBenhAn, MaTheBHYT, ChanDoanICD10, PhacDoDieuTri, DaKySoTT13 FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE NgayCapNhat >= CAST(CAST(GETDATE() AS date) AS datetime) ORDER BY NgayCapNhat;"
     if (Invoke-HisQuery $BulkQuery) { Write-Host "   Dong bo incremental cuoi ngay cac ho so cap nhat trong ngay (33205 SELECT co WHERE, HOP LE)." -ForegroundColor Green }
 

@@ -7,7 +7,7 @@
 -- Lab co lap. MITRE T1005. Chay khi audit con ON (truoc disable_sql_audit).
 -- GIOI HAN: lap CHAM (low-and-slow ~10 ho so/phut) nam duoi cua so 1 phut cua V3 -> xem muc Giới hạn quyen.
 SET NOCOUNT ON;
-SELECT SYSDATETIME() AS P4C_BatDau;
+SELECT SYSUTCDATETIME() AS P4C_BatDau;
 GO
 DECLARE @i INT = 1, @sql NVARCHAR(600);
 WHILE @i <= 80
@@ -19,5 +19,5 @@ BEGIN
     SET @i = @i + 1;
 END
 GO
-SELECT SYSDATETIME() AS P4C_KetThuc;
+SELECT SYSUTCDATETIME() AS P4C_KetThuc;
 GO

@@ -10,6 +10,10 @@
 #        - PLAY 6: Triển khai Sysmon trên cả 3 nút (DC01, SRV02, WS01)
 # LƯU Ý: PLAY 6 nạp sysmon_clinic_config.xml (đã có sẵn cấu hình trong telemetry_configs/). Kiểm file không rỗng trước khi
 #        chạy thật, nếu không Sysmon sẽ không sinh Event ID 1 (ProcessCreate) cho 3 kịch bản.
+# BẢN CHUẨN: bộ script PowerShell trong aws_powershell_bootstrap/ (01..06) là đường triển khai ĐÃ KIỂM THỬ và là
+#        nguồn tham chiếu chính. File Ansible này mirror ý đồ đó; nếu có khác biệt, lấy theo bộ PowerShell.
+# CẢNH BÁO (prod): các ngưỡng LDAP =1 ở PLAY 2 là cấu hình LAB (bắt recon low-and-slow); trên DC thật sẽ nghẽn log,
+#        chỉ bật trong cửa sổ ngắn rồi nâng ngưỡng (xem Enable-LDAP-1644-Diagnostics.reg).
 # ==============================================================================
 
 # ==============================================================================
@@ -87,6 +91,10 @@
         auditpol /set /subcategory:"Kerberos Authentication Service" /success:enable /failure:enable
         auditpol /set /subcategory:"Logon" /success:enable /failure:enable
         auditpol /set /subcategory:"Logoff" /success:enable
+        # Parity voi 02_DC01_Stage2: User Account Management cho 4740 (khoa tai khoan) + 4724 (reset mat khau) - nhieu nen
+        auditpol /set /subcategory:"User Account Management" /success:enable /failure:enable
+        # Nguong khoa tai khoan de su co go sai sinh duoc 4740 (khong dat thi chi co 4625 lap lai)
+        net accounts /lockoutthreshold:5 /lockoutduration:15 /lockoutwindow:15
         wevtutil sl Security /ms:536870912
         wevtutil sl "Directory Service" /ms:536870912
 
@@ -120,9 +128,9 @@
   hosts: srv02
   gather_facts: no
   tasks:
-    - name: "Thêm SVC_HIS_Database và SVC_HIS_Sync vào nhóm Local Administrators trên SRV02"
+    - name: "Thêm CHỈ SVC_HIS_Database (over-privilege có chủ đích cho leo thang SC3) + nhóm IT vào Local Administrators SRV02; KHÔNG thêm SVC_HIS_Sync (chỉ đọc)"
       ansible.windows.win_shell: |
-        Add-LocalGroupMember -Group "Administrators" -Member "CLINIC\{{ his_sql_svc_account }}", "CLINIC\{{ his_sync_svc_account }}", "CLINIC\GRP_IT_Admin" -ErrorAction SilentlyContinue
+        Add-LocalGroupMember -Group "Administrators" -Member "CLINIC\{{ his_sql_svc_account }}", "CLINIC\GRP_IT_Admin" -ErrorAction SilentlyContinue
 
     - name: "Chạy Setup_SMB_BenhAn_Share.ps1 khởi tạo thư mục XML BHYT (QĐ 130/QĐ-BYT) và gắn SACL (Event ID 5140/5145)"
       ansible.windows.win_shell: |
@@ -142,7 +150,7 @@
           '[OPTIONS]', 'ACTION="Install"', 'FEATURES=SQLENGINE',
           'INSTANCENAME="MSSQLSERVER"', 'INSTANCEID="MSSQLSERVER"',
           'SECURITYMODE="SQL"', 'SAPWD="Password123!"', 'TCPENABLED="1"',
-          'SQLSYSADMINACCOUNTS="BUILTIN\Administrators"',
+          'SQLSYSADMINACCOUNTS="CLINIC\Administrator"',
           'IACCEPTSQLSERVERLICENSETERMS="True"', 'QUIET="True"', 'UPDATEENABLED="False"'
         ) | Set-Content -Path $SqlIni -Encoding ASCII
         choco install sql-server-express -y --params="'/ConfigurationFile:$SqlIni'"
@@ -151,8 +159,8 @@
 
     - name: "Nạp lược đồ CSDL Bệnh án HIS_ClinicDB và kích hoạt SQL Server Audit (Event ID 33205 & 15457)"
       ansible.windows.win_shell: |
-        sqlcmd -S localhost -E -i "{{ repo_guest_path }}\01_clinic_lab_and_noise\his_mssql_database\Init_HIS_EMR_Schema.sql"
-        sqlcmd -S localhost -E -i "{{ repo_guest_path }}\01_clinic_lab_and_noise\his_mssql_database\Configure_SQL_Server_Audit_33205.sql"
+        sqlcmd -S localhost -E -C -i "{{ repo_guest_path }}\01_clinic_lab_and_noise\his_mssql_database\Init_HIS_EMR_Schema.sql"
+        sqlcmd -S localhost -E -C -i "{{ repo_guest_path }}\01_clinic_lab_and_noise\his_mssql_database\Configure_SQL_Server_Audit_33205.sql"
         wevtutil sl Application /ms:536870912
 
 # ==============================================================================
@@ -175,6 +183,13 @@
             iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
         }
         choco install sqlserver-cmdlineutils -y
+
+    - name: "Bật PowerShell Script Block Logging (Event 4104) trên WS01 - parity với 06_WS01_Stage2 (lớp endpoint EP-PS-4104)"
+      ansible.windows.win_shell: |
+        $k = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging"
+        New-Item -Path $k -Force | Out-Null
+        New-ItemProperty -Path $k -Name "EnableScriptBlockLogging" -Value 1 -PropertyType DWord -Force | Out-Null
+        wevtutil sl "Microsoft-Windows-PowerShell/Operational" /ms:268435456
 
 - name: "[PLAY 6] Cài đặt Sysmon với cấu hình sysmon_clinic_config.xml trên cả 3 máy (DC01, SRV02, WS01)"
   hosts: sysmon_nodes

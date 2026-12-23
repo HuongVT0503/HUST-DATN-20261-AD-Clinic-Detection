@@ -82,6 +82,14 @@
         "target_field": "winlog.event_data.SearchFilter_lc",
         "ignore_missing": true
       }
+    },
+    {
+      "lowercase": {
+        "field": "winlog.event_data.ScriptBlockText",
+        "target_field": "winlog.event_data.ScriptBlockText_lc",
+        "ignore_missing": true,
+        "description": "Ban chu thuong cho luat EP-PS-4104: wildcard KQL phan biet hoa thuong -> khop du attacker go [AdsiSearcher] hay [adsisearcher]."
+      }
     }
   ],
   "on_failure": [

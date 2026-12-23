@@ -81,12 +81,16 @@ def scenario_family(scen):
     return str(scen).split("-")[0].strip().upper()
 
 
-def apply_threshold(alerts, time_col, group_col, n, window, quiet=False):
-    """V3 (Sigma Correlation event_count): gop su kien -> canh bao.
-    Moi nhom: lay su kien som nhat chua dung t0, dem su kien trong [t0, t0+window];
-    >= n -> 1 canh bao (moc thoi gian t0), roi nhay qua het cua so do. < n -> bo su kien t0, xet tiep."""
+def apply_threshold(alerts, time_col, group_col, n, window, quiet=False, distinct_col=None):
+    """V3 Sigma Correlation -> canh bao.
+    event_count (distinct_col=None): dem SO SU KIEN trong [t0, t0+window].
+    value_count  (distinct_col set): dem SO GIA TRI RIENG BIET cua distinct_col trong cua so (vd so SPN/ServiceName rieng biet 1 client xin -> kerberoast sweep).
+    Moi nhom: lay su kien som nhat chua dung t0, dem trong [t0, t0+window]; >= n -> 1 canh bao, nhay qua het cua so; < n -> bo t0, xet tiep.
+    Moc thoi gian canh bao = su kien LAM NGUONG CHAM n (khong phai t0 dau cua so), de --match-scenario gan dung pha (vd sweep 2D) thay vi gan nham pha som nhat trong cung cua so."""
     if group_col and group_col not in alerts.columns:
         sys.exit(f"[!] Khong co cot '{group_col}' de gom nhom. Xem ten cot trong CSV.")
+    if distinct_col and distinct_col not in alerts.columns:
+        sys.exit(f"[!] Khong co cot '{distinct_col}' de dem gia tri rieng biet. Xem ten cot trong CSV.")
     w = pd.Timedelta(window)
     df = alerts.dropna(subset=[time_col]).sort_values(time_col)
     groups = df.groupby(group_col, dropna=False) if group_col else [("ALL", df)]
@@ -98,16 +102,28 @@ def apply_threshold(alerts, time_col, group_col, n, window, quiet=False):
             j = i
             while j < len(ts) and ts[j] <= ts[i] + w:
                 j += 1
-            if j - i >= n:
-                r = g.iloc[i].copy()
-                r["event_count"] = j - i
+            cnt = g.iloc[i:j][distinct_col].nunique() if distinct_col else j - i
+            if cnt >= n:
+                # Moc canh bao = su kien lam nguong cham n (trigger), khong phai t0.
+                if distinct_col:
+                    seen, trig = set(), j - 1
+                    for k in range(i, j):
+                        seen.add(g.iloc[k][distinct_col])
+                        if len(seen) >= n:
+                            trig = k
+                            break
+                else:
+                    trig = i + n - 1
+                r = g.iloc[trig].copy()
+                r["event_count"] = cnt
                 rows.append(r)
                 i = j
             else:
                 i += 1
     out = pd.DataFrame(rows, columns=list(alerts.columns) + ["event_count"])
     if not quiet:
-        print(f"[+] V3: {len(df)} su kien -> {len(out)} canh bao (nguong >= {n}/{window}, nhom theo {group_col or 'tat ca'})")
+        kind = f"{distinct_col} rieng biet" if distinct_col else "su kien"
+        print(f"[+] V3: {len(df)} su kien -> {len(out)} canh bao (nguong >= {n} {kind}/{window}, nhom theo {group_col or 'tat ca'})")
     return out
 
 
@@ -139,18 +155,21 @@ def label_rows(alerts, intervals, time_col, match_scenario, attack_ip=None):
     return alerts
 
 
-def max_count_in_window(df, time_col, group_col, window):
-    """So su kien lon nhat roi vao 1 cua so [t, t+window] cua cung 1 nhom."""
+def max_count_in_window(df, time_col, group_col, window, distinct_col=None):
+    """Gia tri lon nhat trong 1 cua so [t, t+window] cua cung 1 nhom:
+    so su kien (distinct_col=None) hoac so gia tri rieng biet cua distinct_col (value_count)."""
     w = pd.Timedelta(window)
     best = 0
     groups = df.groupby(group_col, dropna=False) if group_col else [("ALL", df)]
     for _, g in groups:
-        ts = sorted(g[time_col].dropna().tolist())
+        g = g.dropna(subset=[time_col]).sort_values(time_col).reset_index(drop=True)
+        ts = g[time_col].tolist()
         j = 0
         for i in range(len(ts)):
             while j < len(ts) and ts[j] <= ts[i] + w:
                 j += 1
-            best = max(best, j - i)
+            cnt = g.iloc[i:j][distinct_col].nunique() if distinct_col else j - i
+            best = max(best, cnt)
     return best
 
 
@@ -161,17 +180,19 @@ def sweep(alerts, intervals, args):
     base = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
     benign = base[base["label"] == "FP"]
     attack = base[base["label"] == "TP"]
-    b_max = max_count_in_window(benign, args.time_col, args.group_col, args.window)
-    a_max = max_count_in_window(attack, args.time_col, args.group_col, args.window)
+    dc = getattr(args, "distinct_col", None)
+    b_max = max_count_in_window(benign, args.time_col, args.group_col, args.window, dc)
+    a_max = max_count_in_window(attack, args.time_col, args.group_col, args.window, dc)
+    unit = f"{dc} rieng biet" if dc else "su kien"
     print(f"[+] Su kien: {len(base)} (trong khoang tan cong: {len(attack)}, nen/baseline: {len(benign)})")
-    print(f"[+] Cua so {args.window}, nhom theo {args.group_col or 'tat ca'}:")
-    print(f"    max su kien BASELINE / 1 cua so / 1 nhom = {b_max}")
-    print(f"    max su kien TAN CONG / 1 cua so / 1 nhom = {a_max}")
+    print(f"[+] Cua so {args.window}, nhom theo {args.group_col or 'tat ca'} (dem {unit}):")
+    print(f"    max BASELINE / 1 cua so / 1 nhom = {b_max}")
+    print(f"    max TAN CONG / 1 cua so / 1 nhom = {a_max}")
     print(f"    -> Nguong theo baseline (khong FP tren nen) = {b_max + 1}")
     lo, hi = (int(x) for x in args.sweep.split("-"))
     print("\n  N | alerts | TP_raw | FP | phat_hien_kich_ban")
     for n in range(lo, hi + 1):
-        out = apply_threshold(alerts, args.time_col, args.group_col, n, args.window, quiet=True)
+        out = apply_threshold(alerts, args.time_col, args.group_col, n, args.window, quiet=True, distinct_col=dc)
         lab = label_rows(out, intervals, args.time_col, args.match_scenario, args.attack_ip)
         tp = int((lab["label"] == "TP").sum()); fp = int((lab["label"] == "FP").sum())
         fams = sorted(set(scenario_family(s) for s in lab.loc[lab["label"] == "TP", "matched_scenario"]))
@@ -199,6 +220,8 @@ def main():
                     help="V3: so su kien toi thieu trong 1 cua so -> 1 canh bao. 'auto' = max baseline + 1 (quy tac chon nguong cua do an).")
     ap.add_argument("--window", default="1min", help="V3: do dai cua so (vd 1min, 10min)")
     ap.add_argument("--group-col", default=None, help="V3: cot gom nhom (vd source.ip, winlog.event_data.TargetUserName)")
+    ap.add_argument("--distinct-col", default=None,
+                    help="V3 value_count: dem SO GIA TRI RIENG BIET cua cot nay trong cua so thay vi dem su kien (vd winlog.event_data.ServiceName cho kerberoast sweep SC2).")
     ap.add_argument("--sweep", default=None,
                     help="V3: thu nguong trong khoang (vd 1-30), in bang + baseline roi thoat, KHONG ghi --out.")
     args = ap.parse_args()
@@ -226,11 +249,11 @@ def main():
         if str(args.threshold).lower() == "auto":
             benign = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
             benign = benign[benign["label"] == "FP"]
-            n = max_count_in_window(benign, args.time_col, args.group_col, args.window) + 1
+            n = max_count_in_window(benign, args.time_col, args.group_col, args.window, args.distinct_col) + 1
             print(f"[+] V3 nguong auto = max baseline + 1 = {n}")
         else:
             n = int(args.threshold)
-        alerts = apply_threshold(alerts, args.time_col, args.group_col, n, args.window)
+        alerts = apply_threshold(alerts, args.time_col, args.group_col, n, args.window, distinct_col=args.distinct_col)
 
     if args.force_version:
         alerts["rule_version"] = args.force_version

@@ -10,7 +10,7 @@ Căn cứ nghiệp vụ cho bộ sinh nhiễu đồng bộ XML BHYT.
 | Cơ quan ban hành | Bộ Y tế | Bộ Y tế |
 | Số hiệu | 130/QĐ-BYT | 4750/QĐ-BYT |
 | Ngày ban hành | 18/01/2023 | 29/12/2023 |
-| Người ký | Thứ trưởng Trần Văn Thuấn | (tra cứu bản gốc trước khi cite) |
+| Người ký | Thứ trưởng Trần Văn Thuấn | Thứ trưởng Trần Văn Thuấn (ký thay Bộ trưởng, "KT. BỘ TRƯỞNG") |
 | Hiệu lực | Kể từ ngày ký | Kể từ ngày ký |
 | Nội dung | Quy định chuẩn và định dạng dữ liệu đầu ra (XML) phục vụ quản lý, giám định, thanh toán chi phí khám chữa bệnh BHYT | Sửa đổi, bổ sung một số điều của Quyết định 130/QĐ-BYT |
 

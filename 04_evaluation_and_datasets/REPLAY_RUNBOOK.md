@@ -47,8 +47,9 @@ copy ..\..\02_telemetry_and_scenarios\telemetry_configs\winlogbeat_evtx_replay.y
 .\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\srv02_sysmon_sqlservr.evtx"
 .\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\ws01_security.evtx"
 .\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\ws01_sysmon_setspn.evtx"
-# Biến thể SC3 "tắt audit trước" (nếu có, file riêng, KHÔNG thay thế srv02_application_33205_15457.evtx):
-.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\srv02_application_variant_audit_first.evtx"
+.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\ws01_powershell_4104.evtx"   # tệp thứ 9 (lớp endpoint 4104) - thiếu thì EP-PS-4104 không có log để chạy
+# LƯU Ý: KHÔNG nạp biến thể SC3 "tắt audit trước" vào index chính này (sẽ đếm SC3 hai lần, làm bẩn Precision/DR).
+#        Biến thể chạy ở bước 6b, vào index RIÊNG. Đúng 9 tệp .evtx ở trên cho tập đánh giá chính.
 ```
 Nạp lại từ đầu: `curl -X DELETE "localhost:9200/_data_stream/winlogbeat-clinic-replay-*"` + xóa file `evtx-registry.yml` (registry nhớ vị trí đã đọc). Nếu ES bị ngắt giữa chừng (Winlogbeat báo `retry`), các event gửi lại có thể bị trùng -> nạp lại từ đầu, kiểm trùng ở mục 4.
 
@@ -130,9 +131,8 @@ cd 04_evaluation_and_datasets/notebooks_and_scripts
 # ground_truth.csv (WS01) không có header -> script tự nhận.
 # ground_truth_sql.log / ground_truth_variant.log (output sqlcmd qua Tee-Object hoặc redirect `>`, encoding không cố định — có thể UTF-8+BOM hoặc UTF-16+BOM tùy cách Windows ghi) -> convert bằng script có sẵn, không chuyển tay:
 python3 convert_sqlcmd_gt_log.py ../evtx_master_datasets/ground_truth_sql.log ../evtx_master_datasets/ground_truth_sql.csv
-# Nếu có biến thể SC3 "tắt audit trước" (ground_truth_variant.log) -> thêm --variant (tự gán scenario SC3-VAR-AUDITFIRST, không cần sửa tay):
-python3 convert_sqlcmd_gt_log.py ../evtx_master_datasets/ground_truth_variant.log ../evtx_master_datasets/ground_truth_variant.csv --variant
-GT="../evtx_master_datasets/ground_truth.csv ../evtx_master_datasets/ground_truth_sql.csv ../evtx_master_datasets/ground_truth_variant.csv"
+# Biến thể SC3 "tắt audit trước": KHÔNG gộp vào GT chính (đánh giá riêng ở bước 6b để tránh đếm SC3 hai lần).
+GT="../evtx_master_datasets/ground_truth.csv ../evtx_master_datasets/ground_truth_sql.csv"
 for V in v1 v2 v4; do for S in 1 2 3; do
   # Luật SC1 dựa trên 1644: chỉ tính TP khi truy vấn đến từ WS01 (V1 dùng Sysmon, không có source.ip)
   IP=""; if [ $S = 1 ] && [ $V != v1 ]; then IP="--attack-ip 172.31.10.30"; fi
@@ -148,13 +148,16 @@ python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/ale
 # V3 bước 2 — chạy với ngưỡng auto (= max baseline + 1, in luôn N chọn được):
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc1.csv --force-version V3 --scenario SC1 --match-scenario --pad 5s \
   --threshold auto --window 1min --group-col source.ip --attack-ip 172.31.10.30 --ground-truth $GT --out ../alerts_exported_csv/v3_sc1_labeled.csv
+# SC2-V3 = value_count: dem SO SPN RIENG BIET (ServiceName) moi client (TargetUserName) xin -> bat kerberoast SWEEP (SC2-2D).
+#   HIS chi xin 1 SPN nen so rieng biet = 1 (duoi nguong); sweep xin nhieu SPN -> vuot nguong.
+#   NGUONG tu BASELINE: dung `--threshold auto` o seed_1, ghi lai N auto in ra (= max SPN rieng biet/client o nen + 1), roi SET gte cua luat = N do (dung 1 so cho ca luat va cham diem). Seed_2 dung `--threshold <N_seed1>`. KHONG chot so tay truoc khi chay.
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc2.csv --force-version V3 --scenario SC2 --match-scenario --pad 5s \
-  --threshold auto --window 10min --group-col winlog.event_data.TargetUserName --ground-truth $GT --out ../alerts_exported_csv/v3_sc2_labeled.csv
+  --threshold auto --window 10min --group-col winlog.event_data.TargetUserName --distinct-col winlog.event_data.ServiceName --ground-truth $GT --out ../alerts_exported_csv/v3_sc2_labeled.csv
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc3.csv --force-version V3 --scenario SC3 --match-scenario --pad 5s \
   --threshold auto --window 1min --group-col winlog.event_data.server_principal_name --ground-truth $GT --out ../alerts_exported_csv/v3_sc3_labeled.csv
 #   V3-SC3 bat ky thuat TRICH XUAT LAP tung ho so (pha SC3-P4C). Dump 1 cau (WHERE 1=1) KHONG phai viec cua V3 -> do SC3-V4 neo danh tinh.
 #   LOW-AND-SLOW: lap cham (~10 ho so/phut) nam duoi nguong 1 phut -> ghi vao muc Gioi han, khong co trong pham vi cua so 1 phut.
-#   DOC LAP SEED: `--threshold auto` chi dung o seed_1 (hieu chinh). Sang seed_2 (danh gia) PHAI thay bang `--threshold <N_seed1>` (so da chot o seed_1), KHONG auto tren tap test (tranh ro ri du lieu).
+#   DOC LAP SEED: `--threshold auto` chi dung o seed_1 (hieu chinh) cho ca SC1/SC2/SC3. Sang seed_2 (danh gia) PHAI thay bang `--threshold <N_seed1>` (so da chot o seed_1), KHONG auto tren tap test (tranh ro ri du lieu).
 #   Nếu cột group không đúng (lỗi [!] Khong co cot ...) -> đổi tên theo danh sách cột script in ra.
 python3 -I calculate_confusion_matrix.py --labeled ../alerts_exported_csv/v*_sc*_labeled.csv \
   --scenario-list SC1 SC2 SC3 --versions V1 V2 V3 V4 --out metrics_summary.csv
@@ -166,8 +169,20 @@ python3 -I plot_precision_recall_tradeoff.py --metrics metrics_summary.csv --out
 Precision đếm theo cảnh báo; Detection Rate đếm theo kịch bản, tách `DR_T` (bản thường) và `DR_LT` (bản lẩn tránh). Định nghĩa ở đầu `calculate_confusion_matrix.py`.
 Script báo `END <= START` -> mốc ground truth của pha đó hỏng, pha đó bị bỏ qua: sửa script tấn công rồi thu lại, không sửa tay file CSV.
 Chạy nhiều seed: mỗi seed 1 index sạch (xóa data stream, mục 3) và để riêng `.evtx`, ground truth, CSV trong `seed_1/`, `seed_2/` (cùng cấp với `alerts_exported_csv/`).
-Ngưỡng V3: seed 1 dùng `--threshold auto`, ghi lại N in ra; seed 2 dùng đúng N đó (`--threshold <N>`), không chạy `auto` lại, vì `auto` tính lại N theo nền của seed 2 thì 2 seed không còn cùng luật V3.
+Ngưỡng V3 (cả SC1/SC2/SC3): seed 1 dùng `--threshold auto`, ghi lại N in ra; seed 2 dùng đúng N đó (`--threshold <N>`), không chạy `auto` lại, vì `auto` tính lại N theo nền của seed 2 thì 2 seed không còn cùng luật V3. Sau seed 1, set `gte` trong file luật V3 = đúng N auto in ra để luật và số liệu khớp nhau.
 `metrics_summary.csv` + 2 ảnh trong `figures/` là số liệu thật (Chương Kết quả).
+
+## 6b. Biến thể SC3 "tắt audit trước" (đánh giá RIÊNG, không trộn vào tập chính)
+Mục đích: chứng minh dù kẻ tấn công tắt audit TRƯỚC thì chính lệnh tắt audit vẫn sinh 33205 CRITICAL và V4 vẫn bắt. Đây là demo tính bất biến, báo cáo định tính (không cộng vào mẫu số DR chính).
+```bash
+# Nạp srv02_application_variant_audit_first.evtx vào INDEX RIÊNG (xóa/đổi data stream trước, xem mục 3), rồi:
+python3 convert_sqlcmd_gt_log.py ../evtx_master_datasets/ground_truth_variant.log ../evtx_master_datasets/ground_truth_variant.csv --variant
+# Chấm riêng: xác nhận V4 vẫn có >=1 cảnh báo TP cho lệnh tắt audit trong biến thể.
+python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v4_variant.csv \
+  --force-version V4 --scenario SC3 --match-scenario --pad 5s \
+  --ground-truth ../evtx_master_datasets/ground_truth_variant.csv \
+  --out ../alerts_exported_csv/v4_variant_labeled.csv
+```
 
 ## 7. Giải phóng RAM
 ```powershell
