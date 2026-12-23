@@ -28,5 +28,14 @@ this project (lab bootstrap scripts, noise generators, evaluation scripts, docs)
 Detection rules under 03_siem_rules_v1_to_v4/ are ADAPTED from third-party
 sources that retain their own licenses (SigmaHQ rules under the Detection Rule
 License DRL-1.1; Elastic detection rules under Elastic License v2 are referenced,
-not copied). See CREDITS.md for per-component attribution and licenses. This is
-an isolated academic research lab; use only in environments you own.
+not copied). See CREDITS.md for per-component attribution and licenses.
+
+The Sysmon configuration (02_telemetry_and_scenarios/telemetry_configs/
+sysmon_clinic_config.xml) is ADAPTED from:
+  - SwiftOnSecurity/sysmon-config  (no formal OSS license published; used and
+    modified WITH ATTRIBUTION per the author's public terms of free use), and
+  - olafhartong/sysmon-modular     (MIT License).
+Those upstreams retain their own terms; this file is not claimed under the MIT
+grant above beyond the original edits authored for this project.
+
+This is an isolated academic research lab; use only in environments you own.

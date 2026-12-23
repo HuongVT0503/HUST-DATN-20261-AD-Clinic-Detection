@@ -5,13 +5,13 @@
     1. Nối SQL trên SRV02 bằng WINDOWS AUTH qua mạng (tcp:FQDN,1433) -> KDC cấp vé AES (0x12) tới
        SPN MSSQLSvc/SRV02.clinic.local:1433 (4769 ServiceName = SVC_HIS_Database, TargetUserName = SVC_HIS_Sync@CLINIC.LOCAL, IP = WS01)
        , rồi tra cứu lẻ hồ sơ bệnh án (Event 33205)
-    2. Cuối ngày: đọc bệnh án HÀNG LOẠT hợp lệ (báo cáo BHYT) + xuất XML BHYT hàng loạt qua \\SRV02\BenhAn$ (33205 SELECT cụm lớn + 5140/5145 cụm lớn).
+    2. Cuối ngày: đồng bộ incremental các bệnh án CẬP NHẬT TRONG NGÀY (báo cáo BHYT, SELECT có WHERE theo NgayCapNhat) + xuất XML BHYT hàng loạt qua \\SRV02\BenhAn$ (33205 SELECT cụm lớn + 5140/5145 cụm lớn).
     3. Truy vấn LDAP phòng ban hợp lệ, tần suất thấp (Event 1644 nền)
 .NOTES
     - Vé 4769 hợp lệ này là traffic để đo FP của SC2 và kiểm whitelist SC2-V4 (neo danh tính SVC_HIS_Sync + IP máy trạm HIS). Kerberoast từ cùng WS01 nhưng bằng tài khoản khác thì không
       khớp whitelist -> tách hợp lệ/tấn công theo danh tính do KDC xác thực, không theo enc-type.
     - Phải chạy từ máy KHÁC SRV02. Chạy ngay trên SRV02 = loopback -> NTLM/shared memory, không có 4769.
-    - Chu kỳ "cuối ngày" tạo nền bulk hợp lệ để kiểm FP của SC3-V3 (ngưỡng bulk 33205 SELECT)
+    - Chu kỳ "cuối ngày" tạo nền SELECT có WHERE theo ngày (HỢP LỆ, có phạm vi) để kiểm FP của nhánh đọc-cả-bảng SC3-V4
     - Seed cố định: số hồ sơ tra cứu, thứ tự, jitter đều phát từ seed -> tái lập được
     - Yêu cầu: Windows login CLINIC\SVC_HIS_Sync trên SQL (Init_HIS_EMR_Schema.sql mục 1b/4b)
     THAM SỐ TỰ QUYẾT (không có src): số chu kỳ, số hồ sơ đọc cuối ngày, khoảng jitter. Nguồn phương pháp sinh nhiễu: GHOSTS (CMU/SEI-2018-TR-005)
@@ -37,7 +37,7 @@ $SharePath = "\\$TargetServer\BenhAn$"
 # -E = Trusted Connection (danh tinh Windows cua tien trinh = CLINIC\SVC_HIS_Sync).
 $SqlConn = "tcp:$TargetServer,1433"
 
-# -C: tin chung chi tu ky cua SQL Server trong lab. -b: loi SQL -> exit code khac 0
+# -C: tin chung chi tu ky cua SQL Server trong lab. -b: loi SQL -> exit code khac 0.
 function Invoke-HisQuery([string]$Query) {
     $out = sqlcmd -S $SqlConn -E -C -b -Q $Query 2>&1
     if ($LASTEXITCODE -eq 0) { return $true }
@@ -55,7 +55,7 @@ for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
     Write-Host "   Da thuc hien 1 truy van LDAP hop le kiem tra danh muc Khoa Kham Benh (Event 1644)." -ForegroundColor Gray
 
     # 2. Tra cuu le 1 ho so benh an qua Windows auth (33205 SELECT hop le + 4769 0x12 toi SVC_HIS_Database).
-    $RandomID = "BA2026_{0:D4}" -f ($rng.Next(1, 51))
+    $RandomID = "BA2026_{0:D4}" -f ($rng.Next(1, 151))
     $SingleQuery = "SET NOCOUNT ON; SELECT MaBenhAn, HoTen, ChanDoanICD10, DaKySoTT13 FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE MaBenhAn = '$RandomID';"
     if (Invoke-HisQuery $SingleQuery) { Write-Host "   Tra cuu le 01 ho so benh an ($RandomID) qua Kerberos (Event 33205 + 4769 0x12 toi SVC_HIS_Database)." -ForegroundColor Green }
 
@@ -76,10 +76,10 @@ for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
 if ($EndOfDayRun) {
     Write-Host "`n=== [CHU KY CUOI NGAY] Bao cao BHYT: doc hang loat + xuat XML hang loat ===" -ForegroundColor Yellow
 
-    # 4a. Doc hang loat hop le: ca ngay benh an de lap bao cao BHYT (33205 SELECT cum lon, HOP LE).
-    #     So ho so doc = toan bo 50, mo phong tong hop cuoi ngay. Day la FP tiem tang cua SC3-V3.
-    $BulkQuery = "SET NOCOUNT ON; SELECT MaBenhAn, MaTheBHYT, ChanDoanICD10, PhacDoDieuTri, DaKySoTT13 FROM HIS_ClinicDB.dbo.HoSoBenhAn ORDER BY NgayCapNhat;"
-    if (Invoke-HisQuery $BulkQuery) { Write-Host "   Doc hang loat toan bo ho so lap bao cao BHYT cuoi ngay (33205 SELECT cum lon, HOP LE)." -ForegroundColor Green }
+    # 4a. Dong bo incremental cuoi ngay: doc cac benh an CAP NHAT TRONG NGAY de lap bao cao BHYT (33205 SELECT co WHERE, HOP LE)
+    #     SELECT co WHERE NgayCapNhat >= dau ngay -> KHONG khop nhanh "doc ca bang" cua SC3-V4 (nhanh do yeu cau SELECT khong WHERE)
+    $BulkQuery = "SET NOCOUNT ON; SELECT MaBenhAn, MaTheBHYT, ChanDoanICD10, PhacDoDieuTri, DaKySoTT13 FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE NgayCapNhat >= CAST(CAST(GETDATE() AS date) AS datetime) ORDER BY NgayCapNhat;"
+    if (Invoke-HisQuery $BulkQuery) { Write-Host "   Dong bo incremental cuoi ngay cac ho so cap nhat trong ngay (33205 SELECT co WHERE, HOP LE)." -ForegroundColor Green }
 
     # 4b. Xuat XML BHYT hang loat ra share (5140/5145 cum lon, HOP LE).
     if (Test-Path $SharePath) {

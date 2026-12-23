@@ -33,7 +33,10 @@ param(
 $ErrorActionPreference = "SilentlyContinue"
 $rng = [System.Random]::new($Seed)
 Write-Host "[*] Mo phong hoat dong quan tri IT hop le (1644 nhay cam + 4724)..." -ForegroundColor Cyan
-Write-Host "    -> Danh tinh IT (khong phai SVC_HIS_Sync) -> 1644 nhay cam nam ngoai whitelist SC1-V4." -ForegroundColor Gray
+Write-Host "    -> Danh tinh IT = $AdminUser (khong phai SVC_HIS_Sync) -> 1644 nhay cam nam ngoai whitelist SC1-V4." -ForegroundColor Gray
+if ($env:USERNAME -and $AdminUser -and ($env:USERNAME -notlike "*$AdminUser*")) {
+    Write-Warning "Script dang chay duoi '$env:USERNAME', khong phai $AdminUser. 1644 se mang danh tinh '$env:USERNAME'. Chay qua Invoke-ClinicNoiseSoak de co dung danh tinh IT_Admin01."
+}
 
 # 1. Truy van LDAP thuoc tinh nhay cam HOP LE (ra soat SPN, adminCount) -> 1644 khop selection_sensitive SC1-V4.
 for ($r = 1; $r -le $QueryRounds; $r++) {

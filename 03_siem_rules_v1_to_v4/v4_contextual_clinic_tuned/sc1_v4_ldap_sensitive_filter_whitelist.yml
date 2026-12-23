@@ -5,7 +5,7 @@ description: >
   V4 (toi uu ngu canh phong kham) cho Kich ban 1. Bat 1644 khi truy van LDAP chua thuoc tinh
   nhay cam (servicePrincipalName, adminCount=1, UAC khong pre-auth, description chua 'Pass'),
   roi loai tru luu luong hop le cua HIS. Whitelist neo vao DANH TINH (SVC_HIS_Sync) + IP may tram HIS
-  (WS01), khong neo vao noi dung filter -> thoa Kerckhoffs. Chi tiet: xem Notion.
+  (WS01), khong neo vao noi dung filter -> thoa Kerckhoffs. Chi tiet: xem docs/PROVENANCE_detection_rules.md.
 author: "Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://techcommunity.microsoft.com/t5/core-infrastructure-and-security/how-to-find-expensive-inefficient-and-long-running-ldap-queries/ba-p/257859

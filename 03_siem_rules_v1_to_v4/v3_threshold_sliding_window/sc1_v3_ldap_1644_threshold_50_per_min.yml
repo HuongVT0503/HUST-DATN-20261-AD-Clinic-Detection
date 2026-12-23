@@ -2,7 +2,7 @@
 # Do quet sinh nhieu 1644 tu 1 nguon trong cua so thoi gian; HIS hop le chi le te.
 # Provenance: Sigma Correlation spec (event_count/group-by/timespan); tuong duong Elastic Threshold rule.
 # Nguong 50/phut la PLACEHOLDER - phai tune tu baseline 1644 that cua HIS, ghi lai so + ly do.
-# Nap kem sc1_v2 (correlation tham chieu rule theo id). Chi tiet: xem Notion.
+# Nap kem sc1_v2 (correlation tham chieu rule theo id). Chi tiet: xem docs/PROVENANCE_detection_rules.md.
 title: "[SC1-V3] Do quet LDAP qua nguong tan suat 1644 (placeholder 50/phut/nguon)"
 id: 11111111-0001-4003-a003-000000000021
 status: experimental

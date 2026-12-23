@@ -138,22 +138,22 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\iac_goad_light
 ```powershell
 # (a) Default instance trên 1433: Inst phải = NULL. Ra SQLEXPRESS / lỗi "Could not open a connection [2]"
 #     -> SPN sai cổng: gỡ SQLEXPRESS rồi cài lại bằng file .ini (gói choco chỉ nhận /ConfigurationFile:, xem script 04)
-sqlcmd -S localhost -E -Q "SELECT SERVERPROPERTY('InstanceName') AS Inst, SERVERPROPERTY('Edition') AS Edition, @@VERSION AS Ver;"
+sqlcmd -S localhost -E -C -Q "SELECT SERVERPROPERTY('InstanceName') AS Inst, SERVERPROPERTY('Edition') AS Edition, @@VERSION AS Ver;"
 
 # (b) Database Audit cần SQL 2016 SP1+. Nếu báo Msg 33075 (Granular auditing not available)
 #     -> đổi sang SQL Server Developer Edition rồi nạp lại schema + audit.
 
 # (c) Audit đang bật: cả 3 phải is_state_enabled = 1
-sqlcmd -S localhost -E -Q "SELECT name,is_state_enabled FROM sys.server_audits;"
-sqlcmd -S localhost -E -Q "SELECT name,is_state_enabled FROM sys.server_audit_specifications;"
-sqlcmd -S localhost -E -d HIS_ClinicDB -Q "SELECT name,is_state_enabled FROM sys.database_audit_specifications;"
+sqlcmd -S localhost -E -C -Q "SELECT name,is_state_enabled FROM sys.server_audits;"
+sqlcmd -S localhost -E -C -Q "SELECT name,is_state_enabled FROM sys.server_audit_specifications;"
+sqlcmd -S localhost -E -C -d HIS_ClinicDB -Q "SELECT name,is_state_enabled FROM sys.database_audit_specifications;"
 
 # (d) 50 bệnh án mẫu  (e) Firewall + share
-sqlcmd -S localhost -E -d HIS_ClinicDB -Q "SELECT COUNT(*) FROM dbo.HoSoBenhAn;"
+sqlcmd -S localhost -E -C -d HIS_ClinicDB -Q "SELECT COUNT(*) FROM dbo.HoSoBenhAn;"
 Get-NetFirewallRule -DisplayName "Allow_MSSQL_1433"; Get-SmbShare -Name "BenhAn$"
 
 # (f) Windows login SVC_HIS_Sync tồn tại (HIS client ở WS01 nối SQL bằng Windows auth -> 4769 hợp lệ).
-sqlcmd -S localhost -E -Q "SELECT name,type_desc FROM sys.server_principals WHERE name='CLINIC\SVC_HIS_Sync';"
+sqlcmd -S localhost -E -C -Q "SELECT name,type_desc FROM sys.server_principals WHERE name='CLINIC\SVC_HIS_Sync';"
 ```
 > (c) rỗng hoặc 0 -> dừng và sửa: toàn bộ 33205 của Kịch bản 3 phụ thuộc vào đây.
 > (f) rỗng -> nạp lại `Init_HIS_EMR_Schema.sql` (mục 1b/4b): thiếu login này thì HIS client không nối được bằng Windows auth, SC2 không có 4769 hợp lệ để kiểm whitelist.
@@ -195,20 +195,20 @@ SC1 và SC2 chạy bằng user thường `BS_BacSi001`, không chạy bằng Adm
 ```powershell
 "timestamp,scenario,phase" | Set-Content C:\ground_truth.csv -Encoding UTF8
 icacls C:\ground_truth.csv /grant "CLINIC\Domain Users:(M)"
-runas /user:CLINIC\BS_BacSi001 "powershell -NoExit -ExecutionPolicy Bypass"   # mat khau: xem Import-ClinicADUsers.ps1
+runas /user:CLINIC\BS_BacSi001 "powershell -NoExit -ExecutionPolicy Bypass"   # mật khẩu: xem Import-ClinicADUsers.ps1
 ```
 Chạy §7.1 và §7.2 trong cửa sổ mới (gõ `whoami` phải ra `clinic\bs_bacsi001`).
 
 ### 7.1 Kịch bản 1 (WS01)
 ```powershell
 cd ...\scenario_01_adsi_slow_recon
-.\sharphound_setspn_default.ps1      # 1A (V1 bat) - Sysmon 1 tren WS01
-.\evasion_adsi_low_and_slow_spn.ps1  # 1B (V1 bo lot) - 1644 tren DC01
+.\sharphound_setspn_default.ps1      # 1A (V1 bắt) - Sysmon 1 trên WS01
+.\evasion_adsi_low_and_slow_spn.ps1  # 1B (V1 bỏ lọt) - 1644 trên DC01
 ```
 ### 7.2 Kịch bản 2 (WS01)
 ```powershell
 cd ...\scenario_02_kerberoast_opsec
-.\attack_rc4_downgrade_0x17.ps1      # 2A - need Rubeus.exe trong C:\Tools
+.\attack_rc4_downgrade_0x17.ps1      # 2A - cần Rubeus.exe trong C:\Tools
 Start-Sleep 15                       # tách mốc 2 pha
 .\evasion_aes256_opsec_0x12.ps1      # 2B - .NET native
 .\variant_lowslow_single_ticket_0x12.ps1   # 2C (chỉ lần thu đánh giá): tự chờ 60 giây, xóa cache vé, xin đúng 1 vé
@@ -222,22 +222,26 @@ Start-Sleep 15                       # tách mốc 2 pha
 function Moc($n) { $n, "", (Get-Date).ToString('yyyy-MM-dd HH:mm:ss.fffffff') | Out-File C:\ground_truth_sql.log -Append }
 Moc P2_BatDau
 net stop MSSQLSERVER ; net start MSSQLSERVER /m
-sqlcmd -S localhost -E -Q "ALTER SERVER ROLE sysadmin ADD MEMBER [CLINIC\SVC_HIS_Database];"
+sqlcmd -S localhost -E -C -Q "ALTER SERVER ROLE sysadmin ADD MEMBER [CLINIC\SVC_HIS_Database];"
 net stop MSSQLSERVER ; net start MSSQLSERVER
 Moc P2_KetThuc
 Start-Sleep 15
 # P3 -> P4 -> P5 (đọc/xóa khi audit CÒN ON; tắt audit CUỐI):
 cd ...\scenario_03_his_db_tampering
-sqlcmd -S SRV02.clinic.local -E -i .\enable_xp_cmdshell_15457.sql       | Tee-Object C:\ground_truth_sql.log -Append
+sqlcmd -S SRV02.clinic.local -E -C -i .\enable_xp_cmdshell_15457.sql       | Tee-Object C:\ground_truth_sql.log -Append
 Start-Sleep 15
-sqlcmd -S SRV02.clinic.local -E -i .\abuse_svc_his_read_delete_emr.sql  | Tee-Object C:\ground_truth_sql.log -Append
+Start-Sleep -Seconds 90   # tach cua so P4C khoi pha truoc (pad 5s + cua so 1 phut cua V3)
+sqlcmd -S SRV02.clinic.local -E -C -i .\variant_scripted_rowbyrow_exfil_P4C.sql | Tee-Object C:\ground_truth_sql.log -Append   # P4C (lan tranh): trich xuat LAP tung ho so - chay TRUOC abuse_svc de con du ho so
+Start-Sleep -Seconds 90   # tach P4C khoi P4 (abuse_svc) de cac nhan khong dinh nhau
+# KIEM (diem 3): sau khi replay, dem trong Kibana 33205 action_id=SL khop statement *MaBenhAn = 'BA* trong cua so P4C -> phai ~80. It hon nhieu => vong WHILE chua sinh du event, doi P4C sang 80 batch rieng (moi cau + GO).
+sqlcmd -S SRV02.clinic.local -E -C -i .\abuse_svc_his_read_delete_emr.sql  | Tee-Object C:\ground_truth_sql.log -Append
 Start-Sleep 15
-sqlcmd -S SRV02.clinic.local -E -i .\disable_sql_audit_33205.sql        | Tee-Object C:\ground_truth_sql.log -Append
+sqlcmd -S SRV02.clinic.local -E -C -i .\disable_sql_audit_33205.sql        | Tee-Object C:\ground_truth_sql.log -Append
 ```
 Biến thể SC3 (chỉ lần thu đánh giá, thứ tự KHÁC: tắt audit TRƯỚC rồi mới đọc/xóa, để chứng minh lệnh tắt audit tự sinh 33205 CRITICAL). Chạy trên 1 bản dataset riêng vì sau khi tắt audit sẽ không còn 33205 cho các bước sau. Làm SAU khi đã xuất `.evtx` ở §8; nạp lại dữ liệu + bật lại audit (§7.4, phần SRV02) rồi mới chạy:
 ```powershell
 wevtutil cl Application      # đã xuất file chính ở §8 rồi mới xóa; không xóa thì sự kiện bị đếm 2 lần
-sqlcmd -S SRV02.clinic.local -E -i .\variant_disable_audit_first.sql    | Tee-Object C:\ground_truth_variant.log -Append
+sqlcmd -S SRV02.clinic.local -E -C -i .\variant_disable_audit_first.sql    | Tee-Object C:\ground_truth_variant.log -Append
 wevtutil epl Application "C:\evtx\srv02_application_variant_audit_first.evtx"
 ```
 Ground truth: `C:\ground_truth.csv` (WS01, SC1/SC2) + `C:\ground_truth_sql.log` (SRV02, SC3) + `C:\ground_truth_variant.log` (SRV02, biến thể SC3).
@@ -255,10 +259,10 @@ Sau một lần tấn công, bệnh án đã bị xóa, audit đã tắt, `SVC_H
 ```powershell
 # SRV02 (CLINIC\Administrator)
 cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\his_mssql_database
-sqlcmd -S localhost -E -Q "ALTER SERVER ROLE sysadmin DROP MEMBER [CLINIC\SVC_HIS_Database];"
-sqlcmd -S localhost -E -Q "EXEC sp_configure 'show advanced options',1; RECONFIGURE; EXEC sp_configure 'xp_cmdshell',0; RECONFIGURE; EXEC sp_configure 'show advanced options',0; RECONFIGURE;"
-sqlcmd -S localhost -E -i .\Init_HIS_EMR_Schema.sql            # nạp lại 50 bệnh án; báo user đã tồn tại là bình thường
-sqlcmd -S localhost -E -i .\Configure_SQL_Server_Audit_33205.sql
+sqlcmd -S localhost -E -C -Q "ALTER SERVER ROLE sysadmin DROP MEMBER [CLINIC\SVC_HIS_Database];"
+sqlcmd -S localhost -E -C -Q "EXEC sp_configure 'show advanced options',1; RECONFIGURE; EXEC sp_configure 'xp_cmdshell',0; RECONFIGURE; EXEC sp_configure 'show advanced options',0; RECONFIGURE;"
+sqlcmd -S localhost -E -C -i .\Init_HIS_EMR_Schema.sql            # nạp lại 50 bệnh án; báo user đã tồn tại là bình thường
+sqlcmd -S localhost -E -C -i .\Configure_SQL_Server_Audit_33205.sql
 # -> chạy lại khối kiểm tra §4.3 (c) và (d): 3 audit = 1, đủ 50 bệnh án
 
 # DC01: mở khóa và trả mật khẩu các tài khoản mà bộ nhiễu đã khóa/reset
@@ -266,7 +270,7 @@ Search-ADAccount -LockedOut | Unlock-ADAccount
 "YT_YTa005","LT_LeTan003" | ForEach-Object { Set-ADAccountPassword $_ -Reset -NewPassword (ConvertTo-SecureString "Clinic@2026!" -AsPlainText -Force) }
 
 # Cả 3 máy, làm CUỐI CÙNG ngay trước khi soak nhiễu:
-wevtutil cl Security ; wevtutil cl Microsoft-Windows-Sysmon/Operational
+wevtutil cl Security ; wevtutil cl Microsoft-Windows-Sysmon/Operational ; wevtutil cl Microsoft-Windows-PowerShell/Operational
 wevtutil cl "Directory Service"        # chỉ DC01
 wevtutil cl Application                # chỉ SRV02
 Remove-Item C:\ground_truth*, C:\evtx -Recurse -ErrorAction SilentlyContinue
@@ -290,6 +294,7 @@ wevtutil epl Microsoft-Windows-Sysmon/Operational  "C:\evtx\srv02_sysmon_sqlserv
 New-Item C:\evtx -ItemType Directory -Force | Out-Null
 wevtutil epl Security                              "C:\evtx\ws01_security.evtx"
 wevtutil epl Microsoft-Windows-Sysmon/Operational  "C:\evtx\ws01_sysmon_setspn.evtx"
+wevtutil epl Microsoft-Windows-PowerShell/Operational "C:\evtx\ws01_powershell_4104.evtx"   # lop 4104 (EP-PS) bo tro SC1/SC2
 ```
 Copy tất cả `.evtx` + 2 file ground truth về `04_evaluation_and_datasets/evtx_master_datasets/`.
 
@@ -331,12 +336,12 @@ Get-WinEvent -FilterHashtable @{LogName='Directory Service'; Id=1644} |
 ```powershell
 (Get-WinEvent -FilterHashtable @{LogName='Application'; Id=33205} | Where-Object { $_.Message -match 'SVC_HIS_Sync' -and $_.Message -match 'HoSoBenhAn' }).Count
 ```
-Driver chạy 18 lượt tra cứu lẻ + 1 lượt đọc hàng loạt, nên số này phải từ 19 trở lên.
+Driver chạy 80 chu kỳ tra cứu lẻ (+ 3 chu kỳ cuối ngày) + 1 lượt đọc hàng loạt, nên số này phải từ ~80 trở lên.
 
 ---
 
 ## 9. Hủy hạ tầng
-Xác nhận đủ 8 `.evtx` + 2 ground truth đọc được, rồi EC2 -> chọn 3 máy -> Instance state -> **Terminate**.
+Xác nhận đủ 9 `.evtx` (gồm `ws01_powershell_4104.evtx`) + 2 ground truth đọc được, rồi EC2 -> chọn 3 máy -> Instance state -> **Terminate**.
 
 ---
 

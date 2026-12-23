@@ -1,7 +1,7 @@
 # Ánh xạ Sigma (`.yml`) ↔ KQL (`elastic_kibana_saved_queries.ndjson`)
 
 File `.ndjson` này chứa 12 saved query (3 kịch bản × 4 phiên bản). Mỗi query là bản dịch
-trực tiếp từ file Sigma tương ứng. Import vao Kibana: **Stack Management -> Saved Objects -> Import**.
+trực tiếp từ file Sigma tương ứng, sửa luật thì phải sửa cả 2 nơi. Import vao Kibana: **Stack Management -> Saved Objects -> Import**.
 
 | Saved query (title) | Dịch từ file Sigma | Ghi chú |
 | --- | --- | --- |
@@ -15,8 +15,9 @@ trực tiếp từ file Sigma tương ứng. Import vao Kibana: **Stack Manageme
 | `SC2_V4_Tuned_Kerberoast_OpSec_Clinic` | `v4_contextual_clinic_tuned/sc2_v4_kerberoast_clinic_context.yml` | whitelist danh tính HIS |
 | `SC3_V1_Default_Sqlservr_Spawns_Shell` | `v1_default_ootb/sc3_v1_sql_process_creation.yml` | Sysmon 1 |
 | `SC3_V2_Widened_All_DB_SMB` | `v2_widened_evasion/sc3_v2_all_his_db_smb_access.yml` | 33205+15457+SMB |
-| `SC3_V3_Threshold_Bulk_EMR_Read` | `v3_threshold_sliding_window/sc3_v3_bulk_emr_query_threshold.yml` | xem mục NGƯỠNG |
+| `SC3_V3_Threshold_Repeated_EMR_Read` | `v3_threshold_sliding_window/sc3_v3_repeated_emr_read_threshold.yml` | ngưỡng 33205 SELECT/phút/principal — kỹ thuật trích xuất LẶP từng hồ sơ (né V4). xem mục NGƯỠNG |
 | `SC3_V4_Tuned_HIS_EMR_Tampering_TT13` | `v4_contextual_clinic_tuned/sc3_v4_his_emr_tampering_critical_tt13.yml` | chốt chặn critical |
+| `EP_PS_ScriptBlock_Recon_Kerberoast_4104` | `endpoint_powershell_4104/ps_scriptblock_recon_4104.yml` | lớp endpoint 4104 bổ trợ SC1/SC2 (không phải biến thể V) |
 
 ## Về phiên bản V3 (ngưỡng / cửa sổ trượt)
 
@@ -25,7 +26,7 @@ trực tiếp từ file Sigma tương ứng. Import vao Kibana: **Stack Manageme
 1. **Elastic Threshold rule** (Security -> Rules -> Create -> Threshold): dùng chính KQL base làm query, đặt `Group by = source.ip` (hoặc `TargetUserName`), `Threshold = N`, `Window = T`.-> cách "chạy thật" tương đương Sigma Correlation.
 2. **Trong script đánh giá** (`04_evaluation_and_datasets/notebooks_and_scripts/`): đếm số sự kiện/cửa sổ khi gán nhãn.-> cho việc lập bảng TP/FP.
 
-Ngưỡng `N`, `T` trong file V3 là **placeholder** — phải tune từ baseline 7 ngày (xem `Clinic_IT_Morning_Review_Playbook.md`). //phải ghi rõ số được chọn + lý do
+Ngưỡng `N`, `T` trong file V3 là **placeholder** — phải tune từ baseline 7 ngày (xem `Clinic_IT_Morning_Review_Playbook.md`); ghi rõ số được chọn và lý do vào quyển.
 
 ## Lưu ý trường (field) có thể lệch khi Winlogbeat phân tích
 - `winlog.event_data.SubjectUserName` / `TargetUserName` / `ServiceName` / `TicketEncryptionType`: kiểm tra Discover một document mẫu để chắc tên field đúng (một số sự kiện đẩy nội dung vào `message`).
@@ -33,6 +34,12 @@ Ngưỡng `N`, `T` trong file V3 là **placeholder** — phải tune từ baseli
 - `TargetUserName` của 4769 ghi dạng UPN (`SVC_HIS_Sync@CLINIC.LOCAL`), nên whitelist SC2-V4 so khớp tiền tố `SVC_HIS_Sync@*`, không so bằng tuyệt đối.
 - Whitelist SC1-V4/SC2-V4 neo danh tính `SVC_HIS_Sync` + IP máy trạm chạy HIS client (WS01 `172.31.10.30`). Danh tính là điều kiện tách chính vì tấn công cũng xuất phát từ WS01.
 
+## Chỗ KQL viết khác Sigma nhưng cùng ý nghĩa
+- SC1_V1: `-c All` có khoảng trắng nên KQL so theo `process.args` thay vì chuỗi `process.command_line`.
+- SC3_V2: gộp 2 rule Sigma (SQL audit ở Application log, SMB ở Security log) vào 1 query.
+- SC3_V4: `STATE = OFF` viết thành `*state*=*off*`. Nhánh thao túng không có ngoại lệ. Nhánh **đọc rộng NEO DANH TÍNH**: `*select*` và `*hosobenhan*` và `not server_principal_name: *SVC_HIS_Sync*` và `not statement_lc: *mabenhan\ =\ 'ba*` — escape khoảng trắng để khớp NGUYÊN CỤM `MaBenhAn = 'BA` (dấu `*` rời sẽ lọt `MaBenhAn >= 'BA'`), đúng bằng Sigma `contains "MaBenhAn = 'BA"`. **Cần test nhanh trên Kibana**: nếu phiên bản không nhận `\ ` trong wildcard thì giữ `*mabenhan*=*'ba*` và ghi rõ giới hạn còn lại (biến thể `>=`/`<>` lọt). KHÔNG dựa vào có/không chữ WHERE → `WHERE 1=1`/`LIKE '%'` từ tài khoản khác SVC_HIS_Sync vẫn bị bắt; chỉ né được khi chèn `... OR 1=1` vào câu giống tra cứu lẻ.
+- SC1_V4, SC3_V4: Sigma không phân biệt hoa thường, wildcard KQL trên trường `keyword` thì có. Vì vậy KQL so theo bản chữ thường `SearchFilter_lc`, `statement_lc` (tạo ở REPLAY_RUNBOOK mục 4c), nên phải chạy 4c trước.
+
 ## Trường thật sau khi replay (kiểm 10/12/2026)
 - 1644 và 33205 không có `message` khi replay trên máy không phải DC/SQL. Chạy pipeline `clinic-classic-fields` (REPLAY_RUNBOOK mục 4b) để có `SearchFilter`/`SubjectUserName`/`source.ip` (1644) và `statement`/`action_id`/`object_name` (33205).
-- Vì vậy query SC1_V4, SC3_V2 (SMB dùng `ShareName`), SC3_V3, SC3_V4 dùng các trường này thay cho `message`. Wildcard viết không khoảng trắng (vd `*STATE*=*OFF*`) vì KQL không cho khoảng trắng trong wildcard.
+- Vì vậy query SC1_V4, SC3_V2 (SMB dùng `ShareName`), SC3_V3 (group-by `server_principal_name`), SC3_V4 (hai luật V4 dùng bản `_lc`) dùng các trường này thay cho `message`. Wildcard viết không khoảng trắng (vd `*state*=*off*`) vì KQL không cho khoảng trắng trong wildcard.

@@ -134,9 +134,9 @@ HUST-DATN-20261-AD-Clinic-Detection/
 
 ---
 
-## Checklist 
+## Checklist
 
-### 
+### Tổng hợp căn cứ pháp lý
 - [ ] tổng hợp văn bản căn cứ pháp lý (`Luật BVDLCN 91/2025/QH15`, `Nghị định 356/2025/NĐ-CP`, `Thông tư 13/2025/TT-BYT`, `QĐ 130 & 4750/QĐ-BYT`) vào thư mục `docs/legal_compliance_2025_2026/`.
 
 ### tạo danh mục 200 định danh y tế & lược đồ CSDL bệnh án (Phần 1A)
@@ -164,7 +164,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 - [ ] `Clinic_IT_Morning_Review_Playbook.md` hướng dẫn quy trình tune rule, kiếm tra cảnh báo cho nhân viên IT phòng khám.
 
 ###  demo
-- [ ] chạy thử luồng demo 15 phút trên VS Code & trình duyệt (Kibana Dashboard + Jupyter Notebook hiển thị biểu đồ).
+- [ ] chạy thử luồng demo 15 phút trên VS Code & trình duyệt (Kibana Dashboard + biểu đồ xuất từ script Python).
 
 ---
 
@@ -176,7 +176,7 @@ Quy trình thực nghiệm tách pha thu thập dữ liệu và pha phân tích:
    ```bash
    cd ~/HUST-DATN-20261-AD-Clinic-Detection
    python3 -m venv .venv && source .venv/bin/activate
-   pip install pandas matplotlib seaborn jupyter
+   pip install pandas matplotlib seaborn
    python3 04_evaluation_and_datasets/notebooks_and_scripts/plot_precision_recall_tradeoff.py
    ```
 2. **Khi bật Elastic Stack (SIEM) trên WSL2 để nạp file `.evtx` và demo luật V1–V4:**
@@ -197,7 +197,7 @@ Quy trình thực nghiệm tách pha thu thập dữ liệu và pha phân tích:
 2. **Chính phủ (2025)**, *Nghị định số 356/2025/NĐ-CP quy định chi tiết một số điều và biện pháp thi hành Luật Bảo vệ dữ liệu cá nhân*, ban hành ngày 31/12/2025.
 3. **Bộ Y tế (2025)**, *Thông tư số 13/2025/TT-BYT hướng dẫn triển khai hồ sơ bệnh án điện tử*, ban hành ngày 06/06/2025 (Quy định lộ trình hoàn thành triển khai bệnh án điện tử trước ngày 31/12/2026).
 4. **Bộ Y tế (2023)**, *Quyết định số 130/QĐ-BYT và Quyết định số 4750/QĐ-BYT quy định chuẩn và định dạng dữ liệu đầu ra (XML) phục vụ quản lý, giám định và thanh toán chi phí khám chữa bệnh BHYT*.
-5. **Axelsson, S. (1999)**, *"The Base-Rate Fallacy and the Difficulty of Intrusion Detection"*, ACM Transactions on Information and System Security (TISSEC).
+5. **Axelsson, S. (2000)**, *"The Base-Rate Fallacy and the Difficulty of Intrusion Detection"*, ACM Transactions on Information and System Security (TISSEC), vol. 3, no. 3, pp. 186–205, 2000 (bản hội nghị: ACM CCS 1999).
 6. **SigmaHQ & Orange Cyberdefense (2025)**, *Sigma Detection Format Specification & Game of Active Directory (GOAD-Light) Architecture*. https://github.com/Orange-Cyberdefense/GOAD
 7. **Updyke, D. et al. (2018)**, *"GHOSTS in the Machine: A Framework for Cyber-Warfare Exercise NPC Simulation"*, Technical Report CMU/SEI-2018-TR-005, Software Engineering Institute, Carnegie Mellon University. DOI 10.1184/R1/12363029.v1 (cơ sở phương pháp luận cho bộ sinh nhiễu).
 8. **Riddle, A., Westfall, K., Bates, A. (2024)**, *"ATLASv2: ATLAS Attack Engagements, Version 2"*, arXiv:2401.01341 (dataset benign + attack gán nhãn theo thời gian).

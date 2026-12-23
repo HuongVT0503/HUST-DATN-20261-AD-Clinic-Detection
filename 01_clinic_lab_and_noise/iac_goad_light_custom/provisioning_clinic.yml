@@ -8,7 +8,7 @@
 #        - PLAY 4: Cài đặt MS SQL Server, HIS_ClinicDB, Audit 33205 & Share \\SRV02\BenhAn$
 #        - PLAY 5: Phân quyền giao ca trên WS01 và cài sqlcmd
 #        - PLAY 6: Triển khai Sysmon trên cả 3 nút (DC01, SRV02, WS01)
-# LƯU Ý: PLAY 6 nạp sysmon_clinic_config.xml. File đó hiện đang RỖNG, phải điền trước khi
+# LƯU Ý: PLAY 6 nạp sysmon_clinic_config.xml (đã có sẵn cấu hình trong telemetry_configs/). Kiểm file không rỗng trước khi
 #        chạy thật, nếu không Sysmon sẽ không sinh Event ID 1 (ProcessCreate) cho 3 kịch bản.
 # ==============================================================================
 

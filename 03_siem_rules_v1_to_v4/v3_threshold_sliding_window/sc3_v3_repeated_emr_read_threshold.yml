@@ -1,0 +1,44 @@
+# [SC3-V3] Nguong TRICH XUAT LAP benh an (nhieu 33205 SELECT tren HoSoBenhAn / cua so / principal).
+# Ky thuat ne tranh: attacker lap SELECT ... WHERE MaBenhAn='BA2026_000x' qua tung ho so.
+#   Moi cau CO 'WHERE MaBenhAn =' -> khop mau tra cuu le cua HIS -> NE duoc luat noi dung/danh tinh SC3-V4.
+#   Nhung sinh hang chuc-tram event 33205/phut -> nguong tan suat bat duoc. Khac tra cuu le hop le (tan suat thap).
+# LUU Y: nguong 1 phut KHONG bat duoc 1 cau dump don le (WHERE 1=1 / khong WHERE) -> do la viec cua SC3-V4 (noi dung/danh tinh).
+#        Cung KHONG bat duoc trich xuat nho giot low-and-slow (xem muc Giới hạn) -> can cua so dai theo ca/ngay.
+# Provenance: 33205 (Microsoft Learn); nguong = Sigma Correlation event_count; thu thap du lieu: MITRE T1005.
+# gte la PLACEHOLDER - tune tu baseline SELECT le hop le (quy tac N = max_baseline + 1, chot tren seed_1, ap nguyen sang seed_2).
+title: "[SC3-V3 base] 33205 SELECT tren HoSoBenhAn"
+id: 11111111-0003-4003-a003-000000000033
+status: experimental
+description: Rule nen cho correlation ben duoi, khong dung doc lap.
+author: "Vu Thuy Huong (20225135 - HUST)"
+logsource:
+  product: windows
+  service: application
+detection:
+  selection:
+    EventID: 33205
+    action_id: 'SL'
+    object_name: 'HoSoBenhAn'
+  condition: selection
+level: informational
+---
+title: "[SC3-V3] Trich xuat LAP HoSoBenhAn qua nguong 33205 SELECT (placeholder)"
+id: 11111111-0003-4003-a003-000000000023
+status: experimental
+description: >
+  Bat khi so su kien 33205 SELECT tren dbo.HoSoBenhAn tu cung mot principal vuot nguong trong cua so.
+  Nham ky thuat trich xuat lap tung ho so (moi cau co WHERE MaBenhAn= nen ne duoc luat noi dung/danh tinh SC3-V4).
+author: "Vu Thuy Huong (20225135 - HUST)"
+correlation:
+  type: event_count
+  rules:
+    - 11111111-0003-4003-a003-000000000033
+  group-by:
+    - server_principal_name
+  timespan: 1m
+  condition:
+    gte: 50   # PLACEHOLDER: tune tu baseline (max_baseline + 1), chot tren seed_1
+level: high
+tags:
+  - attack.collection
+  - attack.t1005

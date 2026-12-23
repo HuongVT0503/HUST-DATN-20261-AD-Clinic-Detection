@@ -59,8 +59,8 @@ New-NetFirewallRule -DisplayName "Allow_MSSQL_1433" -Direction Inbound -Protocol
 # 5. Nạp schema CSDL và bật SQL Server Audit (dùng Windows auth -E, Administrator là sysadmin mặc định)
 $SchemaScript = Join-Path $RepoRoot "01_clinic_lab_and_noise\his_mssql_database\Init_HIS_EMR_Schema.sql"
 $AuditScript  = Join-Path $RepoRoot "01_clinic_lab_and_noise\his_mssql_database\Configure_SQL_Server_Audit_33205.sql"
-sqlcmd -S localhost -E -i $SchemaScript
-sqlcmd -S localhost -E -i $AuditScript
+sqlcmd -S localhost -E -C -i $SchemaScript
+sqlcmd -S localhost -E -C -i $AuditScript
 wevtutil sl Application /ms:536870912
 
 # 6. Cài Sysmon

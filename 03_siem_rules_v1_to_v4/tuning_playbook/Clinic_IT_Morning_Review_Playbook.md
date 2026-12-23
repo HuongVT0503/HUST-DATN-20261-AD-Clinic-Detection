@@ -18,6 +18,8 @@ Tại các phòng khám tuyến quận/huyện hoặc phòng khám đa khoa tư 
 
 ## 2. Quy trình 3 Bước Rà soát 30 Phút Đầu giờ Sáng (08:00 – 08:30)
 
+> **Kiến trúc phát hiện (quan trọng):** V1→V4 KHÔNG phải chuỗi tiến hóa đơn điệu mà V4 thay thế V3. Đây là **4 mô hình độc lập** (chữ ký → nới lỏng → ngưỡng tần suất → ngữ cảnh/bất biến), được đo riêng rẽ để chỉ ra giới hạn cố hữu của từng mô hình. Triển khai thực tế là **phòng thủ đa tầng**: V4 làm lõi (ngữ cảnh + chốt chặn TT13) chạy **song song** với tầng ngưỡng V3 cho hành vi đọc lặp — bịt trường hợp kẻ tấn công trích xuất lặp từng hồ sơ (né V4) hoặc dùng chính tài khoản trong whitelist để rút dữ liệu.
+
 ### Bước 1 (08:00 – 08:10): Kiểm tra Tính toàn vẹn của CSDL Bệnh án & SQL Audit (`SC3_V4`)
 1. Mở Kibana Saved Query **`SC3_V4_Tuned_HIS_EMR_Tampering_TT13`**.
 2. Kiểm tra xem có bất kỳ bản ghi `Event ID 33205` nào chứa `STATE = OFF` hoặc `DELETE FROM dbo.HoSoBenhAn` trong 24 giờ qua không.
@@ -25,12 +27,12 @@ Tại các phòng khám tuyến quận/huyện hoặc phòng khám đa khoa tư 
 
 ### Bước 2 (08:10 – 08:20): Kiểm tra An toàn Định danh Dịch vụ HIS (`SC2_V4`)
 1. Mở Kibana Saved Query **`SC2_V4_Tuned_Kerberoast_OpSec_Clinic`**.
-2. Kiểm tra trường `winlog.event_data.IpAddress` và `TargetUserName` yêu cầu vé TGS cho `SVC_HIS_Database`.
+2. Kiểm tra trường `source.ip` và `winlog.event_data.TargetUserName` yêu cầu vé TGS cho `SVC_HIS_Database`.
 3. Nếu IP xuất phát từ máy trạm quầy lễ tân (`WS01`) kèm loại mã hóa `0x17` hoặc lặp lại liên tục ở `0x12` ngoài khung giờ khám bệnh -> Kiểm tra lịch sử đăng nhập ca trực (`Event ID 4624`) trên máy trạm đó.
 
 ### Bước 3 (08:20 – 08:30): Kiểm tra Hoạt động Dò quét Active Directory (`SC1_V4`)
 1. Mở Kibana Saved Query **`SC1_V4_Tuned_LDAP_1644_Clinic`**.
-2. Xem trường `LDAPFilter`. Nếu xuất hiện bộ lọc tìm kiếm `(servicePrincipalName=*)` hoặc `(adminCount=1)` từ một tài khoản bác sĩ/y tá (`BS_`, `YT_`, `LT_`) -> Tài khoản nhân viên y tế đó đã bị chiếm quyền để dò quét mạng nội bộ.
+2. Xem trường `winlog.event_data.SearchFilter` (sau pipeline `clinic-classic-fields`). Nếu xuất hiện bộ lọc tìm kiếm `(servicePrincipalName=*)` hoặc `(adminCount=1)` từ một tài khoản bác sĩ/y tá (`BS_`, `YT_`, `LT_`) -> Tài khoản nhân viên y tế đó đã bị chiếm quyền để dò quét mạng nội bộ.
 
 ---
 

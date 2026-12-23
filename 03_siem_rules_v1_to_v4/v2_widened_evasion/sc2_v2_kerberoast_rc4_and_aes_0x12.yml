@@ -3,7 +3,7 @@ id: 11111111-0002-4002-a002-000000000012
 status: experimental
 description: >
   V2 (noi long) cho Kich ban 2: V1 chi loc 0x17 nen bo lot pha 2B (0x12). V2 bat ca
-  0x17 va 0x12 cho moi 4769, chi loai tru tai khoan may ($). Hau qua: FP tang (base-rate).
+  0x17 va 0x12 cho moi 4769, chi loai tru tai khoan may ($) va krbtgt. Hau qua: FP tang (base-rate).
 # Provenance: ke thua selection tu SigmaHQ 496a0e47-... (Florian Roth); nhanh 0x12 la tu them. 0x17 vs 0x12 va ly do evasion: The Hacker Recipes + GhostPack Rubeus
 author: "Vu Thuy Huong (20225135 - HUST)"
 references:
@@ -21,7 +21,9 @@ detection:
       - '0x12'   # AES256 (pha 2B) - V2 them so voi V1
   reduction:
     ServiceName|endswith: '$'
-  condition: selection and not reduction
+  reduction_krbtgt:
+    ServiceName|startswith: 'krbtgt'   # gia han TGT, khong phai ve dich vu
+  condition: selection and not reduction and not reduction_krbtgt
 falsepositives:
   - "Moi ve TGS AES256 hop le trong mang - nguon FP chinh cua V2."
 level: medium

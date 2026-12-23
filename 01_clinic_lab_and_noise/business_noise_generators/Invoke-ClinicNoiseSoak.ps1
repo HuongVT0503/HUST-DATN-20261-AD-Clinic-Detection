@@ -47,8 +47,8 @@ if ($machine -eq "WS01") {
     $secPass = ConvertTo-SecureString "Password123!" -AsPlainText -Force
     $cred    = New-Object System.Management.Automation.PSCredential("CLINIC\SVC_HIS_Sync", $secPass)
     $runs = @(
-        @{ Name = "chu ky le";  Args = @("-SyncCycles","15","-Seed","$Seed");                 Log = "C:\Users\Public\his_sync_cycles.log" },
-        @{ Name = "cuoi ngay";  Args = @("-SyncCycles","3","-Seed","$Seed","-EndOfDayRun");   Log = "C:\Users\Public\his_sync_endofday.log" }
+        @{ Name = "chu ky le";  Args = @("-SyncCycles","80","-Seed","$Seed");                 Log = "C:\Users\Public\his_sync_cycles.log" },   # 80 (tang mat do): nen nhieu LDAP/4769/33205 le hop le hon -> tune nguong V3 (SC1/SC2/SC3) sat baseline that, tach ro voi pha tan cong
+        @{ Name = "cuoi ngay";  Args = @("-SyncCycles","3","-Seed","$($Seed + 7)","-EndOfDayRun");   Log = "C:\Users\Public\his_sync_endofday.log" }
     )
     foreach ($r in $runs) {
         Write-Host "`n--- Dong bo HIS ($($r.Name)) duoi SVC_HIS_Sync, WS01 -> SRV02 ---" -ForegroundColor White
@@ -66,10 +66,23 @@ if ($machine -eq "WS01") {
         }
     }
 
-    # 3. IT admin hop le (1644 nhay cam + 4724).
+    # 3. IT admin hop le (1644 nhay cam + 4724) - chay DUOI DANH TINH IT_Admin01, khong phai Administrator,
+    #    de 1644 nhay cam mang dung danh tinh IT (ngoai whitelist SC1-V4), tach bach voi nhieu/attacker.
     if (-not $SkipITAdmin) {
-        Write-Host "`n--- Hoat dong quan tri IT hop le (1644 nhay cam + 4724) ---" -ForegroundColor White
-        & (Join-Path $root "Invoke-ITAdminActivity_1644_4724.ps1") -Seed $Seed
+        Write-Host "`n--- Hoat dong quan tri IT hop le (1644 nhay cam + 4724) duoi IT_Admin01 ---" -ForegroundColor White
+        $itScript = Join-Path $root "Invoke-ITAdminActivity_1644_4724.ps1"
+        $itPass   = ConvertTo-SecureString "Clinic@2026!" -AsPlainText -Force
+        $itCred   = New-Object System.Management.Automation.PSCredential("CLINIC\IT_Admin01", $itPass)
+        $itLog    = "C:\Users\Public\it_admin_activity.log"
+        try {
+            $itArgs = @("-NoProfile","-ExecutionPolicy","Bypass","-File","`"$itScript`"","-AdminUser","IT_Admin01","-Seed","$Seed")
+            Start-Process powershell.exe -Credential $itCred -WorkingDirectory $root -WindowStyle Hidden -Wait `
+                -ArgumentList $itArgs -RedirectStandardOutput $itLog -ErrorAction Stop
+            Write-Host "    Xong (danh tinh IT_Admin01). Log: $itLog" -ForegroundColor Gray
+        } catch {
+            Write-Warning "Khong chay duoc duoi IT_Admin01 ($($_.Exception.Message)); chay tam duoi tai khoan hien tai."
+            & $itScript -AdminUser "IT_Admin01" -Seed $Seed
+        }
     } else {
         Write-Host "`n[bo qua] IT admin (tai khoan chua co quyen reset)." -ForegroundColor DarkGray
     }

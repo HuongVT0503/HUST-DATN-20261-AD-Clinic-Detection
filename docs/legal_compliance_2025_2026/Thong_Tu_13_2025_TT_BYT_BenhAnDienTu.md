@@ -36,7 +36,7 @@ Thông tư 13/2025 gỡ rào cản đó nhưng kèm áp lực bảo mật:
 
 ### 3.1. Lược đồ CSDL (`Init_HIS_EMR_Schema.sql`)
 
-Bảng `HoSoBenhAn` phản ánh cấu trúc bệnh án điện tử: các trường định danh (`MaBenhAn`, `MaLienKet_XML`, `SoCCCD`, `MaTheBHYT`, `HoTenBenhNhan`, `MaICD10`, `ChanDoanLamSang`, `BacSiDieuTri` liên kết tài khoản AD `BS_*`) và các trường kiểm soát tính toàn vẹn (`TrangThaiKySo`, `ChuKySoHash`, `ThoiGianTao`, `NguoiCapNhatCuoi`).
+Bảng `HoSoBenhAn` phản ánh cấu trúc bệnh án điện tử: các trường định danh và lâm sàng (`MaBenhAn`, `SoCCCD`, `MaTheBHYT`, `HoTen`, `NgaySinh`, `ChanDoanICD10`, `PhacDoDieuTri`, `BacSiDieuTri` liên kết tài khoản AD `BS_*`) và các trường kiểm soát tính toàn vẹn (`ChuKySoPKI` chữ ký số, `DaKySoTT13` cờ đã ký, `NgayCapNhat`). Tên cột đúng như trong `Init_HIS_EMR_Schema.sql`.
 
 ### 3.2. Cấu hình kiểm toán (`Configure_SQL_Server_Audit_33205.sql`)
 

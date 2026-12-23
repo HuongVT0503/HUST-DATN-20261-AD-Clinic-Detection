@@ -3,11 +3,15 @@
 """
 anonymize_sensitive_emr_logs.py
 
-An danh hoa CCCD / ma the BHYT / ho ten benh nhan trong cac file TEXT/CSV/JSON (Luat BVDLCN
+Gia danh hoa (PSEUDONYMIZATION, KHONG phai an danh hoa) CCCD / ma the BHYT / ho ten / chan doan trong file TEXT/CSV/JSON (Luat BVDLCN
 91/2025/QH15, ND 356/2025/ND-CP). Dung cho cac artifact DANG VAN BAN cua do an:
   - CSV canh bao xuat tu Kibana truoc khi cong khai,
   - ground_truth_sql.log, log mau dua vao phu luc quyen,
   - bo dataset .evtx DA CONVERT ra text/JSON de phat hanh.
+
+LUU Y QUAN TRONG: day la GIA DANH HOA (pseudonymization), KHONG phai an danh hoa (anonymization) that su -
+hash SHA-256 co salt co the bi suy nguoc neu lo salt hoac khong gian gia tri hep (vd CCCD 12 so). Phai giu salt bi mat.
+Cung chua che het du lieu phi-cau-truc tu do (vd ghi chu dieu tri dai dong) -> ghi ro gioi han nay trong quyen.
 
 KHONG xu ly .evtx truc tiep. Ly do: luong nap log song (live) la .evtx -> Winlogbeat -> Elasticsearch,
 va viec an danh o luong do do ES INGEST PIPELINE 'emr-anonymize' lam (giu nguyen truong ECS cho luat
@@ -19,15 +23,24 @@ import re
 import sys
 from pathlib import Path
 
-SALT_SECRET = "HUST_DATN_20261_PDPL_91_2025_QH15_SALT"
+import os
+# Salt doc tu bien moi truong EMR_ANON_SALT (KHONG hardcode: salt cong khai + CCCD khong gian hep -> de brute-force).
+# Dung CUNG 1 salt moi lan chay de con doi sanh tuong quan giua cac file. Dat truoc khi chay:
+#   Linux/macOS: export EMR_ANON_SALT="chuoi-bi-mat"   |   Windows: $env:EMR_ANON_SALT="chuoi-bi-mat"
+SALT_SECRET = os.environ.get("EMR_ANON_SALT", "")
+if not SALT_SECRET:
+    sys.exit("[!] Chua dat bien moi truong EMR_ANON_SALT. Dat 1 chuoi bi mat roi chay lai (xem README).")
 
 REGEX_CCCD = re.compile(r"\b(0\d{11})\b")                 # CCCD 12 so, bat dau 0
 REGEX_BHYT = re.compile(r"\b([A-Z]{2}\d{13})\b")          # BHYT 2 chu + 13 so
 REGEX_PATIENT_NAME = re.compile(
     r"(Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|"
-    r"Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh|NGUYEN VAN BENH NHAN)\s*\(\d+\)",
+    r"Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh)\s*\(\d+\)|"
+    r"(?:NGUYEN VAN BENH NHAN|NGUOI BENH)\s*\d+",   # du lieu XML cua lab khong co ngoac don
     re.IGNORECASE,
 )
+# Gia danh hoa gia tri chan doan tu do / phac do dieu tri (PHI nhay cam) -> giu ten cot, chi che gia tri trong dau nhay.
+REGEX_CLINICAL = re.compile(r"(ChanDoanICD10|PhacDoDieuTri)\s*=\s*N?'([^']*)'", re.IGNORECASE)
 
 
 def pseudonymize(raw: str, prefix: str) -> str:
@@ -40,6 +53,7 @@ def anonymize(content: str) -> str:
     content = REGEX_CCCD.sub(lambda m: pseudonymize(m.group(1), "CCCD"), content)
     content = REGEX_BHYT.sub(lambda m: pseudonymize(m.group(1), "BHYT"), content)
     content = REGEX_PATIENT_NAME.sub(lambda m: pseudonymize(m.group(0), "PATIENT"), content)
+    content = REGEX_CLINICAL.sub(lambda m: f"{m.group(1)}=N'{pseudonymize(m.group(2), 'CLINICAL')}'", content)
     return content
 
 
@@ -59,7 +73,7 @@ def main():
         sys.exit("[!] Can ca -i va -o.")
     else:
         sample = ("statement=SELECT SoCCCD='001204100001', MaTheBHYT='DN4010120000001', "
-                  "HoTen=N'Nguyễn Văn An (1)' FROM dbo.HoSoBenhAn;")
+                  "HoTen=N'Nguyễn Văn An (1)', ChanDoanICD10=N'I10 Tang huyet ap vo can' FROM dbo.HoSoBenhAn;")
         print("[*] Goc:   ", sample)
         print("[*] An danh:", anonymize(sample))
 

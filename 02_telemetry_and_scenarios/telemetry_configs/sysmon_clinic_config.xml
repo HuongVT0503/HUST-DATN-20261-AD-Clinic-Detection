@@ -1,9 +1,9 @@
-<Sysmon schemaversion="4.90">   <!--kiểm tra bản Sysmon tải về có nuốt schema này không, nếu báo lỗi schema thì hạ số cho khớp-->
+<Sysmon schemaversion="4.90">   <!-- Neu Sysmon tai ve bao loi schema thi ha so nay cho khop ban do. -->
   <!--
   Cau hinh Sysmon toi thieu cho 3 kich ban. Trong tam Event ID 1 (SC1 setspn, SC3 sqlservr->cmd);
   them Event 3 va 11 o muc giam cho may lab 8GB. Cat gon tu SwiftOnSecurity sysmon-config +
   Olaf Hartong sysmon-modular (xem docs/PROVENANCE_detection_rules.md). 
-  Nap (da goi trong 02_.._ConfigureAD_Audit.ps1 / 04_.._SetupHIS_SQL_SMB.ps1):Sysmon64.exe -accepteula -i sysmon_clinic_config.xm
+  Nap (da goi trong 02_.._ConfigureAD_Audit.ps1 / 04_.._SetupHIS_SQL_SMB.ps1):Sysmon64.exe -accepteula -i sysmon_clinic_config.xml
   -->
   <HashAlgorithms>SHA256</HashAlgorithms>
   <CheckRevocation>false</CheckRevocation>

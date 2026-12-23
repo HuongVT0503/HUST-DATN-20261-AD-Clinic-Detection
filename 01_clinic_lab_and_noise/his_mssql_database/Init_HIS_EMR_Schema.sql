@@ -1,5 +1,5 @@
 ﻿-- Init_HIS_EMR_Schema.sql
--- Tạo HIS_ClinicDB, bảng dbo.HoSoBenhAn (50 bệnh án đã ký số theo TT13), phân quyền tối thiểu:
+-- Tạo HIS_ClinicDB, bảng dbo.HoSoBenhAn (150 bệnh án đã ký số theo TT13), phân quyền tối thiểu:
 --   - SVC_HIS_Database: db_datareader/writer, DENY DELETE bệnh án đã ký, KHÔNG sysadmin.
 --   - SVC_HIS_Sync: Windows login chỉ db_datareader (HIS client ở WS01 nối bằng Windows auth).
 -- Cả 2 không phải sysadmin nên Kịch bản 3 buộc phải leo thang -> sinh 33205 cho V4 bắt.
@@ -54,12 +54,12 @@ BEGIN
 END
 GO
 
--- 3. Chèn tự động 50 bản ghi hồ sơ bệnh án điện tử mẫu
+-- 3. Chèn tự động 150 bản ghi hồ sơ bệnh án điện tử mẫu (nâng từ 50: tách tín hiệu tấn công khỏi nhiễu nén rõ hơn khi tune ngưỡng V3)
 SET NOCOUNT ON;
 IF NOT EXISTS (SELECT 1 FROM [dbo].[HoSoBenhAn])
 BEGIN
     DECLARE @i INT = 1;
-    WHILE @i <= 50
+    WHILE @i <= 150
     BEGIN
         DECLARE @MaBA VARCHAR(20)  = 'BA2026_' + RIGHT('0000' + CAST(@i AS VARCHAR(4)), 4);
         DECLARE @CCCD CHAR(12)     = '001204' + RIGHT('000000' + CAST((100000 + @i) AS VARCHAR(6)), 6);
@@ -105,7 +105,7 @@ BEGIN
 
         SET @i = @i + 1;
     END
-    PRINT N'[+] Đã nạp thành công 50 hồ sơ bệnh án điện tử mẫu vào dbo.HoSoBenhAn.';
+    PRINT N'[+] Đã nạp thành công 150 hồ sơ bệnh án điện tử mẫu vào dbo.HoSoBenhAn.';
 END
 GO
 

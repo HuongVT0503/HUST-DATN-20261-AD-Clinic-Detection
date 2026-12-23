@@ -1,10 +1,12 @@
 ﻿<#
 .SYNOPSIS
     Test-GroundTruth.ps1
-    Kiểm mốc ground truth NGAY sau khi tấn công, trước khi Stop máy. Chỉ đọc file, không sửa gì
+    Kiểm mốc ground truth NGAY sau khi tấn công, trước khi Stop máy. Chỉ đọc file, không sửa gì.
 .DESCRIPTION
-    LỖI (phải thu lại pha đó): thiếu pha, START/END không thành cặp, END <= START, khoảng cách tới pha sau < 1 giây hoặc 2 pha chồng nhau
-    CẢNH BÁO (xem lại): khoảng cách < 10 giây (bước gán nhãn nới mỗi đầu 5 giây nên 2 pha sẽ chạm nhau), pha chạy 2 lần, pha quá ngắn (< 50 ms) hoặc quá dài
+    LỖI (phải thu lại pha đó): thiếu pha, START/END không thành cặp, END <= START,
+      khoảng cách tới pha sau < 1 giây hoặc 2 pha chồng nhau.
+    CẢNH BÁO (xem lại): khoảng cách < 10 giây (bước gán nhãn nới mỗi đầu 5 giây nên 2 pha sẽ chạm nhau),
+      pha chạy 2 lần, pha quá ngắn (< 50 ms) hoặc quá dài.
 .EXAMPLE
     .\Test-GroundTruth.ps1 -Path C:\ground_truth.csv            # WS01
     .\Test-GroundTruth.ps1 -Path C:\ground_truth_sql.log        # SRV02
@@ -50,7 +52,7 @@ foreach ($g in ($marks | Group-Object Phase)) {
     for ($k = 0; $k -lt [Math]::Min($s.Count, $e.Count); $k++) {
         $sec = ($e[$k].Time - $s[$k].Time).TotalSeconds
         $spans += [pscustomobject]@{ Phase = $g.Name; Start = $s[$k].Time; End = $e[$k].Time; Seconds = [Math]::Round($sec, 3) }
-        # SC1-1B cố ý chạy chậm nên được dài hơn
+        # SC1-1B cố ý chạy chậm nên được phép dài hơn
         $max = if ($g.Name -eq 'SC1-1B') { 3600 } else { 300 }
         if ($sec -le 0) { $errors += "$($g.Name): END <= START." }
         elseif ($sec -lt 0.05) { $warnings += "$($g.Name): chỉ dài $([Math]::Round($sec * 1000, 1)) ms, kiểm tra xem log có sự kiện không." }

@@ -13,7 +13,7 @@ Căn cứ pháp lý và ánh xạ sang giải pháp kỹ thuật trong đồ án
 | Người ký | Chủ tịch Quốc hội Trần Thanh Mẫn | Phó Thủ tướng Nguyễn Hòa Bình |
 | Hiệu lực | 01/01/2026 | 01/01/2026 (thay thế Nghị định 13/2023/NĐ-CP) |
 | Bố cục | 5 Chương, 39 Điều | 5 Chương, 42 Điều, 1 Phụ lục (10 hồ sơ, biểu mẫu) |
-| Cơ quan quản lý | Bộ Công an (A05) | Cổng thông tin quốc gia về BVDLCN: baovedlcn.gov.vn |
+| Cơ quan quản lý | Bộ Công an — Cục An ninh mạng và phòng, chống tội phạm sử dụng công nghệ cao (A05) | Cổng thông tin quốc gia về BVDLCN: baovedlcn.gov.vn |
 
 ## 2. Phân loại dữ liệu và phạm vi áp dụng tại phòng khám
 
@@ -33,7 +33,7 @@ Vậy nói đúng là: Luật quy định quyền và nghĩa vụ, Nghị địn
 
 | Yêu cầu pháp lý | Thách thức tại phòng khám | Giải pháp trong đồ án |
 | --- | --- | --- |
-| Thông báo vi phạm cho A05 trong thời hạn luật định khi có truy cập, trích xuất hoặc xóa trái phép dữ liệu nhạy cảm | IT mỏng 2 đến 3 người, không trực 24/7; luật SIEM nới lỏng (V2) sinh quá nhiều cảnh báo giả, còn AI hộp đen thì không cho bằng chứng định danh để lập biên bản | Luật hộp trắng tất định (V4): mỗi cảnh báo nêu rõ ai (SubjectUserName), từ máy nào (ClientAddress), lúc nào (timestamp), vi phạm gì (tắt Audit 33205 hoặc đọc trộm bảng HoSoBenhAn) |
+| Thông báo vi phạm cho cơ quan chuyên trách BVDLCN (Bộ Công an) khi có truy cập, trích xuất hoặc xóa trái phép dữ liệu nhạy cảm — theo Điều 28 Nghị định 356/2025/NĐ-CP (gửi qua Cổng quốc gia hoặc Mẫu số 08). Lưu ý: mốc 72 giờ chỉ áp dụng cho trường hợp cụ thể (Điều 8 Khoản 3 — lĩnh vực tài chính; Điều 29 Khoản 1 — báo cho chủ thể với dữ liệu vị trí/sinh trắc học), Nghị định KHÔNG đặt mốc 72 giờ chung cho báo cáo vi phạm dữ liệu y tế | IT mỏng 2 đến 3 người, không trực 24/7; luật SIEM nới lỏng (V2) sinh quá nhiều cảnh báo giả, còn AI hộp đen thì không cho bằng chứng định danh để lập biên bản | Luật hộp trắng tất định (V4): mỗi cảnh báo nêu rõ ai (SubjectUserName), từ máy nào (ClientAddress), lúc nào (timestamp), vi phạm gì (tắt Audit 33205 hoặc đọc trộm bảng HoSoBenhAn) |
 | Khử nhận dạng và bảo vệ dữ liệu nhạy cảm khi lưu trữ, truyền đưa, phân tích | Bật SQL Server Audit (Event ID 33205) để bắt SELECT/DELETE trái phép thì trường statement trong .evtx có thể lưu lại CCCD, họ tên, chẩn đoán thật, biến SIEM thành điểm rò rỉ mới | Module `anonymize_sensitive_emr_logs.py`: băm một chiều (SHA-256 kèm salt) hoặc che mặt nạ các trường PII/PHI (SO_CCCD, HO_TEN, MA_THE_BHYT, CHAN_DOAN) trước khi nạp vào ELK, giữ nguyên các trường phục vụ logic phát hiện |
 | Kiểm soát truy cập theo phân quyền và lưu vết kiểm toán (Điều 25 Luật 91/2025) | Tài khoản `SVC_HIS_Database` có quyền đọc ghi toàn bộ bảng bệnh án; kẻ tấn công chiếm nó qua Kerberoasting để vượt phân quyền CSDL | Giám sát tương quan liên tầng: ghép vé Kerberos tầng AD (4769) với thay đổi cấu hình, truy xuất CSDL tầng SQL (15457, 33205), đặt chốt chặn với hành vi tắt Audit hoặc xóa bệnh án |
 

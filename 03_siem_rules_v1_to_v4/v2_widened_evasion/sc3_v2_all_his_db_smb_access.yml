@@ -29,4 +29,27 @@ tags:
   - attack.t1059.003
   - attack.t1005
   - attack.t1485
-# Nhanh SMB 5140/5145 nam o Security log (khac logsource) - da gop ben KQL .ndjson.
+---
+# Nhanh SMB cua SC3-V2: tach rule rieng vi 5140/5145 nam o Security log. KQL gop 2 rule nay vao 1 saved query.
+title: "[SC3-V2] Bat moi truy cap SMB BenhAn$ - ban noi long"
+id: 11111111-0003-4002-a002-000000000033
+status: experimental
+description: Bat moi truy cap share BenhAn$, khong loc nguon.
+author: "Vu Thuy Huong (20225135 - HUST)"
+date: 2026/12/22
+logsource:
+  product: windows
+  service: security
+detection:
+  selection_smb:
+    EventID:
+      - 5140
+      - 5145
+    ShareName|contains: 'BenhAn'
+  condition: selection_smb
+falsepositives:
+  - "Moi lan HIS va nhan vien mo file benh an hop le."
+level: medium
+tags:
+  - attack.collection
+  - attack.t1039

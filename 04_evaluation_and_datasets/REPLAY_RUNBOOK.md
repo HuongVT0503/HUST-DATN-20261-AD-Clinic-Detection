@@ -85,6 +85,10 @@ curl -s -X POST "localhost:9200/winlogbeat-clinic-replay-*/_update_by_query?pipe
 # Kiểm đã chạy (đếm số doc có field đổi, không phản ánh số lần thay thế — gsub có thể 0 match mà vẫn chạy qua):
 curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=winlog.event_data.statement:*REDACTED*"
 curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=message:*REDACTED*"
+# Trường chữ thường cho SC1_V4, SC3_V4 (cùng pipeline này tạo ra). Từng cặp phải bằng nhau và > 0; bằng 0 thì V4 sẽ ra 0 cảnh báo:
+for F in statement statement_lc SearchFilter SearchFilter_lc; do
+  echo -n "$F: "; curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:winlog.event_data.$F"; echo
+done
 ```
 Chạy xong mới sang mục 5 (Kibana/export CSV) — mọi số liệu V1→V4, Confusion Matrix sau đó đều lấy từ index ĐÃ ẩn danh.
 
@@ -108,8 +112,8 @@ python3 save_rule_version.py ../seed_2 --compare ../seed_1   # seed 2: báo lỗ
 1. Kibana -> Stack Management -> **Advanced Settings**: `dateFormat:tz` = `UTC`, `dateFormat` = `YYYY-MM-DDTHH:mm:ss.SSSZ` (để cột `@timestamp` trong CSV là ISO UTC, khớp ground truth).
 2. Stack Management -> **Data Views** -> tạo `winlogbeat-clinic-replay-*` (time field `@timestamp`).
 3. Stack Management -> **Saved Objects** -> Import `kql_queries/elastic_kibana_saved_queries.ndjson`.
-4. Discover -> data view trên -> khoảng thời gian phủ hết dataset -> thêm cột: `event.code`, `winlog.computer_name`, `source.ip`, `winlog.event_data.SubjectUserName`, `winlog.event_data.TargetUserName`, `winlog.event_data.ServiceName`, `winlog.event_data.TicketEncryptionType`, `process.command_line`, `message`.
-5. Mở lần lượt 12 saved query -> ghi số hit -> Share -> **CSV Reports** -> tải về, đặt tên `alerts_v{1..4}_sc{1..3}.csv` trong `alerts_exported_csv/`. Mỗi dòng = 1 cảnh báo (V1/V2/V4).
+4. Discover -> data view trên -> khoảng thời gian phủ hết dataset -> thêm cột: `event.code`, `winlog.computer_name`, `source.ip`, `winlog.event_data.SubjectUserName`, `winlog.event_data.TargetUserName`, `winlog.event_data.ServiceName`, `winlog.event_data.TicketEncryptionType`, `process.command_line`, `message`, `winlog.event_data.SearchFilter`, `winlog.event_data.action_id`, `winlog.event_data.object_name`, `winlog.event_data.statement`, `winlog.event_data.server_principal_name` (bắt buộc đủ cho SC3: `server_principal_name` để group-by V3 trích xuất lặp + neo danh tính V4; `action_id`/`object_name` để lọc 33205 SELECT trên HoSoBenhAn). Kibana chỉ xuất CSV các cột đã chọn, thiếu cột thì script báo lỗi.
+5. Mở lần lượt 13 saved query (12 luật V1–V4 cho SC1/SC2/SC3 + 1 lớp endpoint `EP_PS_ScriptBlock_Recon_Kerberoast_4104`) -> ghi số hit -> Share -> **CSV Reports** -> tải về, đặt tên `alerts_v{1..4}_sc{1..3}.csv` trong `alerts_exported_csv/`. Mỗi dòng = 1 cảnh báo (V1/V2/V4). Nhớ nạp cả `ws01_powershell_4104.evtx` (kênh PowerShell/Operational) qua winlogbeat như các evtx khác.
 6. **V3:** saved query V3 chỉ lọc nền; ngưỡng áp trong script ở mục 6 (`--threshold/--window/--group-col`). Không dùng Elastic Threshold rule vì Alerting cần bật security, và rule chỉ chạy trên dữ liệu "now", không quét log replay quá khứ.
 
 ## 6. Gán nhãn + tính số + vẽ
@@ -148,6 +152,9 @@ python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/ale
   --threshold auto --window 10min --group-col winlog.event_data.TargetUserName --ground-truth $GT --out ../alerts_exported_csv/v3_sc2_labeled.csv
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc3.csv --force-version V3 --scenario SC3 --match-scenario --pad 5s \
   --threshold auto --window 1min --group-col winlog.event_data.server_principal_name --ground-truth $GT --out ../alerts_exported_csv/v3_sc3_labeled.csv
+#   V3-SC3 bat ky thuat TRICH XUAT LAP tung ho so (pha SC3-P4C). Dump 1 cau (WHERE 1=1) KHONG phai viec cua V3 -> do SC3-V4 neo danh tinh.
+#   LOW-AND-SLOW: lap cham (~10 ho so/phut) nam duoi nguong 1 phut -> ghi vao muc Gioi han, khong co trong pham vi cua so 1 phut.
+#   DOC LAP SEED: `--threshold auto` chi dung o seed_1 (hieu chinh). Sang seed_2 (danh gia) PHAI thay bang `--threshold <N_seed1>` (so da chot o seed_1), KHONG auto tren tap test (tranh ro ri du lieu).
 #   Nếu cột group không đúng (lỗi [!] Khong co cot ...) -> đổi tên theo danh sách cột script in ra.
 python3 -I calculate_confusion_matrix.py --labeled ../alerts_exported_csv/v*_sc*_labeled.csv \
   --scenario-list SC1 SC2 SC3 --versions V1 V2 V3 V4 --out metrics_summary.csv

@@ -31,7 +31,7 @@ $Filters = @(
     "(&(objectCategory=user)(servicePrincipalName=*MSSQL*))",   # tim tai khoan SQL co SPN -> Kerberoast
     "(&(objectCategory=user)(servicePrincipalName=*))",         # moi tai khoan co SPN
     "(&(objectCategory=user)(adminCount=1))",                   # tai khoan duoc AdminSDHolder bao ve
-    "(&(objectCategory=user)(description=*Pass*))",             # lab khong plant pass (xem discard.md) nhung van sinh 1644 cho V4 bat (recon bthg from attacker)
+    "(&(objectCategory=user)(description=*Pass*))",             # lab khong plant pass (xem discard.md) nhung van sinh 1644 cho V4 bat (recon binh thuong cua ke tan cong)
     "(&(objectCategory=computer)(operatingSystem=*Server*))"    # tim may chu
 )
 

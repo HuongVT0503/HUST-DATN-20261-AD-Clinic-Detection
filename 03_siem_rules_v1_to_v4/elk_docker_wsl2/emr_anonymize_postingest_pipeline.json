@@ -67,6 +67,21 @@
         "ignore_missing": true,
         "description": "Phong khi SC1 ADSI filter chua vo tinh chua CCCD (binh thuong chi chua ten AD attribute)"
       }
+    },
+    {
+      "lowercase": {
+        "field": "winlog.event_data.statement",
+        "target_field": "winlog.event_data.statement_lc",
+        "ignore_missing": true,
+        "description": "Ban chu thuong cho luat V4: wildcard KQL phan biet hoa thuong con SQL/LDAP thi khong. Dat CUOI de sao chep noi dung da che."
+      }
+    },
+    {
+      "lowercase": {
+        "field": "winlog.event_data.SearchFilter",
+        "target_field": "winlog.event_data.SearchFilter_lc",
+        "ignore_missing": true
+      }
     }
   ],
   "on_failure": [

@@ -1,0 +1,42 @@
+# [EP-PS] Lop ENDPOINT bo tro: PowerShell Script Block Logging (Event 4104).
+# Ly do them: SC1 recon ADSI va SC2 kerberoast co the chay IN-PROCESS trong powershell.exe (khong sinh process con -> Sysmon 1 bo lot).
+#   4104 ghi lai NOI DUNG script -> bat duoc recon/kerberoast du khong co tien trinh con. Bo sung cho SC1/SC2, KHONG thay the.
+# Bat logging: registry EnableScriptBlockLogging=1 (da them o 06_WS01_Stage2_InitWorkstation.ps1). Kenh: Microsoft-Windows-PowerShell/Operational.
+# GIOI HAN: chi bat khi da bat Script Block Logging truoc do; attacker co the hon hop/che giau chuoi (vd noi chuoi, ma hoa nhieu lop).
+# Provenance: SigmaHQ category ps_script + cac tu khoa phat hien pho bien (adsisearcher/Rubeus/Invoke-Kerberoast); xem docs/PROVENANCE_detection_rules.md, NOTICE.
+title: "[EP-PS-4104] PowerShell recon/kerberoast qua Script Block Logging"
+id: 11111111-0004-4104-a104-000000004104
+status: experimental
+description: >
+  Phat hien noi dung script dang ngo trong Event 4104 (truy van LDAP/SPN qua ADSI, Rubeus/Invoke-Kerberoast,
+  setspn, chuoi ma hoa Base64) - lop telemetry phia endpoint bo tro cho SC1 (recon) va SC2 (kerberoast).
+author: "Vu Thuy Huong (20225135 - HUST)"
+references:
+  - https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_logging_windows
+  - https://attack.mitre.org/techniques/T1558/003/
+logsource:
+  product: windows
+  category: ps_script   # Microsoft-Windows-PowerShell/Operational, EventID 4104
+detection:
+  selection:
+    EventID: 4104
+    ScriptBlockText|contains:
+      - 'adsisearcher'
+      - 'DirectorySearcher'
+      - 'servicePrincipalName'
+      - 'KerberosRequestorSecurityToken'
+      - 'Rubeus'
+      - 'Invoke-Kerberoast'
+      - 'setspn'
+      - 'FromBase64String'
+  condition: selection
+falsepositives:
+  - "Script quan tri hop le co dung ADSI/setspn -> doi chieu danh tinh + thoi diem, dua vao whitelist tac vu quan tri da duyet."
+level: medium
+tags:
+  - attack.discovery
+  - attack.t1087.002
+  - attack.credential_access
+  - attack.t1558.003
+  - attack.execution
+  - attack.t1059.001

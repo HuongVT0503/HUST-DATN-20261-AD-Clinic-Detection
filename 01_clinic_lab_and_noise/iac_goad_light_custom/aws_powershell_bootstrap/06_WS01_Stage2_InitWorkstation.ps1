@@ -37,4 +37,11 @@ if (-not (Get-Service Sysmon64 -ErrorAction SilentlyContinue)) {
     }
 }
 
+# 4. Bat PowerShell Script Block Logging (Event 4104) - telemetry endpoint cho recon ADSI/kerberoast chay in-process (bo tro SC1/SC2)
+$SBL = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging"
+New-Item -Path $SBL -Force | Out-Null
+New-ItemProperty -Path $SBL -Name "EnableScriptBlockLogging" -Value 1 -PropertyType DWord -Force | Out-Null
+wevtutil sl Microsoft-Windows-PowerShell/Operational /ms:268435456   # noi kenh len 256MB de du cho dot soak + tan cong
+Write-Host "[+] Da bat PowerShell Script Block Logging (4104) tren WS01." -ForegroundColor Green
+
 Write-Host "[+] [WS01 - Stage 2] Hoàn tất. Giờ có thể chạy bộ sinh nhiễu trong business_noise_generators\." -ForegroundColor Green

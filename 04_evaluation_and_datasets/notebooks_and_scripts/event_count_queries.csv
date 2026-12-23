@@ -8,13 +8,13 @@ nguon_log;SRV02 Sysmon;winlog.computer_name:SRV02.clinic.local AND winlog.channe
 nguon_log;WS01 Security;winlog.computer_name:WS01.clinic.local AND winlog.channel:Security
 nguon_log;WS01 Sysmon;winlog.computer_name:WS01.clinic.local AND winlog.channel:"Microsoft-Windows-Sysmon/Operational"
 telemetry;SRV02 Application, phần từ file biến thể SC3;winlog.computer_name:SRV02.clinic.local AND log.file.path:*variant_audit_first*
-telemetry;SC1: 1644 có bộ lọc SPN từ WS01;event.code:1644 AND source.ip:172.31.10.30 AND winlog.event_data.SearchFilter:*servicePrincipalName*
+telemetry;SC1: 1644 có bộ lọc SPN từ WS01;event.code:1644 AND source.ip:172.31.10.30 AND winlog.event_data.SearchFilter_lc:*serviceprincipalname*
 telemetry;SC2: 4769 tới SVC_HIS_Database;event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database
 telemetry;SC2: trong đó vé 0x17;event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database AND winlog.event_data.TicketEncryptionType:0x17
 telemetry;SC2: trong đó vé 0x12;event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database AND winlog.event_data.TicketEncryptionType:0x12
 telemetry;HIS: 4769 hợp lệ của SVC_HIS_Sync;event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database AND winlog.event_data.TargetUserName:SVC_HIS_Sync* AND source.ip:172.31.10.30
 telemetry;HIS: 33205 SELECT bệnh án của SVC_HIS_Sync;event.code:33205 AND winlog.event_data.action_id:SL AND winlog.event_data.object_name:HoSoBenhAn AND winlog.event_data.server_principal_name:*SVC_HIS_Sync*
-telemetry;SC3: 33205 đổi server role;event.code:33205 AND winlog.event_data.statement:*ALTER*SERVER*ROLE*
-telemetry;SC3: 33205 xóa bệnh án;event.code:33205 AND winlog.event_data.statement:*DELETE*FROM*
-telemetry;SC3: 33205 tắt audit;event.code:33205 AND winlog.event_data.statement:*STATE*OFF*
+telemetry;SC3: 33205 đổi server role;event.code:33205 AND winlog.event_data.statement_lc:*alter*server*role*
+telemetry;SC3: 33205 xóa bệnh án;event.code:33205 AND winlog.event_data.statement_lc:*delete*from*
+telemetry;SC3: 33205 tắt audit;event.code:33205 AND winlog.event_data.statement_lc:*state*off*
 telemetry;SC3: 15457 xp_cmdshell;event.code:15457 AND winlog.event_data.param1:*xp_cmdshell*

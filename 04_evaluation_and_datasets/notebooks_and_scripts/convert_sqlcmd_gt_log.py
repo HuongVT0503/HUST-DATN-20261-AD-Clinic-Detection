@@ -58,7 +58,7 @@ def parse(path, variant):
         if variant:
             tags = ["SC3-VAR-AUDITFIRST"]
         else:
-            nums = re.findall(r'P(\d+)', base)
+            nums = re.findall(r'P(\d+[A-Za-z]?)', base)
             tags = [f"SC3-P{n}" for n in nums] if nums else [f"SC3-{base}"]
         for t in tags:
             rows.append((ts, t, phase))

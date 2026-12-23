@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
     Invoke-DoctorShiftChange_4624_4625.ps1
-    Sinh nhiễu nền: y bác sĩ đăng nhập đổi ca trên máy trạm chung WS01, tạo Event ID 4624/4625 bằng P/Invoke LogonUser (native, k giả log).
+    Sinh nhiễu nền: y bác sĩ đăng nhập đổi ca trên máy trạm chung WS01, tạo Event ID 4624/4625 bằng P/Invoke LogonUser (native, không giả log)
 .DESCRIPTION
     THIẾT KẾ:
     - Lịch ca sáng/chiều/đêm, số nhân sự mỗi ca KHÁC nhau, đổi theo tuần (xoay người trực). Ca đêm kíp trực mỏng

@@ -33,7 +33,7 @@ $SqlConn = "tcp:$TargetServer,1433"
 if ($WithIncident) {
     $BadPath = "Z:\KhongTonTai\his_fail.bak"
     $qFail = "BACKUP DATABASE [$Database] TO DISK = N'$BadPath' WITH INIT;"
-    sqlcmd -S $SqlConn -E -Q $qFail 2>$null | Out-Null
+    sqlcmd -S $SqlConn -E -C -Q $qFail 2>$null | Out-Null
     Write-Host "   [SU CO] Backup vao '$BadPath' THAT BAI (o/duong dan hong). IT se chay lai." -ForegroundColor Red
     Start-Sleep -Seconds 2
 }
@@ -41,7 +41,7 @@ if ($WithIncident) {
 # 2. Backup thanh cong vao duong dan dung (33205 BACKUP hop le).
 $OutBak = Join-Path $BackupDir ("{0}_{1:yyyyMMdd_HHmmss}.bak" -f $Database, (Get-Date))
 $qOk = "BACKUP DATABASE [$Database] TO DISK = N'$OutBak' WITH INIT, STATS = 10;"
-sqlcmd -S $SqlConn -E -Q $qOk 2>$null | Out-Null
+sqlcmd -S $SqlConn -E -C -Q $qOk 2>$null | Out-Null
 Write-Host "   Backup thanh cong -> $OutBak (Event 33205 BACKUP hop le)." -ForegroundColor Green
 
 Write-Host "`n[+] Hoan tat mo phong backup dem!" -ForegroundColor Cyan

@@ -12,7 +12,7 @@ research.splunk.com / elastic.co ngày 24/11/2026) kèm 2 điểm lệch.
 - detection.fyi: https://detection.fyi/sigmahq/sigma/windows/process_creation/proc_creation_win_hktl_bloodhound_sharphound
 - MITRE: T1087.001/002, T1069.001/002, T1482, T1059.001
 - **Lệch:** rule gốc chỉ bắt chữ ký SharpHound (`Product`/`Company`/`Image`). Nhánh
-  `setspn -Q` trong `sc1_v1` là **tự thêm** để đại diện đường native loud. Cite thêm rule SigmaHQ "Potential SPN Enumeration Via Setspn.EXE" cho nhánh đó.
+  `setspn -Q` trong `sc1_v1` là **tự thêm** để đại diện đường native loud, tham chiếu rule SigmaHQ "Potential SPN Enumeration Via Setspn.EXE" (id b2b8de0a-a0b5-4a59-8070-6b0a95f18da8), đã ghi trong `_upstream_reference/NOTICE.md`.
 
 ### SC2-V1 (Kerberoasting RC4 0x17)
 - Nguồn: SigmaHQ `win_security_susp_rc4_kerberos.yml`, Florian Roth, 2017-02-06 (modified 2022-06-19).
@@ -37,10 +37,18 @@ Không phải rule công bố sẵn mà là bản "widen" có chủ đích để
 
 ### V3 (ngưỡng / cửa sổ trượt)
 Viết bằng **Sigma Correlation** (`event_count`, `group-by`, `timespan`, `condition`), tương đương **Elastic Threshold rule**. Analogue thực tế (phát hiện theo bất thường thay vì chữ ký): Elastic prebuilt "Newly Observed RC4 Kerberos Service Ticket Request" (`new_terms`).
+
+**SC3 có HAI kỹ thuật đọc trộm, cần HAI mô hình khác nhau (V3 và V4 bổ trợ nhau, không thay thế):**
+- *Trích xuất LẶP từng hồ sơ* (lặp `SELECT ... WHERE MaBenhAn='BA2026_000x'` qua từng bệnh án): mỗi câu có `WHERE MaBenhAn =` nên khớp mẫu tra cứu lẻ của HIS → **né luật nội dung/danh tính V4**; nhưng sinh hàng chục–trăm event 33205/phút → **SC3-V3 (ngưỡng tần suất, group-by `server_principal_name`)** bắt được. Đây là pha tấn công SC3-P4C.
+- *Dump một câu* (`SELECT * ... HoSoBenhAn`, kể cả `WHERE 1=1`): SQL Server Audit ghi **1 event 33205 bất kể số dòng** → ngưỡng tần suất bó tay; xử lý ở **SC3-V4 bằng NEO DANH TÍNH** — đọc rộng `HoSoBenhAn` từ principal KHÁC `SVC_HIS_Sync` và không khớp mẫu tra cứu 1 hồ sơ (`MaBenhAn = 'BA...'`) ⇒ nghi. Nhờ vậy `WHERE 1=1`/`LIKE '%'` từ tài khoản khác vẫn bị bắt; chỉ né được bằng `MaBenhAn = 'BA...' OR 1=1`. **KHÔNG** dựa vào việc có/không chữ `WHERE` (dễ bị `WHERE 1=1` né).
+- **Giới hạn trung thực:** so khớp chuỗi tĩnh trên `statement` luôn có thể bị né bằng biến thể cú pháp (vd `WHERE MaBenhAn='x' OR 1=1`); nếu kẻ tấn công chiếm chính `SVC_HIS_Sync` thì lọt neo danh tính; trích xuất low-and-slow (vài hồ sơ/phút) nằm dưới cửa sổ 1 phút của V3 → cần cửa sổ dài theo ca/ngày + hồ sơ hành vi định danh (xem mục Giới hạn). Khái niệm thu thập dữ liệu: MITRE ATT&CK T1005.
 - https://sigmahq.io/docs/meta/correlations.html
 - https://www.elastic.co/guide/en/security/current/rules-ui-create.html
 - https://www.elastic.co/docs/reference/security/prebuilt-rules/rules/windows/credential_access_kerberos_service_ticket_rc4
 - Ngưỡng là placeholder, tune từ baseline 7 ngày (ghi số + lý do).
+
+### EP-PS-4104 (lớp endpoint PowerShell Script Block Logging)
+Rule tự viết, dựa trên category `ps_script` của SigmaHQ và các từ khóa phát hiện phổ biến cho recon/kerberoast (adsisearcher, DirectorySearcher, servicePrincipalName, Rubeus, Invoke-Kerberoast, setspn, FromBase64String). Đây là LỚP TELEMETRY BỔ TRỢ cho SC1 (recon ADSI chạy in-process) và SC2 (kerberoast), KHÔNG phải biến thể V1–V4. Bật qua registry `EnableScriptBlockLogging=1` trên WS01. Tham chiếu: Microsoft about_Logging_Windows; MITRE T1558.003.
 
 ### V4 (ngữ cảnh + pháp lý)
 - Kerckhoffs: whitelist neo vào danh tính do KDC/DC xác thực (4769 TargetUserName, 1644 tài khoản gọi LDAP), IP máy trạm HIS chỉ là điều kiện phụ; không neo vào nội dung filter (xem Mục 5 ở dưới).
