@@ -9,8 +9,7 @@ Khi đánh giá trên một tập log lớn (tổng số sự kiện thật sẽ
 - Event-level: đếm từng dòng log khớp điều kiện.
 - Alert-level (gộp nhóm): đếm số cảnh báo đẩy lên dashboard sau khi SIEM đã gom nhóm sự kiện theo cửa sổ thời gian (event aggregation).
 
-Trong đồ án này tôi chuẩn hóa theo alert-level cho cả V1 đến V4, vì đây là con số mà nhân sự IT phòng khám thật sự phải xử lý mỗi sáng. Đây là lựa chọn có chủ đích, không phải mặc định.
-[Trong quyển phải chú thích: "TP, FP đếm theo số lượng cảnh báo (alerts); tỉ lệ phát hiện đếm theo kịch bản".]
+Trong đồ án này tôi chuẩn hóa theo alert-level cho cả V1 đến V4, vì đây là con số mà nhân sự IT phòng khám thật sự phải xử lý mỗi sáng. Đây là lựa chọn có chủ đích, không phải mặc định: TP, FP đếm theo số lượng cảnh báo (alerts), còn tỉ lệ phát hiện đếm theo kịch bản.
 
 ## 2. Hai chỉ số và công thức
 
@@ -35,10 +34,10 @@ Với dữ liệu cực kì mất cân bằng (tấn công hiếm, nền hợp l
 - J. Davis and M. Goadrich, "The Relationship Between Precision-Recall and ROC Curves", ICML 2006, pp. 233-240. DOI: 10.1145/1143844.1143874. Link PDF: https://www.biostat.wisc.edu/~page/rocpr.pdf
 - T. Saito and M. Rehmsmeier, "The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets", PLOS ONE 10(3): e0118432, 2015. DOI: 10.1371/journal.pone.0118432. Link: https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0118432
 
-[trong SOC thường ưu tiên Recall hơn Precision (bỏ lọt tấn công nguy hiểm hơn báo thừa), nên có thể cân nhắc F-beta với beta > 1 thay vì F1 khi tổng hợp. Note khi có số thật.]
+Trong SOC thường ưu tiên Recall hơn Precision (bỏ lọt tấn công nguy hiểm hơn báo thừa), nên khi tổng hợp có thể cân nhắc F-beta với beta > 1 thay vì F1.
 
 ## 4. lý thuyết ma trận nhầm lẫn và bối cảnh SOC
 
-- Confusion Matrix, Precision, Recall: bất kỳ giáo trình học máy nào, hoặc tài liệu scikit-learn (https://scikit-learn.org/stable/modules/model_evaluation.html) đủ để trích định nghĩa gốc.
+- Confusion Matrix, Precision, Recall: định nghĩa gốc theo tài liệu scikit-learn Model evaluation (https://scikit-learn.org/stable/modules/model_evaluation.html).
 - Alert fatigue và lọc cảnh báo: W. U. Hassan et al., "NoDoze: Combatting Threat Alert Fatigue with Automated Provenance Triage", NDSS 2019. Link: https://www.ndss-symposium.org/ndss-paper/nodoze-combatting-threat-alert-fatigue-with-automated-provenance-triage/
 - Góc Detection Engineering thực tiễn: SpecterOps "Funnel of Fidelity" (Jared Atkinson) và blog Anton Chuvakin về "Detection as Code" và đo lường SOC metrics.

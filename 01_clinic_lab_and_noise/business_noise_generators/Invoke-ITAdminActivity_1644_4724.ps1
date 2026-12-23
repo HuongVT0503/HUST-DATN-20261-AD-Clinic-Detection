@@ -6,7 +6,7 @@
        -> Sinh Event 1644 có servicePrincipalName/adminCount trong SearchFilter.
     2. Reset mật khẩu cho nhân viên quên mật khẩu (-> Event 4724 trên DC).
 .DESCRIPTION
-    VÌ SAO QUAN TRỌNG (ghi vào quyển 3.5, 5.6, UC02):
+    VÌ SAO QUAN TRỌNG:
     - 1644 nhạy cảm từ IT_Admin KHỚP điều kiện bắt của SC1-V4 (selection_sensitive) nhưng KHÔNG khớp
       whitelist (whitelist chỉ neo danh tính SVC_HIS_Sync + IP máy trạm HIS) -> FP CÒN LẠI có
       chủ đích: chứng minh whitelist neo danh tính không tự động nuốt mọi hoạt động quản trị, kể cả khi
@@ -16,7 +16,7 @@
       cảnh báo khi hoạt động nhạy cảm đến từ danh tính/IP ngoài whitelist, kể cả IT hợp lệ. Đây là
       đánh đổi Precision-Recall có chủ đích, không phải lỗ hổng che giấu.
 .NOTES
-    THAM SỐ TỰ QUYẾT (không src): số lần truy vấn, số lần reset, tài khoản IT dùng
+    THAM SỐ TỰ QUYẾT (không có nguồn tham khảo cụ thể, tác giả tự chọn): số lần truy vấn, số lần reset, tài khoản IT dùng
     YÊU CẦU: chạy dưới 1 tài khoản có quyền reset mật khẩu (GRP_IT_Admin hoặc CLINIC\Administrator).
     Chạy từ WS01: cùng máy với HIS client, nên chỉ danh tính tách được IT với SVC_HIS_Sync
     Nếu tài khoản không có quyền reset, phần 4724 bỏ qua, phần 1644 vẫn chạy

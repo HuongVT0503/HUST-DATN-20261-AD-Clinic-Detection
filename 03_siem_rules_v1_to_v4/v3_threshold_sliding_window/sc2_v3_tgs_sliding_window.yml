@@ -6,7 +6,8 @@
 # Provenance: base sc2_v2 (SigmaHQ 496a0e47-...); nguong = Sigma Correlation value_count.
 # Analogue thuc te: Elastic prebuilt "Kerberos Traffic from Unusual Process" / phat hien kerberoast theo so SPN.
 # gte la PLACEHOLDER - CHUA CHOT. Chay baseline bang `--threshold auto` (seed_1) de lay N (= max SPN rieng biet/client o nen + 1),
-#   roi SET gte = dung N do (REPLAY_RUNBOOK muc 6). KHONG chot so tay truoc khi chay lab. PROD phai tune lai tu baseline that.
+#   N do GHI vao RULE_VERSION.txt/ghi chu seed - KHONG sua gia tri `gte` trong file nay (giu placeholder de hash luat
+#   khong doi giua 2 seed; nguong thuc thi do `--threshold` quyet dinh, xem REPLAY_RUNBOOK muc 6). KHONG chot so tay truoc khi chay lab. PROD phai tune lai tu baseline that.
 #
 # PHAM VI: V3 bat KIEU SWEEP (nhieu SPN) - pha SC2-2D. Kerberoast 1-SPN don le (2A/2B/2C) KHONG phai hien tuong
 #   dem SPN nen V3 khong bat kieu do -> do la viec cua V1 (chu ky enc-type 0x17) va V4 (neo danh tinh/ngu canh).
@@ -26,7 +27,7 @@ correlation:
     - TargetUserName
   timespan: 10m
   condition:
-    gte: 3             # PLACEHOLDER chua chot - set = N auto in ra o seed_1. Vd nen chi co HIS (1 SPN) -> auto=2; co client hop le cham 2 dich vu -> auto=3.
+    gte: 3             # PLACEHOLDER - GIU NGUYEN, khong sua giua cac seed. N thuc thi truyen qua `--threshold`. Vd nen chi co HIS (1 SPN) -> auto=2; co client hop le cham 2 dich vu -> auto=3.
     field: ServiceName
 level: high
 tags:

@@ -1,7 +1,6 @@
 # Cơ sở học thuật cho bộ sinh nhiễu nghiệp vụ (Business Noise Generator)
 
-// File này lưu vết nguồn cho phần script sinh lưu lượng nền hợp lệ của phòng khám (Invoke-DoctorShiftChange, Invoke-HISXmlSync).
-// Các nguồn dưới đây đã kiểm chứng link/số hiệu vào ngày 22/11/2026. Trước khi đưa vào quyển vẫn nên mở lại kiểm tra nguồn gốc một lần nữa.
+File này lưu vết nguồn cho phần script sinh lưu lượng nền hợp lệ của phòng khám (Invoke-DoctorShiftChange, Invoke-HISXmlSync). Các nguồn dưới đây đã kiểm chứng link/số hiệu vào ngày 22/11/2026.
 
 ## 1. Trụ cột phương pháp luận: mô phỏng hành vi người dùng (GHOSTS)
 

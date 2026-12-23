@@ -37,7 +37,7 @@ correlation:
     - server_principal_name
   timespan: 1m
   condition:
-    gte: 50   # PLACEHOLDER: tune tu baseline (max_baseline + 1), chot tren seed_1
+    gte: 50   # PLACEHOLDER - GIU NGUYEN giua cac seed; N thuc thi truyen qua --threshold. Tune tu baseline (max_baseline + 1), chot tren seed_1
 level: high
 tags:
   - attack.collection

@@ -30,7 +30,7 @@ detection:
     SubjectUserName: 'SVC_HIS_Sync'
     IpAddress: '172.31.10.30'     # WS01 - ghim IP tinh, xem AWS_EC2_3VM_DEPLOYMENT_GUIDE.md muc 1.2
   condition: selection_1644 and selection_sensitive and not filter_his_identity_source
-# GIOI HAN (ghi vao quyen): trong lab nay, don bay tang Precision cua SC1-V4 so voi V2 la BO LOC THUOC TINH NHAY CAM
+# GIOI HAN: trong lab nay, don bay tang Precision cua SC1-V4 so voi V2 la BO LOC THUOC TINH NHAY CAM
 # (chi 1644 chua servicePrincipalName/adminCount), loai bo hang loat 1644 lanh tinh (department=, objectClass=...).
 # Rieng khoi whitelist 'filter_his_identity_source' gan nhu KHONG kich hoat trong lab: SVC_HIS_Sync chi truy van
 # department= (khong nhay cam) nen von da bi loai o selection_sensitive. Whitelist la lop phong thu cho truong hop

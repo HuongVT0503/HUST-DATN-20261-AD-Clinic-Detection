@@ -241,17 +241,21 @@ Start-Sleep 15
 Start-Sleep -Seconds 90   # tach cua so P4C khoi pha truoc (pad 5s + cua so 1 phut cua V3)
 sqlcmd -S SRV02.clinic.local -E -C -i .\variant_scripted_rowbyrow_exfil_P4C.sql | Tee-Object C:\ground_truth_sql.log -Append   # P4C (lan tranh): trich xuat LAP tung ho so - chay TRUOC abuse_svc de con du ho so
 Start-Sleep -Seconds 90   # tach P4C khoi P4 (abuse_svc) de cac nhan khong dinh nhau
-# KIEM (diem 3): sau khi replay, dem trong Kibana 33205 action_id=SL khop statement *MaBenhAn = 'BA* trong cua so P4C -> phai ~80. It hon nhieu => vong WHILE chua sinh du event, doi P4C sang 80 batch rieng (moi cau + GO).
+# KIEM: sau khi replay, dem trong Kibana so 33205 action_id=SL khop statement *MaBenhAn = 'BA* trong cua so P4C -> phai ~80. It hon nhieu nghia la vong WHILE chua sinh du event, khi do doi P4C sang 80 batch rieng (moi cau + GO).
 sqlcmd -S SRV02.clinic.local -E -C -i .\abuse_svc_his_read_delete_emr.sql  | Tee-Object C:\ground_truth_sql.log -Append
 Start-Sleep 15
 sqlcmd -S SRV02.clinic.local -E -C -i .\disable_sql_audit_33205.sql        | Tee-Object C:\ground_truth_sql.log -Append
 ```
-Biến thể SC3 (chỉ lần thu đánh giá, thứ tự KHÁC: tắt audit TRƯỚC rồi mới đọc/xóa, để chứng minh lệnh tắt audit tự sinh 33205 CRITICAL). Chạy trên 1 bản dataset riêng vì sau khi tắt audit sẽ không còn 33205 cho các bước sau. Làm SAU khi đã xuất `.evtx` ở §8; nạp lại dữ liệu + bật lại audit (§7.4, phần SRV02) rồi mới chạy:
+Biến thể SC3 (chỉ lần thu đánh giá, thứ tự KHÁC: tắt audit TRƯỚC rồi mới đọc/xóa, để chứng minh lệnh tắt audit tự sinh 33205 CRITICAL). Chạy trên 1 bản dataset riêng vì sau khi tắt audit sẽ không còn 33205 cho các bước sau. Làm SAU khi đã xuất `.evtx` ở §8; nạp lại dữ liệu + bật lại audit (§7.4, phần SRV02) rồi mới chạy. **Lưu ý quyền:** §7.4 đã DROP `SVC_HIS_Database` khỏi sysadmin, nên biến thể PHẢI leo thang lại qua single-user mode (như P2 §7.3), chạy dưới chính `CLINIC\SVC_HIS_Database` — nếu chạy bằng Administrator thì sai thủ phạm, còn chạy bằng `SVC_HIS_Database` ở chế độ thường thì bị từ chối `ALTER SERVER ROLE/AUDIT`.
 ```powershell
+# Trong cua so PowerShell cua SVC_HIS_Database (runas /user:CLINIC\SVC_HIS_Database ...; whoami ra clinic\svc_his_database):
 wevtutil cl Application      # đã xuất file chính ở §8 rồi mới xóa; không xóa thì sự kiện bị đếm 2 lần
-sqlcmd -S SRV02.clinic.local -E -C -i .\variant_disable_audit_first.sql    | Tee-Object C:\ground_truth_variant.log -Append
+net stop MSSQLSERVER ; net start MSSQLSERVER /m    # single-user: local admin = sysadmin tam thoi (file tu them minh vao sysadmin vinh vien)
+sqlcmd -S localhost -E -C -i .\variant_disable_audit_first.sql | Tee-Object C:\ground_truth_variant.log -Append
+net stop MSSQLSERVER ; net start MSSQLSERVER       # tro lai multi-user
 wevtutil epl Application "C:\evtx\srv02_application_variant_audit_first.evtx"
 ```
+> File biến thể tách 2 mốc `VARIANT_P2` (thêm role) và `VARIANT_AUDITOFF` (tắt audit), cách nhau `WAITFOR DELAY 5s`, để mục 6b khẳng định đúng lệnh tắt audit sinh cảnh báo.
 Ground truth: `C:\ground_truth.csv` (WS01, SC1/SC2) + `C:\ground_truth_sql.log` (SRV02, SC3) + `C:\ground_truth_variant.log` (SRV02, biến thể SC3).
 
 Kiểm mốc ngay sau khi tấn công xong, trước khi xuất log (script chỉ đọc file):
@@ -345,6 +349,13 @@ Get-WinEvent -FilterHashtable @{LogName='Directory Service'; Id=1644} |
 (Get-WinEvent -FilterHashtable @{LogName='Application'; Id=33205} | Where-Object { $_.Message -match 'SVC_HIS_Sync' -and $_.Message -match 'HoSoBenhAn' }).Count
 ```
 Driver chạy 80 chu kỳ tra cứu lẻ (+ 3 chu kỳ cuối ngày) + 1 lượt đọc hàng loạt, nên số này phải từ ~80 trở lên.
+
+### 8.5. Xác nhận mã `action_id` của SQL Audit (cho luật SC3-V3/SC3-V4)
+SC3-V3 (SELECT) và SC3-V4 (DELETE/UPDATE) neo theo `action_id` có cấu trúc thay vì khớp chuỗi `statement`. Mã `action_id` do SQL Server sinh; xác nhận đúng trước khi tin luật (chạy trên SRV02):
+```powershell
+sqlcmd -S localhost -E -C -Q "SELECT action_id, name, class_desc FROM sys.dm_audit_actions WHERE name IN (N'SELECT',N'UPDATE',N'DELETE') AND class_desc='OBJECT' ORDER BY name;"
+```
+Kỳ vọng: `SELECT -> SL`, `UPDATE -> UP`, `DELETE -> DL` (SL đã dùng ở SC3-V3). Nếu mã khác, sửa lại `action_id` trong `sc3_v4_...yml` + KQL cho khớp. (Sự kiện đổi role / tắt audit là audit-group, `action_id` có thể NULL — luật bắt nhóm này bằng token chuẩn hóa trên `statement_lc`, không dựa `action_id`.)
 
 ---
 

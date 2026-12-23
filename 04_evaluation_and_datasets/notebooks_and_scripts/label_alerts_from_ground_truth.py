@@ -155,6 +155,13 @@ def label_rows(alerts, intervals, time_col, match_scenario, attack_ip=None):
     return alerts
 
 
+def drop_baseline_ip(df, ip):
+    """Loai cac dong co source.ip = ip khoi tap NEN (khi tinh nguong). Khong doi gi neu khong co cot/ip."""
+    if ip and "source.ip" in df.columns:
+        return df[df["source.ip"].astype(str) != str(ip)]
+    return df
+
+
 def max_count_in_window(df, time_col, group_col, window, distinct_col=None):
     """Gia tri lon nhat trong 1 cua so [t, t+window] cua cung 1 nhom:
     so su kien (distinct_col=None) hoac so gia tri rieng biet cua distinct_col (value_count)."""
@@ -178,7 +185,7 @@ def sweep(alerts, intervals, args):
     if args.group_col and args.group_col not in alerts.columns:
         sys.exit(f"[!] Khong co cot '{args.group_col}'. Cac cot dang co: {list(alerts.columns)}")
     base = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
-    benign = base[base["label"] == "FP"]
+    benign = drop_baseline_ip(base[base["label"] == "FP"], args.baseline_exclude_ip)
     attack = base[base["label"] == "TP"]
     dc = getattr(args, "distinct_col", None)
     b_max = max_count_in_window(benign, args.time_col, args.group_col, args.window, dc)
@@ -211,6 +218,8 @@ def main():
                     help="Chi tinh TP khi canh bao trung dung nhom kich ban (can cot 'scenario' trong alerts).")
     ap.add_argument("--attack-ip", default=None,
                     help="Chi tinh TP khi source.ip = IP nay (SC1: 1644 nen cua DC01 roi trung khoang tan cong se la FP).")
+    ap.add_argument("--baseline-exclude-ip", default=None,
+                    help="Loai source.ip nay khoi NEN khi tinh nguong auto (vd DC01 172.31.10.10 tu truy van LDAP rat nhieu, khong dai dien baseline may tram).")
     ap.add_argument("--pad", default="0s",
                     help="Noi moi khoang [START-pad, END+pad] (vd 5s): bu lech dong ho giua cac may + do tre ghi log.")
     ap.add_argument("--scenario", default=None,
@@ -248,7 +257,7 @@ def main():
     if args.threshold:
         if str(args.threshold).lower() == "auto":
             benign = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
-            benign = benign[benign["label"] == "FP"]
+            benign = drop_baseline_ip(benign[benign["label"] == "FP"], args.baseline_exclude_ip)
             n = max_count_in_window(benign, args.time_col, args.group_col, args.window, args.distinct_col) + 1
             print(f"[+] V3 nguong auto = max baseline + 1 = {n}")
         else:

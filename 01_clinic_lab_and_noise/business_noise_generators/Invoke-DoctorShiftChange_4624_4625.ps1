@@ -14,7 +14,7 @@
     - GHOSTS Framework, Updyke et al., CMU/SEI-2018-TR-005 (2018). github.com/cmu-sei/GHOSTS
     - ATLASv2 (arXiv:2401.01341), HIKARI-2021 (Appl. Sci. 2021, 11, 7868).
     - CISA #StopRansomware HPH, AA20-302A (rui ro tai khoan dung chung nganh y te).
-    THAM SỐ TỰ QUYẾT (không src): số nhân sự mỗi ca, tỉ lệ gõ sai 5%, lịch ca, seed, số lần gõ sai gây lockout. Dùng LogonUser sinh đúng 4624/4625 native.
+    THAM SỐ TỰ QUYẾT (không có nguồn tham khảo cụ thể, tác giả tự chọn): số nhân sự mỗi ca, tỉ lệ gõ sai 5%, lịch ca, seed, số lần gõ sai gây lockout. Dùng LogonUser sinh đúng 4624/4625 native.
 #>
 
 param(

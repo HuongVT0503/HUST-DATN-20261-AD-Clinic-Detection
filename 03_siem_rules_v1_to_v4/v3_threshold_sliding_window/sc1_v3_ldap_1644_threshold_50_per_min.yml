@@ -17,7 +17,7 @@ correlation:
     - IpAddress        # neu 1644 khong co IpAddress dang field, xem muc 8.1 playbook
   timespan: 1m
   condition:
-    gte: 50            # PLACEHOLDER: tune tu baseline
+    gte: 50            # PLACEHOLDER - GIU NGUYEN giua cac seed; N thuc thi truyen qua --threshold. Tune tu baseline
 level: high
 tags:
   - attack.discovery

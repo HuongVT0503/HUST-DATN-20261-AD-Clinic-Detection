@@ -56,7 +56,16 @@ def parse(path, variant):
         if not ts:
             continue
         if variant:
-            tags = ["SC3-VAR-AUDITFIRST"]
+            # Giu nguyen pha con de phan biet lenh them-role vs tat-audit:
+            #   VARIANT_P2 -> SC3-VAR-P2 ; VARIANT_AUDITOFF -> SC3-VAR-AUDITOFF ; VARIANT (cu) -> SC3-VAR-AUDITFIRST.
+            ub = base.upper()
+            if ub.startswith("VARIANT_"):
+                sub = base[len("VARIANT_"):]
+            elif ub == "VARIANT":
+                sub = "AUDITFIRST"
+            else:
+                sub = base
+            tags = [f"SC3-VAR-{sub or 'AUDITFIRST'}"]
         else:
             nums = re.findall(r'P(\d+[A-Za-z]?)', base)
             tags = [f"SC3-P{n}" for n in nums] if nums else [f"SC3-{base}"]

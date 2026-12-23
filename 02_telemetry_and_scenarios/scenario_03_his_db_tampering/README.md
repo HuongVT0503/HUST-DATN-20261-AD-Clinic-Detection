@@ -25,9 +25,9 @@ Thứ tự: P2 -> P3 -> **P4 (đọc/xóa) -> P5 (tắt audit CUỐI)**.
 Nếu tắt audit trước P4 thì DELETE không còn sinh 33205, mất ground truth. 
 
 ## 3. Pha P2 (leo thang)
-Vấn đề cốt lõi: `SVC_HIS_Database` chỉ có `db_datareader/writer` + DENY DELETE, KHÔNG phải sysadmin. Mà tắt audit / bật xp_cmdshell / vượt DENY DELETE đều cần sysadmin. Dưới đây là các hướng leo thang, bạn CHỌN 1 và tự hiện thực từ nguồn gốc:
+Vấn đề cốt lõi: `SVC_HIS_Database` chỉ có `db_datareader/writer` + DENY DELETE, KHÔNG phải sysadmin. Mà tắt audit / bật xp_cmdshell / vượt DENY DELETE đều cần sysadmin. Đồ án leo thang bằng một kỹ thuật dùng công cụ sẵn có của Windows/SQL:
 
-- **Hướng local admin -> sysadmin qua single-user mode.** Local admin của
+- **Local admin -> sysadmin qua single-user mode.** Local admin của
   máy chủ SQL có thể đưa SQL về single-user mode; ở chế độ đó thành viên nhóm Administrators cục
   bộ kết nối được với quyền sysadmin, rồi tự thêm mình vào server role `sysadmin` vĩnh viễn.
   Sinh sự kiện 33205 role-change (chính là cái V4 bắt). Chỉ dùng công cụ sẵn có của Windows/SQL.

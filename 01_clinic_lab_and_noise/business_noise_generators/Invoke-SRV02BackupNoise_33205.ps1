@@ -8,10 +8,10 @@
     - Phòng khám thật backup CSDL bệnh án hằng đêm; thỉnh thoảng lỗi (ổ đầy, đường dẫn sai) rồi chạy lại. Nhiễu này làm bộ dữ liệu có sự cố thật, không sạch giả tạo.
     - Backup là thao tác admin hợp lệ trên SQL. 33205 BACKUP không nằm trong selection_tamper của
       SC3-V4 (chỉ bắt ALTER ROLE / STATE=OFF / DELETE / DROP / TRUNCATE), nên backup KHÔNG gây FP cho
-      SC3-V4. 
-      : audit ghi mọi thứ (nền 33205 lớn), luật V4 chỉ bắt đúng nhóm phá hoại -> minh họa base-rate và tính chọn lọc của luật
+      SC3-V4. Audit ghi mọi thao tác (nền 33205 lớn) trong khi luật V4 chỉ bắt đúng nhóm phá hoại ->
+      minh họa nghịch lý base-rate và tính chọn lọc của luật.
 .NOTES
-    THAM SỐ TỰ QUYẾT (không src): số lần backup, có/không sự cố.
+    THAM SỐ TỰ QUYẾT (không có nguồn tham khảo cụ thể, tác giả tự chọn): số lần backup, có/không sự cố.
     YÊU CẦU: chạy trên SRV02, dưới tài khoản có quyền BACKUP DATABASE (vd SVC_HIS_Database hoặc admin).
     Thu muc backup: C:\SQLBackup (tao truoc). Audit spec phai co BACKUP_RESTORE_GROUP (Configure_SQL_Server_Audit_33205.sql muc 3).
 #>

@@ -9,7 +9,7 @@
       nhieu dich vu. Mot client hop le xin ve cho >1 SPN la binh thuong.
     - Nho co client da-SPN HOP LE nay, baseline SC2-V3 (value_count theo ServiceName, group-by TargetUserName)
       co max = 2 SPN rieng biet/client -> `--threshold auto` seed_1 ra N = 2 + 1 = 3.
-    - LUU Y (khong overclaim): FP=0 tren CHINH nen seed_1 la hien nhien theo dinh nghia (N = max nen + 1), khong chung minh gi.
+    - LUU Y: FP=0 tren CHINH nen seed_1 la hien nhien theo dinh nghia (N = max nen + 1), khong chung minh gi.
       Bang chung ngưong "tach bach" chi co o seed_2 dung N cua seed_1: client giam sat (2 SPN) duoi N, sweep (>=4 SPN) vuot N.
       Con so 2 SPN (nen) / >=4 SPN (sweep) la lua chon thiet ke cua lab.
     - CANH BAO: pha nay xin ve :1433 (ServiceName = SVC_HIS_Database) nen KHOP SC2-V4 -> sinh FP cho V4 (xem README scenario_02 + falsepositives trong sc2_v4...yml).
@@ -19,7 +19,7 @@
     Ky thuat: .NET KerberosRequestorSecurityToken xin ve TGS cho tung SPN (native, khong can tool ngoai).
     Moi SPN sinh 1 Event 4769 tren DC01 (ServiceName = tai khoan dich vu, TargetUserName = SVC_Monitoring).
     YEU CAU: chay DUOI context SVC_Monitoring (vd scheduled task) de TargetUserName = SVC_Monitoring.
-    THAM SO TU QUYET (khong src): so chu ky, nhip giua cac chu ky. Mac dinh mo phong vai lan health-check.
+    THAM SO TU QUYET (khong co nguon tham khao cu the, tac gia tu chon): so chu ky, nhip giua cac chu ky. Mac dinh mo phong vai lan health-check.
     KHONG dung chung TargetUserName voi tai khoan chay pha tan cong sweep (SC2-2D), de 2 nhom tach bach.
 #>
 

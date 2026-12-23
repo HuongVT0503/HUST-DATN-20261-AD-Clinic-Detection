@@ -93,7 +93,7 @@ done
 ```
 Chạy xong mới sang mục 5 (Kibana/export CSV) — mọi số liệu V1→V4, Confusion Matrix sau đó đều lấy từ index ĐÃ ẩn danh.
 
-**Gotcha đã gặp thật (16/12), đã sửa trong `emr_anonymize_postingest_pipeline.json`:** nếu gsub CCCD trên `message` KHÔNG giới hạn `"if": "ctx.event?.code == '33205'"`, nó chạy trên MỌI loại event — và Logon GUID toàn số 0 (`{00000000-0000-0000-0000-000000000000}`, cực phổ biến ở sự kiện 4624 logon SYSTEM) tình cờ khớp đúng pattern "12 chữ số bắt đầu bằng 0" → bị redact nhầm hàng nghìn dòng không liên quan PII. Pipeline hiện tại đã thêm điều kiện `if` giới hạn chỉ chạy trên `event.code == 33205`. Nếu đã lỡ chạy bản cũ (không có `if`) → xóa data stream, nạp lại từ đầu (mục 3) với pipeline bản mới, không chạy `_update_by_query` ẩn danh trên index đã bị redact nhầm (sẽ không tự sửa lại được vì giá trị gốc đã mất).
+**Dương tính giả của regex khử nhận dạng (đã xử lý trong `emr_anonymize_postingest_pipeline.json`):** nếu gsub CCCD trên `message` KHÔNG giới hạn `"if": "ctx.event?.code == '33205'"`, nó chạy trên MỌI loại event — và Logon GUID toàn số 0 (`{00000000-0000-0000-0000-000000000000}`, cực phổ biến ở sự kiện 4624 logon SYSTEM) tình cờ khớp đúng pattern "12 chữ số bắt đầu bằng 0" → bị redact nhầm hàng nghìn dòng không liên quan PII. Pipeline hiện tại đã thêm điều kiện `if` giới hạn chỉ chạy trên `event.code == 33205`. Nếu đã lỡ chạy bản cũ (không có `if`) → xóa data stream, nạp lại từ đầu (mục 3) với pipeline bản mới, không chạy `_update_by_query` ẩn danh trên index đã bị redact nhầm (sẽ không tự sửa lại được vì giá trị gốc đã mất).
 
 ## 4d. Đếm sự kiện theo nguồn log (chạy SAU 4b, 4c)
 ```bash
@@ -141,16 +141,17 @@ for V in v1 v2 v4; do for S in 1 2 3; do
     --out ../alerts_exported_csv/${V}_sc${S}_labeled.csv
 done; done
 # V3 bước 1: chọn ngưỡng: --sweep in "max sự kiện baseline/1 cửa sổ/1 nhóm" + bảng N -> alerts/TP/FP (không ghi file).
-#   Quy tắc chọn N (cố định trước, ghi vào quyển): N = max baseline + 1 (nhỏ nhất mà nền KHÔNG sinh cảnh báo).
+#   Quy tắc chọn N (cố định trước): N = max baseline + 1 (nhỏ nhất mà nền KHÔNG sinh cảnh báo).
 #   Nếu ngưỡng đó làm mất kịch bản (cột phat_hien_kich_ban = '-') thì đó là kết quả thật của V3, ghi nhận, không hạ N cho đẹp số.
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc1.csv --scenario SC1 --match-scenario --pad 5s \
-  --window 1min --group-col source.ip --attack-ip 172.31.10.30 --ground-truth $GT --sweep 1-60
+  --window 1min --group-col source.ip --attack-ip 172.31.10.30 --baseline-exclude-ip 172.31.10.10 --ground-truth $GT --sweep 1-60
 # V3 bước 2 — chạy với ngưỡng auto (= max baseline + 1, in luôn N chọn được):
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc1.csv --force-version V3 --scenario SC1 --match-scenario --pad 5s \
-  --threshold auto --window 1min --group-col source.ip --attack-ip 172.31.10.30 --ground-truth $GT --out ../alerts_exported_csv/v3_sc1_labeled.csv
+  --threshold auto --window 1min --group-col source.ip --attack-ip 172.31.10.30 --baseline-exclude-ip 172.31.10.10 --ground-truth $GT --out ../alerts_exported_csv/v3_sc1_labeled.csv
 # SC2-V3 = value_count: dem SO SPN RIENG BIET (ServiceName) moi client (TargetUserName) xin -> bat kerberoast SWEEP (SC2-2D).
 #   HIS chi xin 1 SPN nen so rieng biet = 1 (duoi nguong); sweep xin nhieu SPN -> vuot nguong.
-#   NGUONG tu BASELINE: dung `--threshold auto` o seed_1, ghi lai N auto in ra (= max SPN rieng biet/client o nen + 1), roi SET gte cua luat = N do (dung 1 so cho ca luat va cham diem). Seed_2 dung `--threshold <N_seed1>`. KHONG chot so tay truoc khi chay.
+#   NGUONG tu BASELINE: dung `--threshold auto` o seed_1, ghi lai N auto in ra (= max SPN rieng biet/client o nen + 1). Seed_2 dung `--threshold <N_seed1>`. KHONG chot so tay truoc khi chay.
+#   LUU N DAU: ghi N da chot vao <seed_dir>/RULE_VERSION.txt (hoac ghi chu seed), KHONG sua `gte` trong file luat V3. Nguong thuc thi do `--threshold` quyet dinh (script khong doc `gte` tu yml); giu `gte` placeholder de hash luat KHONG doi giua 2 seed (save_rule_version --compare moi khong bao lech).
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc2.csv --force-version V3 --scenario SC2 --match-scenario --pad 5s \
   --threshold auto --window 10min --group-col winlog.event_data.TargetUserName --distinct-col winlog.event_data.ServiceName --ground-truth $GT --out ../alerts_exported_csv/v3_sc2_labeled.csv
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v3_sc3.csv --force-version V3 --scenario SC3 --match-scenario --pad 5s \
@@ -169,19 +170,21 @@ python3 -I plot_precision_recall_tradeoff.py --metrics metrics_summary.csv --out
 Precision đếm theo cảnh báo; Detection Rate đếm theo kịch bản, tách `DR_T` (bản thường) và `DR_LT` (bản lẩn tránh). Định nghĩa ở đầu `calculate_confusion_matrix.py`.
 Script báo `END <= START` -> mốc ground truth của pha đó hỏng, pha đó bị bỏ qua: sửa script tấn công rồi thu lại, không sửa tay file CSV.
 Chạy nhiều seed: mỗi seed 1 index sạch (xóa data stream, mục 3) và để riêng `.evtx`, ground truth, CSV trong `seed_1/`, `seed_2/` (cùng cấp với `alerts_exported_csv/`).
-Ngưỡng V3 (cả SC1/SC2/SC3): seed 1 dùng `--threshold auto`, ghi lại N in ra; seed 2 dùng đúng N đó (`--threshold <N>`), không chạy `auto` lại, vì `auto` tính lại N theo nền của seed 2 thì 2 seed không còn cùng luật V3. Sau seed 1, set `gte` trong file luật V3 = đúng N auto in ra để luật và số liệu khớp nhau.
+Ngưỡng V3 (cả SC1/SC2/SC3): seed 1 dùng `--threshold auto`, ghi lại N in ra; seed 2 dùng đúng N đó (`--threshold <N>`), không chạy `auto` lại, vì `auto` tính lại N theo nền của seed 2 thì 2 seed không còn cùng luật V3. **KHÔNG sửa `gte` trong file luật V3 giữa 2 seed** — nếu sửa thì `save_rule_version.py --compare` ở seed 2 sẽ báo lệch hash và dừng. Giữ `gte` placeholder, ghi N đã chốt vào `RULE_VERSION.txt`/ghi chú seed; ngưỡng thực thi do `--threshold` quyết định chứ script không đọc `gte` từ yml. (Riêng SC1-V3 thêm `--baseline-exclude-ip 172.31.10.10` để loại DC01 — máy tự truy vấn LDAP rất nhiều — khỏi nền khi tính ngưỡng cho máy trạm.)
 `metrics_summary.csv` + 2 ảnh trong `figures/` là số liệu thật (Chương Kết quả).
 
 ## 6b. Biến thể SC3 "tắt audit trước" (đánh giá RIÊNG, không trộn vào tập chính)
 Mục đích: chứng minh dù kẻ tấn công tắt audit TRƯỚC thì chính lệnh tắt audit vẫn sinh 33205 CRITICAL và V4 vẫn bắt. Đây là demo tính bất biến, báo cáo định tính (không cộng vào mẫu số DR chính).
 ```bash
 # Nạp srv02_application_variant_audit_first.evtx vào INDEX RIÊNG (xóa/đổi data stream trước, xem mục 3), rồi:
+# convert --variant giờ giữ 2 pha con: SC3-VAR-P2 (thêm role) và SC3-VAR-AUDITOFF (tắt audit).
 python3 convert_sqlcmd_gt_log.py ../evtx_master_datasets/ground_truth_variant.log ../evtx_master_datasets/ground_truth_variant.csv --variant
-# Chấm riêng: xác nhận V4 vẫn có >=1 cảnh báo TP cho lệnh tắt audit trong biến thể.
 python3 -I label_alerts_from_ground_truth.py --alerts ../alerts_exported_csv/alerts_v4_variant.csv \
   --force-version V4 --scenario SC3 --match-scenario --pad 5s \
   --ground-truth ../evtx_master_datasets/ground_truth_variant.csv \
   --out ../alerts_exported_csv/v4_variant_labeled.csv
+# KHANG DINH: mo v4_variant_labeled.csv, phai co >=1 dong label=TP voi matched_scenario = SC3-VAR-AUDITOFF
+#   -> chinh lenh TAT AUDIT sinh canh bao, khong phai nho lenh them-role o SC3-VAR-P2 (2 pha da tach moc).
 ```
 
 ## 7. Giải phóng RAM
