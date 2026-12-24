@@ -21,7 +21,8 @@ param(
 
 $ErrorActionPreference = "SilentlyContinue"
 $rng = [System.Random]::new($Seed + ($(if ($BurstMode) { 777 } else { 0 })))
-$SqlConn = "tcp:$TargetServer,1433"
+# Một kết nối dùng lại cho cả lượt chạy: nhịp truy vấn chỉ còn phụ thuộc Start-Sleep, không cộng thời gian mở sqlcmd.exe.
+$SqlConn = New-Object System.Data.SqlClient.SqlConnection "Server=tcp:$TargetServer,1433;Integrated Security=SSPI;TrustServerCertificate=True;Connect Timeout=15"
 
 Write-Host "[*] SVC_HIS_Report tra cuu le ho so benh an (33205 SL hop le)$(if ($BurstMode) { ' - chu ky bao cao (burst)' })..." -ForegroundColor Cyan
 Write-Host "    -> Windows auth toi tcp:$TargetServer,1433 duoi danh tinh tien trinh (phai la CLINIC\SVC_HIS_Report)." -ForegroundColor Gray
@@ -29,17 +30,26 @@ Write-Host "    -> Windows auth toi tcp:$TargetServer,1433 duoi danh tinh tien t
 function Invoke-ReportLookup([string]$MaBenhAn) {
     # Đúng mẫu tra cứu một hồ sơ -> single_record_lookup = true -> SC3-V4 miễn trừ.
     $q = "SET NOCOUNT ON; SELECT MaBenhAn, HoTen, ChanDoanICD10 FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE MaBenhAn = '$MaBenhAn';"
-    $null = sqlcmd -S $SqlConn -E -C -b -Q $q 2>&1
-    return ($LASTEXITCODE -eq 0)
+    try {
+        $cmd = $SqlConn.CreateCommand(); $cmd.CommandText = $q
+        $rd = $cmd.ExecuteReader(); while ($rd.Read()) { }; $rd.Close()
+        return $true
+    } catch {
+        Write-Host "   [LOI SQL] $($_.Exception.Message)" -ForegroundColor Red
+        return $false
+    }
 }
 
 if ($BurstMode -and -not $PSBoundParameters.ContainsKey("LookupCount")) { $LookupCount = 40 }
+try { $SqlConn.Open() } catch { Write-Host "   [LOI SQL] Khong mo duoc ket noi: $($_.Exception.Message)" -ForegroundColor Red; exit 1 }
+$okCount = 0; $sw = [Diagnostics.Stopwatch]::StartNew()
 for ($i = 1; $i -le $LookupCount; $i++) {
     $id = "BA2026_" + ("{0:D4}" -f ($rng.Next(1, $RecordMax + 1)))
     $ok = Invoke-ReportLookup $id
-    if ($ok) { Write-Host "   Tra cuu le ho so $id (33205 SL hop le)." -ForegroundColor Green }
+    if ($ok) { $okCount++; Write-Host "   Tra cuu le ho so $id (33205 SL hop le)." -ForegroundColor Green }
     # Nhịp thường: giãn cách rộng (rải rác trong ngày). Burst: giãn cách rất ngắn (dồn cụm báo cáo).
     if ($BurstMode) { Start-Sleep -Milliseconds $rng.Next(150, 500) }
     else            { Start-Sleep -Milliseconds $rng.Next(1500, 4000) }
 }
-Write-Host "[+] Xong $LookupCount tra cuu le hop le cua SVC_HIS_Report." -ForegroundColor Cyan
+$SqlConn.Close()
+Write-Host "[+] Xong $okCount/$LookupCount tra cuu le hop le cua SVC_HIS_Report trong $([Math]::Round($sw.Elapsed.TotalSeconds, 1)) giay." -ForegroundColor Cyan

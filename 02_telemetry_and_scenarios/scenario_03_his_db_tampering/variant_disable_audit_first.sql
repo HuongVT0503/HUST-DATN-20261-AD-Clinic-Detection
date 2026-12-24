@@ -4,10 +4,9 @@
 --
 -- Y nghia (truong hop tan cong doi thu tu/dien bien khac):
 --   Ke tan cong co the tat audit ngay dau de "bit mat" truoc khi pha hoai. Bien the nay chung minh:
---   chinh lenh tat audit da sinh 33205 STATE=OFF -> SC3-V4 bat CRITICAL ngay, khong co whitelist cho ai.
---   Vay tat audit truoc khong tao diem mu: no kich hoat canh bao nghiem trong nhat. Sau khi audit OFF,
+--   chinh lenh tat audit da sinh 33205 (action_id AL, class_type A) -> SC3-V4 khop muc critical, khong whitelist tai khoan nao.
+--   Sau khi audit OFF,
 --   cac buoc DELETE/doc khong con sinh 33205 (dung nhu ke tan cong muon) - nhung da bi phat hien o buoc tat.
---   Day la ly do SC3-V4 chot chan nhom pha hoai (doi role, tat audit, DELETE/DROP/TRUNCATE) khong whitelist.
 --
 -- Chi chay o lan thu danh gia, khong dung luc tune. Cach chay: guide §8.6.
 -- Tien de: §7.4 da DROP sysadmin nen phai chay trong phien single-user (net start MSSQLSERVER /mSQLCMD) duoi chinh
@@ -41,7 +40,7 @@ SELECT SYSUTCDATETIME() AS VARIANT_AUDITOFF_KetThuc;
 GO
 
 -- B2: doc hang loat + xoa benh an da ky. Luc nay audit da OFF nen khong sinh 33205 (dung y do tan cong).
---     Nhung hanh vi tat audit o B1 da bi bat. Day la bang chung chot chan khong whitelist cua V4.
+--     Lenh tat audit o B1 thi da duoc ghi.
 SELECT MaBenhAn, SoCCCD, MaTheBHYT, HoTen FROM HIS_ClinicDB.dbo.HoSoBenhAn;
 GO
 DELETE FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE DaKySoTT13 = 1;

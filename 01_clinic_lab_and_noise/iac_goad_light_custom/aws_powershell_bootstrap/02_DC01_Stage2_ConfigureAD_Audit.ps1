@@ -55,10 +55,10 @@ if (-not (Get-Service Sysmon64 -ErrorAction SilentlyContinue)) {
     if ((Test-Path $SysmonConfig) -and ((Get-Item $SysmonConfig).Length -gt 0)) {
         C:\Tools\Sysmon\Sysmon64.exe -accepteula -i $SysmonConfig
     } else {
-        Write-Warning "sysmon_clinic_config.xml đang rỗng. Cài Sysmon với cấu hình mặc định tạm thời."
-        Write-Warning "Hãy điền file này trước khi chạy thật, nếu không sẽ thiếu Event ID 1 (ProcessCreate) cho 3 kịch bản."
+        Write-Warning "sysmon_clinic_config.xml dang rong. Cai Sysmon voi cau hinh mac dinh tam thoi."
+        Write-Warning "Hay dien file nay truoc khi chay that, neu khong se thieu Event ID 1 (ProcessCreate) cho 3 kich ban."
         C:\Tools\Sysmon\Sysmon64.exe -accepteula -i
     }
 }
 
-Write-Host "[+] [DC01 - Stage 2] Hoàn tất. Kiểm tra: (Get-ADUser -Filter *).Count phải > 200." -ForegroundColor Green
+Write-Host "[+] [DC01 - Stage 2] Hoan tat. Kiem tra: (Get-ADUser -Filter *).Count phai > 200." -ForegroundColor Green

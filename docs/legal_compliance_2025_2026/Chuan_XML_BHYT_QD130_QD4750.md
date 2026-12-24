@@ -42,10 +42,10 @@ Mọi cơ sở khám chữa bệnh có hợp đồng BHYT phải trích xuất d
 
 Script `Invoke-HISXmlSync_QD130_QD4750.ps1` thể hiện chu kỳ cổng tự động xuất và đồng bộ dữ liệu: chạy định kỳ ở máy trạm `WS01` dưới quyền tài khoản dịch vụ, xác thực Kerberos AES256 (0x12) qua mạng, chạy SELECT các bản ghi mới trên `SRV02`, tạo tệp cấu trúc thẻ chuẩn rồi lưu vào `\\SRV02\BenhAn$`. Dữ liệu nhạy cảm trong kiểm thử đều là dữ liệu giả lập. Khử nhận dạng: `docs/METHODOLOGY.md` mục 7.
 
-Luật V4 dùng phễu hai lớp:
+Luật V4 tách hai nhóm:
 
 1. Whitelist theo ngữ cảnh chặt cho thao tác đọc (SELECT, 4769): với 4769, chỉ loại trừ `SVC_HIS_Sync` và `SVC_HIS_Report` khi xin vé từ máy chạy HIS client (`WS01`). Với SELECT trên bệnh án, loại trừ `SVC_HIS_Sync` và `SVC_HIS_Report` khi tra cứu đúng một hồ sơ. Các trường hợp khác đều bị cảnh báo.
-2. Chốt chặn cho thao tác phá hủy và vô hiệu hóa phòng thủ: nghiệp vụ XML theo 130 và 4750 là chỉ đọc và trích xuất, không bao giờ DELETE/DROP/TRUNCATE bệnh án, không bật `xp_cmdshell` (15457), không tắt Audit (33205 STATE OFF). Vì vậy nhánh giám sát toàn vẹn bệnh án không whitelist cho ai cả; kể cả kẻ tấn công dùng chính `SVC_HIS_Sync` để xóa bệnh án hay tắt Audit thì vẫn bị bắt.
+2. Không miễn trừ cho thao tác phá hủy và vô hiệu hóa phòng thủ: nghiệp vụ XML theo 130 và 4750 là chỉ đọc và trích xuất, không bao giờ DELETE/DROP/TRUNCATE bệnh án, không bật `xp_cmdshell` (15457), không sửa hay tắt Audit (33205). Vì vậy nhánh giám sát toàn vẹn bệnh án không whitelist cho ai cả; kể cả kẻ tấn công dùng chính `SVC_HIS_Sync` để xóa bệnh án hay tắt Audit thì vẫn bị bắt.
 
 Lưu ý: các con số tỷ lệ giảm cảnh báo sẽ điền sau khi replay.
 

@@ -62,8 +62,9 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
 - **N của SC3-V3 do tài khoản nào quyết định.** Luật đếm riêng từng `server_principal_name` nhưng dùng chung một N, và N bị kéo
   bởi tài khoản đọc dày nhất là `SVC_HIS_Sync`. Tính từ dãy nghỉ 0,8–2,5 giây sinh theo seed, số lần đọc của tài khoản này
   trong 60 giây tối đa là 39 (seed_1) và 37 (seed_2), với giả định mỗi chu kỳ không tốn thêm thời gian nào. Chạy thật có thêm
-  thời gian gọi LDAP, sqlcmd và SMB nên sẽ thấp hơn. Do đó N khó vượt 40, cụm báo cáo 40 câu ở seed_2 đủ chạm ngưỡng và P4C 80 câu
-  vượt xa. Đây là cận tính từ code, số thật lấy sau khi thu log.
+  thời gian gọi LDAP, sqlcmd và SMB nên sẽ thấp hơn. Do đó N khó vượt 40. Cụm báo cáo 40 câu dùng một kết nối SQL và nghỉ
+  150–500 ms mỗi câu, tổng thời gian nghỉ khoảng 13 giây, nên nằm gọn trong cửa sổ 1 phút (script in thời gian chạy thật, guide §6.1).
+  P4C 80 câu vượt xa ngưỡng. Đây là cận tính từ code, số thật lấy sau khi thu log.
 - **Điểm yếu:** ngưỡng chung cho hai tài khoản có nhịp khác nhau. `SVC_HIS_Report` bình thường đọc thưa hơn nhiều, nên kẻ chiếm
   tài khoản này có thể đọc tới N-1 hồ sơ mỗi phút mà V3 không báo. Triển khai thật nên đặt ngưỡng riêng cho từng tài khoản.
 
@@ -75,13 +76,15 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
 - V4 theo dõi cả 5 SPN dịch vụ đã biết nên bắt 2A–2D. Trên tập này V3 không bắt thêm pha nào so với V4. V3 có ích khi kẻ tấn công
   quét các SPN chưa có trong danh sách của V4.
 - V3 ít FP nhưng bỏ lọt tấn công dưới ngưỡng: xin 1 vé mỗi cửa sổ (2C) hoặc rải SPN qua nhiều cửa sổ. V4 bù chỗ này.
-- **`SVC_Monitoring` không nằm trong whitelist của SC2-V4.** Health-check chạm SPN được theo dõi nên sinh FP. FP này giữ lại có chủ
-  đích để minh họa bước IT nhận ra FP hợp lệ rồi thêm danh tính vào whitelist (Playbook). Lớp EP-PS-4104 báo cáo riêng và không
-  minh họa bước này. Nguyên tắc của EP-PS-4104: loại sẵn tài khoản chạy tự động đã biết (`SVC_HIS_Sync`, `SVC_Monitoring`), không
-  loại tài khoản quản trị do người dùng (`IT_Admin01`), vì việc quản trị của người vẫn cần rà soát đầu giờ. SC2-V4 giữ
-  `SVC_Monitoring` là ngoại lệ có chủ đích để minh họa bước tuning, đã nêu ở trên.
-  Luật giữ nguyên cho cả hai seed để seed_2 kiểm chứng đúng bộ luật đã chốt, nên bước IT thêm `SVC_Monitoring` vào whitelist chỉ
-  được mô tả trong Playbook, không được đo như một vòng tinh chỉnh. FP này phải báo riêng khi trình bày Precision của SC2-V4.
+- **`SVC_Monitoring` không nằm trong whitelist của SC2-V4.** Health-check chạm SPN được theo dõi nên sinh FP. Đây là tác vụ hợp lệ
+  chưa được khai báo khi triển khai ban đầu (baseline gap): tác giả biết trước và giữ lại để đo V4 khi whitelist còn thiếu một dịch vụ.
+  Luật giữ nguyên cho cả hai seed, nên bước thêm `SVC_Monitoring` vào whitelist chỉ được mô tả trong Playbook, không đo như một vòng tinh chỉnh.
+- **Báo cáo hai số Precision song song.** `calculate_confusion_matrix.py --known-fp-accounts SVC_Monitoring IT_Admin01` thêm cột
+  `FP_known` và `precision_excl_known` (đã bỏ FP của hai tài khoản này). Số chính là `precision`; số thứ hai chỉ cho biết phần FP còn lại
+  sau khi loại nguồn đã biết, và danh sách tài khoản chốt trước khi chạy.
+- **EP-PS-4104 xử lý `SVC_Monitoring` khác SC2-V4.** Lớp này báo cáo riêng, không thử baseline gap, nên loại sẵn tài khoản chạy tự động
+  đã biết (`SVC_HIS_Sync`, `SVC_Monitoring`) và giữ tài khoản do người dùng (`IT_Admin01`). Vì hai chuẩn khác nhau, không so FP của
+  EP-PS-4104 với FP của SC2-V4.
 - **`SVC_HIS_Report` có trong whitelist của SC2-V4** (cùng `SVC_HIS_Sync`, chỉ từ WS01). Vé của tài khoản này sinh ra khi chạy
   nhiễu cho SC3 nhưng vẫn nằm trong 4769 của SC2. Nếu không loại thì SC2-V4 có thêm FP. Loại `SVC_HIS_Report` mà giữ `SVC_Monitoring`
   là lựa chọn thiết kế, chốt trước khi chạy lab và giữ nguyên cho cả hai seed, nên số FP của SC2-V4 phụ thuộc lựa chọn này. Hệ quả: nếu kẻ tấn
@@ -92,7 +95,8 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
 
 ## 6. SC1-V4: ca kiểm thử whitelist
 - Phần lớn mức giảm FP đến từ `selection_sensitive` (chỉ xét 1644 có servicePrincipalName, adminCount...). Whitelist
-  `filter_his_identity_source` được kiểm bằng một ca chủ động: `SVC_HIS_Sync` trên WS01 truy vấn SPN của SQL. Client Kerberos thật
+  `filter_his_identity_source` được kiểm bằng một ca chủ động: `SVC_HIS_Sync` trên WS01 truy vấn SPN của SQL. Ca này
+  chạy 2 lượt mỗi đợt soak, vì driver gọi script đồng bộ hai lần (chu kỳ lẻ và cuối ngày). Client Kerberos thật
   tự ghép SPN từ tên máy, không cần truy vấn này. Truy vấn này vẫn nằm trong log nên V2 tính nó là FP và V4 loại nó; khi nói mức giảm
   FP từ V2 sang V4 phải tách riêng số cảnh báo của ca này (tính từ ground truth theo `SubjectUserName = SVC_HIS_Sync`).
 - `Invoke-ITAdminActivity_1644_4724.ps1` sinh 1644 nhạy cảm dưới `IT_Admin01`, ngoài whitelist nên V4 báo FP. FP này giữ lại để
@@ -127,7 +131,8 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
 - **Đồng hồ:** ground truth ghi theo giờ WS01/SRV02, 4769 và 1644 ghi theo giờ DC01, trong khi gán nhãn chỉ nới 5 giây. Guide §6 kiểm độ
   lệch trước khi soak.
 - **Ngưỡng LDAP 1644 = 1 chỉ dùng được trong lab.** DC thật phải nâng ngưỡng để không nghẽn, khi đó truy vấn nhỏ như pha 1B có thể không
-  sinh 1644 và SC1-V4 không thấy gì để bắt. Kết quả SC1-V4 chỉ đúng khi 1644 được ghi đủ.
+  sinh 1644 và SC1-V4 không thấy gì để bắt. Kết quả SC1-V4 chỉ đúng khi 1644 được ghi đủ. Vì vậy khi triển khai, SC1-V4 chỉ dùng trong các
+  đợt săn tìm ngắn; giám sát recon thường trực dựa vào EP-PS-4104 trên máy trạm (Playbook Bước 3).
 - **Phụ thuộc vào cách chuẩn hóa log:** V4 cần 3 ingest pipeline, bảng SID và mẫu câu lệnh theo lược đồ lab; V3 được mô phỏng bằng script
   thay vì chạy trong SIEM. Truy vấn viết khác mẫu (`sp_executesql`, `[dbo].`, `TOP 1`) làm `single_record_lookup` = false, tức là
   báo thừa chứ không bỏ lọt. Đội IT 2–3 người cần bản cài đặt đóng gói sẵn mới vận hành được.
@@ -145,15 +150,21 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
   `SVC_HIS_Report` khi câu lệnh đúng mẫu tra cứu một hồ sơ. Pipeline `clinic-classic-fields` so cả câu với mẫu
   `SELECT <cột> FROM HoSoBenhAn WHERE MaBenhAn = '<một mã>'` rồi ghi `single_record_lookup`. Câu có `>=`, `OR 1=1`, `LIKE`,
   `UNION` hay nhiều lệnh đều không khớp nên vẫn bị báo.
-- **SC3-V4 xét lệnh ghi như thế nào.** Nhánh UPDATE (cùng DROP/TRUNCATE) là chốt chặn tuân thủ (defensive hardening) chưa được kích hoạt
-  bởi kịch bản hay nhiễu trong lab, nên không đóng góp vào số TP/FP thực nghiệm. Bộ sinh nhiễu chỉ có SELECT, không có INSERT/UPDATE
+- **SC3-V4 xét lệnh ghi như thế nào.** Nhánh UPDATE là yêu cầu tuân thủ, chưa được kích hoạt bởi kịch bản hay nhiễu trong lab
+  (mục 10), nên không đóng góp vào số TP/FP thực nghiệm. Bộ sinh nhiễu chỉ có SELECT, không có INSERT/UPDATE
   của nghiệp vụ khám bệnh, nên Precision của SC3-V4 không phản ánh lưu lượng cập nhật hồ sơ nháp và có thể cao hơn thực tế. Nếu phần mềm HIS lưu chung hồ sơ nháp chưa ký và
   hồ sơ đã ký trong cùng một bảng, Event 33205 không thể phân biệt trạng thái từng dòng — khi đó việc chặn sửa hồ sơ đã ký phải giải
   quyết ở tầng CSDL: chặn bằng tách bảng nháp/chính thức hoặc `TRIGGER` chặn sửa khi `DaKySoTT13 = 1`;
   phát hiện bằng SQL Ledger (bảng updatable lưu vết mọi thay đổi, bảng append-only chặn hẳn UPDATE/DELETE).
   Không cố ép bằng regex trên SIEM.
-- **Đổi role:** luật bắt câu lệnh thêm thành viên vào role ở cả mức server và database. Cấp quyền trực tiếp bằng `GRANT` không nằm trong
-  nhóm audit đang bật.
+- **Đổi role:** luật bắt `action_id = APRL` ở cả mức server và database. Cấp quyền trực tiếp bằng `GRANT` không nằm trong nhóm audit đang bật.
+- **Sửa hoặc tắt audit:** luật bắt mọi `AL`/`DR` trên server audit và audit specification.
+  - Khi audit đang bật, SQL Server từ chối đổi đích ghi log (`TO FILE`), `ON_FAILURE`, bộ lọc `WHERE` hay tên audit (Msg 33071) và từ
+    chối sửa audit specification (Msg 33229). Muốn sửa phải chạy `STATE = OFF` trước, và lệnh đó sinh 33205 `action_id = AL` nên SC3-V4
+    bắt được. Lệnh bị từ chối cũng được ghi 33205. Đã thử trên SQL Server 2022. Nguồn: Microsoft Learn, *ALTER SERVER AUDIT
+    (Transact-SQL)*, mục Remarks.
+  - Neo theo `action_id` để không khớp nhầm chữ nằm trong literal hay comment của câu SQL, và để cùng cách làm với nhóm `SL`/`UP`/`DL`.
+  - Phạm vi: chỉ nói về lệnh T-SQL đổi cấu hình audit. Dừng dịch vụ SQL Server hoặc xóa Application log trên SRV02 nằm ngoài luật này.
 - **Điểm mù còn lại:** P4C lặp khoảng 80 câu tra cứu đúng mẫu dưới `SVC_HIS_Report`. V4 không báo, V3 bắt theo tần suất. Nếu lặp
   chậm dưới ngưỡng thì cả hai bỏ lọt.
 - **FP của V3 ở cụm báo cáo (chỉ seed_2):** cụm 40 câu tra cứu hợp lệ của `SVC_HIS_Report` là đột biến hợp lệ chưa có trong giai
@@ -162,3 +173,19 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
   còn V4 thì không; nếu không vượt thì V3 có 0 FP và báo cáo đúng như vậy. Nếu chu kỳ báo cáo này có trong 7 ngày baseline thật thì
   N sẽ cao hơn cỡ cụm và V3 không còn FP ở đây; vì vậy kết quả này cho thấy giới hạn của V3 khi baseline thiếu một loại nghiệp vụ,
   không ước lượng tần suất FP ngoài thực tế. Cỡ cụm chốt trước khi chạy.
+
+## 10. Các nhánh luật chưa được kiểm thử
+Các nhánh dưới đây có trong luật nhưng không pha tấn công hay bộ nhiễu nào kích hoạt, nên không có TP/FP thực nghiệm. Khi trình bày kết quả không
+được suy ra rằng chúng đã hoạt động đúng.
+
+| Luật | Nhánh chưa kiểm thử | Ghi chú |
+| --- | --- | --- |
+| SC1-V1 | `SharpHound`, `--CollectionMethods`, `-c All`, `Invoke-BloodHound` | Pha 1A chạy `setspn`; chỉ kích hoạt nếu tự cài SharpHound |
+| SC1-V4 | `4194304` (AS-REP roasting) | Kịch bản AS-REP đã bỏ (`docs/customized_goad_light/discard.md`) |
+| SC2-V4 | `0x17` tới bốn tài khoản ngoài `SVC_LIS_Lab` | Bốn tài khoản này bật AES nên KDC cấp vé `0x12` |
+| SC3-V4 | `UP` (UPDATE), `DR` trên bảng (DROP TABLE), TRUNCATE (ghi `DL`), `APRL` mức database, `AL`/`DR` trên audit specification và `DR` trên server audit | Mã đã đối chiếu trên SQL Server 2022 (guide §8.5), chưa chạy trong lab |
+| EP-PS-4104 | `Rubeus`, `Invoke-Kerberoast`, `FromBase64String`, `DirectorySearcher` | Script của lab chỉ dùng `[adsisearcher]`, `setspn` và `KerberosRequestorSecurityToken` |
+
+## 11. Trình bày kết quả hai seed
+Mẫu số pha vượt luật V1 là 8 ở seed_1 (không chạy 2C) và 9 ở seed_2. Luôn ghi phân số `k/8`, `k/9` (cột `phase_recall_lt`), không đặt hai số thập phân
+cạnh nhau. Muốn so trực tiếp thì chạy lại seed_2 với `--skip-phases SC2-2C` để cùng mẫu số 8 và ghi rõ đã bỏ 2C.

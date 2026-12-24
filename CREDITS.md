@@ -39,7 +39,8 @@ Bản gốc 3 rule baseline nằm ở 03_siem_rules_v1_to_v4/_upstream_reference
 - Axelsson, S. (2000). *The Base-Rate Fallacy and the Difficulty of Intrusion Detection.* ACM TISSEC. DOI 10.1145/357830.357849
 - Davis & Goadrich (2006). *The Relationship Between Precision-Recall and ROC Curves.* ICML.
 - Updyke et al. (2018). *GHOSTS: A Framework for Cyber-Warfare Exercise NPC Simulation.* CMU/SEI.
-- SpecterOps — Funnel of Fidelity (Jared Atkinson).
+- J. Atkinson, "Introducing the Funnel of Fidelity", SpecterOps Blog, 20/11/2019. https://specterops.io/blog/2019/11/20/introducing-the-funnel-of-fidelity/
+- A. Chuvakin, "Can We Have 'Detection as Code'?", 21/09/2020. https://securityboulevard.com/2020/09/can-we-have-detection-as-code/
 
 ## Lưu ý
 - Toàn bộ dữ liệu bệnh nhân là giả lập. Mật khẩu chỉ dùng cho lab dùng một lần.

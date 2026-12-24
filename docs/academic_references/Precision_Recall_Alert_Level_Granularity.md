@@ -43,4 +43,5 @@ Trong SOC thường ưu tiên Recall hơn Precision (bỏ lọt tấn công nguy
 
 - Confusion Matrix, Precision, Recall: định nghĩa gốc theo tài liệu scikit-learn Model evaluation (https://scikit-learn.org/stable/modules/model_evaluation.html).
 - Alert fatigue và lọc cảnh báo: W. U. Hassan et al., "NoDoze: Combatting Threat Alert Fatigue with Automated Provenance Triage", NDSS 2019. Link: https://www.ndss-symposium.org/ndss-paper/nodoze-combatting-threat-alert-fatigue-with-automated-provenance-triage/
-- Góc Detection Engineering thực tiễn: SpecterOps "Funnel of Fidelity" (Jared Atkinson) và blog Anton Chuvakin về "Detection as Code" và đo lường SOC metrics.
+- Lọc cảnh báo qua nhiều tầng: J. Atkinson, "Introducing the Funnel of Fidelity", SpecterOps Blog, 20/11/2019. https://specterops.io/blog/2019/11/20/introducing-the-funnel-of-fidelity/
+- Quản lý luật phát hiện như mã nguồn: A. Chuvakin, "Can We Have 'Detection as Code'?", 21/09/2020. https://securityboulevard.com/2020/09/can-we-have-detection-as-code/

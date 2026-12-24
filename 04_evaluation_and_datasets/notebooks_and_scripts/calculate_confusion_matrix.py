@@ -8,9 +8,7 @@ Tu cac file canh bao da gan nhan (output cua label_alerts_from_ground_truth.py),
 Dinh nghia (2 muc, khong tron lan):
   - Muc canh bao (alert-level): TP, FP dem theo tung canh bao (sau gom 5min).  Precision = TP / (TP + FP).
   - Muc su kien (event-level): TP_events, FP_events = tong cot n_events; precision_event = TP_ev/(TP_ev+FP_ev).
-      Bao song song de khong che bung no FP cua V2 (gom 5min nen nhieu HIS). Lap luan "FP V2 tang gap doi"
-      chi dung o event-level. V3 la correlation (khong co n_events thuc) -> event-level = NaN, va hang to hop
-      lan V3 cung = NaN (khong ep V3 thanh 1 su kien roi cong tron don vi voi so su kien tho cua V4).
+      Bao song song voi muc canh bao; V3 va hang to hop co V3 de NaN (docs/METHODOLOGY.md muc 1).
   - Muc kich ban : Detection Rate (DR) = so kich ban co >=1 canh bao TP / tong so kich ban.
       DR_T  = DR tinh rieng ban thuong        (pha SC1-1A, SC2-2A, SC3-P3)
       DR_LT = DR tinh rieng cac pha lan tranh (vuot luat mac dinh V1; xem ghi chu BAN_LAN_TRANH ben duoi)
@@ -19,9 +17,9 @@ Dinh nghia (2 muc, khong tron lan):
   - phase_recall_rate = so pha tan cong (ca thuong + evasive) bat duoc / tong pha -> chi tham khao.
   - TN khong dua vao cong thuc (xem docs/academic_references/Base_Rate_Fallacy_Axelsson2000.md).
 
-Luu y: detection_rate (muc ho kich ban) khong dung lam truc recall cua bieu do PR: V1 bat 3 pha thuong
-  -> detection_rate = 3/3 = 1.0 du bo lot moi pha evasive. Bieu do PR ve theo phase_recall_lt_rate.
+Luu y: truc X bieu do PR la phase_recall_lt_rate, khong phai detection_rate (docs/METHODOLOGY.md muc 2).
   --skip-phases: pha khong chay lan nay (vd seed_1 khong chay SC2-2C) -> loai khoi mau so, khong tinh "bo lot".
+  --known-fp-accounts: them FP_known va precision_excl_known (Precision sau khi bo FP cua tai khoan hop le da biet).
   --combine V3 V4: them 1 hang danh gia to hop chay song song; TP loai trung lap theo pha, FP giu hop (xem --combine).
 
 Dau vao:  --labeled  cac CSV co cot rule_version, label, matched_scenario.
@@ -87,6 +85,9 @@ def main():
                          "ban, giu phien ban it canh bao nhat o pha do (idxmin); khong gop 2 canh bao hop le trong cung "
                          "1 phien ban). Cot TP_overlap_removed = so TP trung giua phien ban bi loai. FP giu hop. "
                          "Event-level (TP_events/FP_events) tinh tren union truoc loai trung lap, chi khi to hop khong co V3; co V3 thi de NaN.")
+    ap.add_argument("--known-fp-accounts", nargs="*", default=[],
+                    help="Tai khoan hop le da biet nguon goc FP (vd SVC_Monitoring IT_Admin01). Chi them cot "
+                         "FP_known/precision_excl_known, khong doi cot precision (docs/METHODOLOGY.md muc 5).")
     args = ap.parse_args()
 
     frames = []
@@ -117,6 +118,17 @@ def main():
     rows = []
     unknown_phases = set()
 
+    known = tuple(a.lower() for a in args.known_fp_accounts)
+    ACC_COLS = ("winlog.event_data.SubjectUserName", "winlog.event_data.TargetUserName")
+
+    def count_known_fp(g):
+        """So FP cua tai khoan trong --known-fp-accounts (bo phan @MIEN cua 4769)."""
+        hit = pd.Series(False, index=g.index)
+        for c in ACC_COLS:
+            if c in g.columns:
+                hit |= g[c].astype(str).str.split("@").str[0].str.lower().isin(known)
+        return int((hit & (g["label"] == "FP")).sum())
+
     def metrics_row(ver, g, dedup_tp=False):
         tp_overlap_removed = 0
         # Event-level tinh tren union truoc khi loai trung lap; V3 va to hop co V3 de NaN (METHODOLOGY muc 1).
@@ -145,10 +157,14 @@ def main():
         det_lt = {fam(p) for p in phases if p in BAN_LAN_TRANH}
         # 0 canh bao -> Precision khong xac dinh (0/0): de trong (NaN), khong gan 0 hay 1
         precision = tp / (tp + fp) if (tp + fp) > 0 else float("nan")
+        fp_known = count_known_fp(g)
+        n_excl = tp + fp - fp_known
         return unk, {
             "rule_version": ver,
             "TP": tp, "FP": fp, "alerts": int(len(g)),
             "precision": round(precision, 4),
+            "FP_known": fp_known,
+            "precision_excl_known": round(tp / n_excl, 4) if n_excl > 0 else float("nan"),
             "TP_events": tp_ev, "FP_events": fp_ev,
             "precision_event": round(precision_event, 4),
             "TP_overlap_removed": tp_overlap_removed,
@@ -210,8 +226,7 @@ def main():
         det = []
         for ver in versions:
             base = sel(ver)
-            # Hang to hop: loai trung lap TP y het bang tong hop, de tong 3 dong SC1+SC2+SC3 cua V3+V4 o bang chi tiet
-            # khop voi TP cua V3+V4 o bang tong hop.
+            # Loai trung lap nhu bang tong hop de tong cac dong khop nhau.
             if comb and ver == comb_name:
                 base, _ = dedup_tp_across_versions(base)
             for sc in sorted(scen_set) if scen_set else sorted(set(data["scenario"].dropna().map(fam))):
@@ -232,8 +247,7 @@ def main():
         # Khong co cot 'scenario' (vd lop EP-PS-4104 gan nhan khong ghi scenario) -> khong tao file am tham.
         print(f"[!] Bo qua --by-scenario-out {args.by_scenario_out}: input khong co cot 'scenario' "
               f"(lop endpoint bao cao nhu mot lop, khong tach theo kich ban). Khong ghi file.")
-    # Ma tran phat hien theo tung pha (phase-level): DR theo ho kich ban che mat dong gop tung phien ban
-    # (vd V3 bat SC3-P4C ma V4 bo lot, nhung ca hai van 3/3 o muc kich ban).
+    # Ma tran phat hien theo tung pha
     all_phases = sorted(p for p in (BAN_THUONG | BAN_LAN_TRANH) if p in all_attack)
     pm = []
     for ver in versions:

@@ -14,7 +14,7 @@ $DomainName   = "clinic.local"
 $NetbiosName  = "CLINIC"
 $AdminPass    = "P@ssw0rd123!"
 
-Write-Host "[*] [DC01 - Stage 1] Bắt đầu dựng Domain Controller cho miền $DomainName..." -ForegroundColor Cyan
+Write-Host "[*] [DC01 - Stage 1] Bat dau dung Domain Controller cho mien $DomainName..." -ForegroundColor Cyan
 
 # 1. Đặt lại mật khẩu Administrator để thống nhất mật khẩu miền (dùng cho bước join domain)
 net user Administrator $AdminPass | Out-Null
@@ -22,7 +22,7 @@ net user Administrator $AdminPass | Out-Null
 # 2. Đổi hostname thành DC01; reboot rồi chạy lại script này (lần 2 bỏ qua bước đổi tên)
 if ($env:COMPUTERNAME -ne "DC01") {
     Rename-Computer -NewName "DC01" -Force
-    Write-Host "[+] Đã đổi hostname thành DC01. Máy reboot sau 10 giây; RDP lại (Administrator / $AdminPass) rồi chạy lại script này." -ForegroundColor Yellow
+    Write-Host "[+] Da doi hostname thanh DC01. May reboot sau 10 giay; RDP lai (Administrator / $AdminPass) roi chay lai script nay." -ForegroundColor Yellow
     Start-Sleep -Seconds 10
     Restart-Computer -Force
     exit
@@ -30,7 +30,7 @@ if ($env:COMPUTERNAME -ne "DC01") {
 
 # 3. Cài feature AD DS kèm công cụ quản trị
 Install-WindowsFeature AD-Domain-Services -IncludeManagementTools | Out-Null
-Write-Host "[+] Đã cài AD-Domain-Services." -ForegroundColor Green
+Write-Host "[+] Da cai AD-Domain-Services." -ForegroundColor Green
 
 # 4. Dựng Forest clinic.local. Install-ADDSForest sẽ tự reboot máy khi xong (~3-4 phút)
 $SecurePass = ConvertTo-SecureString $AdminPass -AsPlainText -Force

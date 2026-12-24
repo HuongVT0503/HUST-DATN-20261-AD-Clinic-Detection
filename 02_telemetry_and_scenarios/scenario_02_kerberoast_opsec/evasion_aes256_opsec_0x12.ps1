@@ -7,7 +7,7 @@
 .NOTES
     Lab co lap. MITRE: T1558.003.
     Ky thuat: KerberosRequestorSecurityToken xin ve TGS cho SPN; KDC cap AES256 (0x12) mac dinh ->
-    ne duoc V1 (chi bat 0x17) ma khong can Rubeus. Diem yeu nam o luat phu thuoc encryption-type,
+    ne duoc V1 (chi bat 0x17) ma khong can cong cu ngoai. Diem yeu nam o luat phu thuoc encryption-type,
     V3/V4 moi la huong phat hien dung. Chi tiet: xem docs/PROVENANCE_detection_rules.md.
 #>
 

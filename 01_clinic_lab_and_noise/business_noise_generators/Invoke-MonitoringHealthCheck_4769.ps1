@@ -6,15 +6,15 @@
 .NOTES
     - Khong ghi ground_truth (la nen); cac 4769 nay phai duoi nguong SC2-V3 -> mau am tinh FP.
     - Chay duoi context SVC_Monitoring (TargetUserName = SVC_Monitoring); khong dung chung TargetUserName voi pha sweep SC2-2D.
-    - Khop SC2-V4 (:1433=SVC_HIS_Database, :1434=SVC_HIS_Report) nen sinh FP cho V4 - FP co chu dich (xem sc2_v4...yml).
-    - Lap luan N=max+1, vai tro seed_1/seed_2, union cua so 10m: docs/METHODOLOGY.md §5.
+    - Khop SC2-V4 (:1433=SVC_HIS_Database, :1434=SVC_HIS_Report) nen sinh FP cho V4 (nhieu hop le chua khai bao trong whitelist, xem METHODOLOGY muc 5).
+    - Lap luan N=max+1, vai tro seed_1/seed_2, union cua so 10m: docs/METHODOLOGY.md muc 5.
 #>
 
 param(
     # 2 SPN dich vu SQL ma monitoring kiem tra dinh ky (hop le). Giu <= 2 de nam duoi nguong sweep.
     [string[]]$Spns = @("MSSQLSvc/SRV02.clinic.local:1433", "MSSQLSvc/srv02.clinic.local:1434"),
     [int]$Cycles = 3,              # so lan health-check trong cung mot cua so V3 (dat co chu dich, xem GapSeconds)
-    [int]$GapSeconds = 5,          # cac chu ky nam gon trong 1 cua so 10m cua SC2-V3 (METHODOLOGY §5)
+    [int]$GapSeconds = 5,          # cac chu ky nam gon trong 1 cua so 10m cua SC2-V3 (METHODOLOGY muc 5)
     [int]$Seed = 1                 # seed_1 (hieu chinh) vs seed_2 (danh gia) -> chuoi ngau nhien khac nhau
 )
 

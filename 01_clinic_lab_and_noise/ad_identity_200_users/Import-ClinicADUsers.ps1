@@ -16,7 +16,7 @@ $DomainDNS = (Get-ADDomain).DNSRoot
 # Bản xem trước 10 dòng để hình dung định dạng là clinic_staff_identities.sample_10rows.csv.
 $CsvPath   = Join-Path $PSScriptRoot "clinic_200_staff_identities.csv"
 
-Write-Host "[*] Bắt đầu khởi tạo cấu trúc định danh Phòng khám trên miền $DomainDNS ($DomainDN)..." -ForegroundColor Cyan
+Write-Host "[*] Bat dau khoi tao cau truc dinh danh Phong kham tren mien $DomainDNS ($DomainDN)..." -ForegroundColor Cyan
 
 # ==============================================================================
 # 1. Khởi tạo 6 Organizational Unit (OUs) & 5 Security Group (RBAC)
@@ -34,7 +34,7 @@ foreach ($ou in $ClinicOUs) {
     $ouDN = "OU=$($ou.Name),$DomainDN"
     if (-not (Get-ADOrganizationalUnit -Filter "DistinguishedName -eq '$ouDN'" -ErrorAction SilentlyContinue)) {
         New-ADOrganizationalUnit -Name $ou.Name -Path $DomainDN -Description $ou.Desc -ProtectedFromAccidentalDeletion $false
-        Write-Host "[+] Đã tạo OU: $ouDN" -ForegroundColor Green
+        Write-Host "[+] Da tao OU: $ouDN" -ForegroundColor Green
     }
 }
 
@@ -50,7 +50,7 @@ foreach ($grp in $ClinicGroups) {
     $grpPath = "OU=$($grp.OU),$DomainDN"
     if (-not (Get-ADGroup -Filter "SamAccountName -eq '$($grp.Name)'" -ErrorAction SilentlyContinue)) {
         New-ADGroup -Name $grp.Name -SamAccountName $grp.Name -GroupScope Global -GroupCategory Security -Path $grpPath -Description $grp.Desc
-        Write-Host "[+] Đã tạo Security Group: $($grp.Name)" -ForegroundColor Green
+        Write-Host "[+] Da tao Security Group: $($grp.Name)" -ForegroundColor Green
     }
 }
 
@@ -60,7 +60,7 @@ foreach ($grp in $ClinicGroups) {
 $ExistingRows = if (Test-Path $CsvPath) { @(Import-Csv -Path $CsvPath) } else { @() }
 
 if ($ExistingRows.Count -lt 205) {
-    Write-Host "[*] Đang tự động sinh danh mục chuẩn 205 định danh nhân sự vào $CsvPath..." -ForegroundColor Yellow
+    Write-Host "[*] Dang tu dong sinh danh muc chuan 205 dinh danh nhan su vao $CsvPath..." -ForegroundColor Yellow
     $StaffList = New-Object System.Collections.Generic.List[PSObject]
 
     # 2.1. Ba tài khoản dịch vụ chính cho 3 kịch bản
@@ -152,7 +152,7 @@ if ($ExistingRows.Count -lt 205) {
 
     $StaffList | Export-Csv -Path $CsvPath -NoTypeInformation -Encoding UTF8
     $ExistingRows = $StaffList
-    Write-Host "[+] Đã xuất thành công $($ExistingRows.Count) định danh ra tệp CSV: $CsvPath" -ForegroundColor Green
+    Write-Host "[+] Da xuat thanh cong $($ExistingRows.Count) dinh danh ra tep CSV: $CsvPath" -ForegroundColor Green
 }
 
 # ==============================================================================
@@ -215,4 +215,4 @@ Set-ADUser -Identity "SVC_HIS_Database" -Replace @{adminCount=1}
 #      KDC buộc cấp vé RC4 (0x17). Lý do chọn và vì sao không có trong sweep 2D: README.md của scenario_02.
 Set-ADUser -Identity "SVC_LIS_Lab" -KerberosEncryptionType RC4 -ErrorAction SilentlyContinue
 
-Write-Host "[+] Hoàn tất nạp $ImportedCount định danh mới! Tổng số AD Users hiện tại: $((Get-ADUser -Filter *).Count)" -ForegroundColor Green
+Write-Host "[+] Hoan tat nap $ImportedCount dinh danh moi! Tong so AD Users hien tai: $((Get-ADUser -Filter *).Count)" -ForegroundColor Green

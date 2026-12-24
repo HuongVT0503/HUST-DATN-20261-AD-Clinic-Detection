@@ -6,7 +6,7 @@ description: >
   V4 (toi uu ngu canh) cho Kich ban 2. Bat 4769 nham SPN cua ca 5 tai khoan dich vu (SVC_HIS_Database,
   SVC_PACS_Imaging, SVC_LIS_Lab, SVC_HIS_Report, SVC_Backup_SQL) o ca 0x17 va 0x12, roi loai luu luong HIS hop le.
   Whitelist neo vao danh tinh nguoi xin ve (TargetUserName, do KDC xac thuc), IP chi thu hep them. Danh doi/FP cua
-  SVC_Monitoring (health-check cham :1433/:1434) gay FP co chu dich & vai tro mo rong 1->5 SPN: docs/METHODOLOGY.md §5 (nguon luat: PROVENANCE).
+  SVC_Monitoring (health-check cham :1433/:1434) gay FP (baseline gap) & vai tro mo rong 1->5 SPN: docs/METHODOLOGY.md §5 (nguon luat: PROVENANCE).
 author: "Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/security/win_security_susp_rc4_kerberos.yml
@@ -38,7 +38,7 @@ detection:
   condition: selection_tgs_his and not reduction_machine and not filter_his_identity_source
 falsepositives:
   - "Tai khoan dich vu HIS khac (ngoai SVC_HIS_Sync/SVC_HIS_Report) nhung hop le can ket noi SQL bang Kerberos -> them danh tinh do vao filter neu can."
-  - "SVC_Monitoring health-check cham :1433/:1434 -> V4 bao FP (co chu dich, de minh hoa tinh chinh). Chi tiet: docs/METHODOLOGY.md §5."
+  - "SVC_Monitoring health-check cham :1433/:1434 -> V4 bao FP: tac vu hop le chua khai bao trong whitelist (baseline gap). Chi tiet: docs/METHODOLOGY.md §5."
 level: high
 tags:
   - attack.credential_access

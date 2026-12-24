@@ -153,6 +153,7 @@
           '[OPTIONS]', 'ACTION="Install"', 'FEATURES=SQLENGINE',
           'INSTANCENAME="MSSQLSERVER"', 'INSTANCEID="MSSQLSERVER"',
           'SECURITYMODE="SQL"', 'SAPWD="Str0ng!sa_Clinic2026_Xk9x"', 'TCPENABLED="1"',   # sa mạnh, không dùng bởi kịch bản (tất cả Windows auth) - tránh backdoor "sa yếu". giống hệt 04_SRV02 (bỏ '#' tránh mơ hồ parse .ini)
+          'SQLSVCACCOUNT="{{ netbios_name }}\{{ his_sql_svc_account }}"', 'SQLSVCPASSWORD="{{ his_sql_svc_pass }}"', 'SQLSVCSTARTUPTYPE="Automatic"',   # trùng tài khoản giữ SPN :1433, xem 04_SRV02
           'SQLSYSADMINACCOUNTS="CLINIC\Administrator"',
           'IACCEPTSQLSERVERLICENSETERMS="True"', 'QUIET="True"', 'UPDATEENABLED="False"'
         ) | Set-Content -Path $SqlIni -Encoding ASCII
@@ -161,7 +162,7 @@
         New-NetFirewallRule -DisplayName "Allow_MSSQL_1433" -Direction Inbound -Protocol TCP -LocalPort 1433 -Action Allow -ErrorAction SilentlyContinue
 
     # sqlcmd -E dùng danh tính của tác vụ; WinRM kết nối bằng vagrant (không phải sysadmin) nên chạy dưới CLINIC\Administrator.
-    - name: "Nạp lược đồ CSDL Bệnh án HIS_ClinicDB và kích hoạt SQL Server Audit (Event ID 33205 & 15457)"
+    - name: "Nạp lược đồ CSDL Bệnh án HIS_ClinicDB và kích hoạt SQL Server Audit (Event ID 33205)"
       become: true
       become_method: runas
       become_user: "{{ netbios_name }}\\Administrator"

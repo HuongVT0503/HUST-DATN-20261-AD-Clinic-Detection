@@ -20,11 +20,11 @@ Add-LocalGroupMember -Group "Users" -Member "CLINIC\GRP_BacSi", "CLINIC\GRP_YTa"
 #     vốn là cơ chế RSAT của Windows client). Cài ở bước dựng lab để script tấn công không phải cài (tránh thời
 #     gian cài lọt vào cửa sổ ground truth SC1-1A).
 if (-not (Get-Command setspn.exe -ErrorAction SilentlyContinue)) {
-    Write-Host "[*] Cài RSAT-AD-Tools (chứa setspn.exe) trên WS01..." -ForegroundColor Cyan
+    Write-Host "[*] Cai RSAT-AD-Tools (chua setspn.exe) tren WS01..." -ForegroundColor Cyan
     Install-WindowsFeature -Name RSAT-AD-Tools -IncludeAllSubFeature | Out-Null
 }
 if (-not (Get-Command setspn.exe -ErrorAction SilentlyContinue)) {
-    Write-Warning "Chưa thấy setspn.exe sau khi cài RSAT-AD-Tools. Kiểm tra lại trước khi chạy Kịch bản 1A."
+    Write-Warning "Chua thay setspn.exe sau khi cai RSAT-AD-Tools. Kiem tra lai truoc khi chay Kich ban 1A."
 }
 
 # 2. Cài Chocolatey + sqlcmd
@@ -44,7 +44,7 @@ if (-not (Get-Service Sysmon64 -ErrorAction SilentlyContinue)) {
     if ((Test-Path $SysmonConfig) -and ((Get-Item $SysmonConfig).Length -gt 0)) {
         C:\Tools\Sysmon\Sysmon64.exe -accepteula -i $SysmonConfig
     } else {
-        Write-Warning "sysmon_clinic_config.xml đang rỗng. Cài Sysmon mặc định tạm thời, nhớ điền file này."
+        Write-Warning "sysmon_clinic_config.xml dang rong. Cai Sysmon mac dinh tam thoi, nho dien file nay."
         C:\Tools\Sysmon\Sysmon64.exe -accepteula -i
     }
 }
@@ -56,4 +56,4 @@ New-ItemProperty -Path $SBL -Name "EnableScriptBlockLogging" -Value 1 -PropertyT
 wevtutil sl Microsoft-Windows-PowerShell/Operational /ms:268435456   # nới kênh lên 256MB để đủ cho đợt soak + tấn công
 Write-Host "[+] Da bat PowerShell Script Block Logging (4104) tren WS01." -ForegroundColor Green
 
-Write-Host "[+] [WS01 - Stage 2] Hoàn tất. Giờ có thể chạy bộ sinh nhiễu trong business_noise_generators\." -ForegroundColor Green
+Write-Host "[+] [WS01 - Stage 2] Hoan tat. Gio co the chay bo sinh nhieu trong business_noise_generators\." -ForegroundColor Green

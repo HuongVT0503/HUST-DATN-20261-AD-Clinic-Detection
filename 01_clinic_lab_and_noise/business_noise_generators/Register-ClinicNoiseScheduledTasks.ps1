@@ -14,7 +14,7 @@ $ShiftScript = Join-Path $PSScriptRoot "Invoke-DoctorShiftChange_4624_4625.ps1"
 $SyncScript  = Join-Path $PSScriptRoot "Invoke-HISXmlSync_QD130_QD4750.ps1"
 $MonScript   = Join-Path $PSScriptRoot "Invoke-MonitoringHealthCheck_4769.ps1"
 
-Write-Host "[*] Đang đăng ký Scheduled Tasks cho Bộ sinh nhiễu Phòng khám..." -ForegroundColor Cyan
+Write-Host "[*] Dang dang ky Scheduled Tasks cho Bo sinh nhieu Phong kham..." -ForegroundColor Cyan
 
 # 1. Task mô phỏng giao ca trực y bác sĩ
 $ActionShift  = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ShiftScript`" -Shift Sang -WeekNumber 1"
@@ -72,7 +72,7 @@ Register-ScheduledTask -TaskName "ClinicLab_SQL_Monitoring_Noise" `
                        -Description "Mo phong monitoring health-check 2 SQL instance (client hop le da-dich-vu, nen SC2-V3)" `
                        -Force | Out-Null
 
-Write-Host "[+] Đã đăng ký thành công 3 Scheduled Tasks chạy ngầm định kỳ mỗi 5 phút!" -ForegroundColor Green
-Write-Host "    - Task Giao ca chạy dưới SYSTEM (dùng LogonUser truyền cred từng nhân viên)." -ForegroundColor Gray
-Write-Host "    - Task Đồng bộ HIS chạy dưới CLINIC\SVC_HIS_Sync (đúng danh tính phần mềm HIS)." -ForegroundColor Gray
-Write-Host "    - Task Monitoring chạy dưới CLINIC\SVC_Monitoring (client hợp lệ xin vé 2 SQL instance)." -ForegroundColor Gray
+Write-Host "[+] Da dang ky thanh cong 3 Scheduled Tasks chay ngam dinh ky moi 5 phut!" -ForegroundColor Green
+Write-Host "    - Task Giao ca chay duoi SYSTEM (dung LogonUser truyen cred tung nhan vien)." -ForegroundColor Gray
+Write-Host "    - Task Dong bo HIS chay duoi CLINIC\SVC_HIS_Sync (dung danh tinh phan mem HIS)." -ForegroundColor Gray
+Write-Host "    - Task Monitoring chay duoi CLINIC\SVC_Monitoring (client hop le xin ve 2 SQL instance)." -ForegroundColor Gray

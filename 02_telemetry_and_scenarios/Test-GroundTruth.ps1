@@ -68,67 +68,63 @@ if (-not $Expected) {
     $variantPhases = @($marks.Phase | Where-Object { $_ -like 'SC3-VAR-*' } | Select-Object -Unique)
     if ($variantPhases.Count) { $Expected = $variantPhases }   # biến thể SC3 "tắt audit trước": SC3-VAR-P2 + SC3-VAR-AUDITOFF
     elseif ($marks.Phase -like 'SC3-*') { $Expected = 'SC3-P2', 'SC3-P3', 'SC3-P4', 'SC3-P4C', 'SC3-P5' }
-    # SC2-2C chỉ chạy ở lần đánh giá (seed_2), không chạy ở seed_1 (xem AWS_..GUIDE §7.2) -> không đưa vào
-    # danh sách bắt buộc mặc định, nếu không seed_1 sẽ báo thiếu pha. Nếu có mặt (seed_2) vẫn được kiểm span/gap.
-    # Lần seed_2: truyền -Expected SC1-1A,SC1-1B,SC1-1C,SC2-2A,SC2-2B,SC2-2C,SC2-2D để kiểm cả 2C (dùng dấu phẩy cho mảng).
+    # SC2-2C chỉ chạy ở seed_2 nên không bắt buộc mặc định. Seed_2: truyền -Expected SC1-1A,SC1-1B,SC1-1C,SC2-2A,SC2-2B,SC2-2C,SC2-2D để kiểm cả 2C (dùng dấu phẩy cho mảng).
     else { $Expected = 'SC1-1A', 'SC1-1B', 'SC1-1C', 'SC2-2A', 'SC2-2B', 'SC2-2D' }
 }
 
 $errors = @(); $warnings = @(); $spans = @()
-foreach ($p in $Expected) { if ($marks.Phase -notcontains $p) { $errors += "${p}: thiếu, không có mốc nào." } }
+foreach ($p in $Expected) { if ($marks.Phase -notcontains $p) { $errors += "${p}: thieu, khong co moc nao." } }
 
 foreach ($g in ($marks | Group-Object Phase)) {
     $s = @($g.Group | Where-Object Kind -eq 'START'); $e = @($g.Group | Where-Object Kind -eq 'END')
-    if ($s.Count -ne $e.Count) { $errors += "$($g.Name): $($s.Count) START nhưng $($e.Count) END." }
-    if ($s.Count -gt 1) { $warnings += "$($g.Name): chạy $($s.Count) lần, cả $($s.Count) khoảng đều được tính là tấn công." }
+    if ($s.Count -ne $e.Count) { $errors += "$($g.Name): $($s.Count) START nhung $($e.Count) END." }
+    if ($s.Count -gt 1) { $warnings += "$($g.Name): chay $($s.Count) lan, ca $($s.Count) khoang deu duoc tinh la tan cong." }
     for ($k = 0; $k -lt [Math]::Min($s.Count, $e.Count); $k++) {
         $sec = ($e[$k].Time - $s[$k].Time).TotalSeconds
         $spans += [pscustomobject]@{ Phase = $g.Name; Start = $s[$k].Time; End = $e[$k].Time; Seconds = [Math]::Round($sec, 3) }
         # SC1-1B cố ý chạy chậm nên được phép dài hơn
         $max = if ($g.Name -eq 'SC1-1B') { 3600 } else { 300 }
         if ($sec -le 0) { $errors += "$($g.Name): END <= START." }
-        elseif ($sec -lt 0.05) { $warnings += "$($g.Name): chỉ dài $([Math]::Round($sec * 1000, 1)) ms, kiểm tra xem log có sự kiện không." }
-        elseif ($sec -gt $max) { $warnings += "$($g.Name): dài $([Math]::Round($sec)) giây (> $max)." }
+        elseif ($sec -lt 0.05) { $warnings += "$($g.Name): chi dai $([Math]::Round($sec * 1000, 1)) ms, kiem tra xem log co su kien khong." }
+        elseif ($sec -gt $max) { $warnings += "$($g.Name): dai $([Math]::Round($sec)) giay (> $max)." }
     }
 }
 $spans = @($spans | Sort-Object Start)
 for ($k = 1; $k -lt $spans.Count; $k++) {
     $gap = ($spans[$k].Start - $spans[$k - 1].End).TotalSeconds
-    $msg = "$($spans[$k - 1].Phase) -> $($spans[$k].Phase): cách nhau $([Math]::Round($gap, 3)) giây"
-    if ($gap -lt 1) { $errors += "$msg (cần >= 1)." } elseif ($gap -lt 10) { $warnings += "$msg (nên >= 10)." }
+    $msg = "$($spans[$k - 1].Phase) -> $($spans[$k].Phase): cach nhau $([Math]::Round($gap, 3)) giay"
+    if ($gap -lt 1) { $errors += "$msg (can >= 1)." } elseif ($gap -lt 10) { $warnings += "$msg (nen >= 10)." }
 }
 
-# SC2-2D (sweep) phải cách pha SC2 trước đó >= 600 giây: V3-SC2 gom theo cửa sổ 10 phút/1 client; nếu 2D
-# nằm chung cửa sổ với pha trước thì value_count trộn SPN của nhiều pha, không tách được pha kích ngưỡng.
+# SC2-2D cách pha SC2 trước >= 600 giây để không chung cửa sổ 10 phút của SC2-V3.
 $d2d = @($spans | Where-Object Phase -eq 'SC2-2D')
 if ($d2d.Count) {
     $prevSc2 = @($spans | Where-Object { $_.Phase -like 'SC2-*' -and $_.Phase -ne 'SC2-2D' -and $_.End -le $d2d[0].Start } | Sort-Object End)
     if ($prevSc2.Count) {
         $gap2d = ($d2d[0].Start - $prevSc2[-1].End).TotalSeconds
         if ($gap2d -lt 600) {
-            $errors += "SC2-2D cách pha SC2 trước ($($prevSc2[-1].Phase)) chỉ $([Math]::Round($gap2d)) giây (cần >= 600 để không chung cửa sổ 10 phút của V3)."
+            $errors += "SC2-2D cach pha SC2 truoc ($($prevSc2[-1].Phase)) chi $([Math]::Round($gap2d)) giay (can >= 600 de khong chung cua so 10 phut cua V3)."
         }
     }
 }
 
-# SC2-2B phải cách SC2-2A >= 600 giây vì cùng lý do: hai pha xin vé 2 SPN khác nhau, chung cửa sổ thì V3 cộng lại.
+# SC2-2B cách SC2-2A >= 600 giây, cùng lý do.
 $a2 = @($spans | Where-Object Phase -eq 'SC2-2A')
 $b2 = @($spans | Where-Object Phase -eq 'SC2-2B')
 if ($a2.Count -and $b2.Count) {
     $gap2b = ($b2[0].Start - $a2[-1].End).TotalSeconds
     if ($gap2b -lt 600) {
-        $errors += "SC2-2B cách SC2-2A chỉ $([Math]::Round($gap2b)) giây (cần >= 600 để không chung cửa sổ 10 phút của V3)."
+        $errors += "SC2-2B cach SC2-2A chi $([Math]::Round($gap2b)) giay (can >= 600 de khong chung cua so 10 phut cua V3)."
     }
 }
 
-# SC1-1C (burst) phải cách SC1-1B >= 60 giây: SC1-V3 gom theo cửa sổ 1 phút; nếu 1C nằm chung cửa sổ với
-# đuôi của 1B thì tần suất bị trộn giữa hai pha, không tách được pha kích ngưỡng (và baseline/1B có thể dính burst).
+# SC1-1C cách SC1-1B >= 60 giây để không chung cửa sổ 1 phút của SC1-V3.
 $b1c = @($spans | Where-Object Phase -eq 'SC1-1C')
 $b1b = @($spans | Where-Object Phase -eq 'SC1-1B')
 if ($b1c.Count -and $b1b.Count) {
     $gap1c = ($b1c[0].Start - $b1b[-1].End).TotalSeconds
     if ($gap1c -lt 60) {
-        $errors += "SC1-1C cách SC1-1B chỉ $([Math]::Round($gap1c)) giây (cần >= 60 để không chung cửa sổ 1 phút của SC1-V3)."
+        $errors += "SC1-1C cach SC1-1B chi $([Math]::Round($gap1c)) giay (can >= 60 de khong chung cua so 1 phut cua SC1-V3)."
     }
 }
 
@@ -139,17 +135,17 @@ if ($baselineMarks.Count) {
     $firstStart = if ($spans.Count) { $spans[0].Start } else { $null }
     foreach ($bm in $baselineMarks) {
         if ($firstStart -and $bm -ge $firstStart) {
-            $errors += "Mốc BASELINE,MARK ($($bm.ToString('HH:mm:ss'))) không nằm trước pha tấn công đầu tiên ($($firstStart.ToString('HH:mm:ss'))) -> baseline V3 sẽ lẫn vào pha tấn công. Chạy lại đúng thứ tự: soak -> mốc -> cụm báo cáo -> tấn công."
+            $errors += "Moc BASELINE,MARK ($($bm.ToString('HH:mm:ss'))) khong nam truoc pha tan cong dau tien ($($firstStart.ToString('HH:mm:ss'))) -> baseline V3 se lan vao pha tan cong. Chay lai dung thu tu: soak -> moc -> cum bao cao -> tan cong."
         }
     }
-    if ($baselineMarks.Count -gt 1) { $warnings += "Có $($baselineMarks.Count) mốc BASELINE,MARK; label_alerts lấy mốc sớm nhất." }
-    Write-Host "[i] Mốc kết thúc baseline: $(($baselineMarks | Sort-Object | ForEach-Object { $_.ToString('HH:mm:ss') }) -join ', ')" -ForegroundColor Cyan
+    if ($baselineMarks.Count -gt 1) { $warnings += "Co $($baselineMarks.Count) moc BASELINE,MARK; label_alerts lay moc som nhat." }
+    Write-Host "[i] Moc ket thuc baseline: $(($baselineMarks | Sort-Object | ForEach-Object { $_.ToString('HH:mm:ss') }) -join ', ')" -ForegroundColor Cyan
 } elseif ($hasWs01Phase) {
-    $warnings += "Không thấy mốc BASELINE,MARK trong file này. V3 (--threshold auto/--sweep) sẽ dừng khi gán nhãn. Chạy Invoke-ReportBurstCluster.ps1 (ghi mốc; seed_2 thêm -Drift) sau soak, trước tấn công."
+    $warnings += "Khong thay moc BASELINE,MARK trong file nay. V3 (--threshold auto/--sweep) se dung khi gan nhan. Chay Invoke-ReportBurstCluster.ps1 (ghi moc; seed_2 them -Drift) sau soak, truoc tan cong."
 }
 
 $spans | Format-Table Phase, @{n = 'Start'; e = { $_.Start.ToString('HH:mm:ss.fff') } }, @{n = 'End'; e = { $_.End.ToString('HH:mm:ss.fff') } }, Seconds -AutoSize | Out-String -Width 160 | Write-Host
-$warnings | ForEach-Object { Write-Host "[CẢNH BÁO] $_" -ForegroundColor Yellow }
-$errors | ForEach-Object { Write-Host "[LỖI] $_" -ForegroundColor Red }
-if ($errors) { throw "Ground truth chưa đạt: $($errors.Count) lỗi. Chưa Stop máy, sửa rồi thu lại." }
-Write-Host "[OK] $($spans.Count) khoảng tấn công hợp lệ." -ForegroundColor Green
+$warnings | ForEach-Object { Write-Host "[CANH BAO] $_" -ForegroundColor Yellow }
+$errors | ForEach-Object { Write-Host "[LOI] $_" -ForegroundColor Red }
+if ($errors) { throw "Ground truth chua dat: $($errors.Count) loi. Chua Stop may, sua roi thu lai." }
+Write-Host "[OK] $($spans.Count) khoang tan cong hop le." -ForegroundColor Green

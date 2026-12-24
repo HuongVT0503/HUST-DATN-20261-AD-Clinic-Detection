@@ -30,7 +30,21 @@ Các phòng khám này có vấn đề bảo mật sau:
 * **Quá tải cảnh báo giả (Alert Fatigue):** Khi nhân sự IT nới lỏng điều kiện bắt của luật giám sát để phát hiện các hành vi lẩn tránh nói trên một cách thô sơ, hệ thống sẽ bắt nhầm các hoạt động hợp lệ (phần mềm HIS tự động xin vé Kerberos, truy vấn LDAP và đọc bệnh án để xuất tệp XML bảo hiểm y tế, giám sát SQL định kỳ, IT rà soát tài khoản...). Chính những nhân sự IT đó sẽ phải xử lí rất nhiều cảnh báo giả, làm giảm khả năng rà soát, có thể dẫn đến bỏ sót các cuộc tấn công thật sự.
 
 ### 2. Giải pháp của Đồ án
-Đồ án là bản thiết kế và kiểm chứng có kiểm soát (proof-of-concept) các cơ chế luật phát hiện, đo sự đánh đổi giữa **khả năng phát hiện tấn công lẩn tránh (Detection Rate)** và **số cảnh báo giả (Precision)** bằng phương pháp kiểm thử tất định (Deterministic Log Replay) trên tập nhật ký tĩnh (`.evtx`) và so sánh 4 mô hình luật được đo riêng: **V1** (mặc định), **V2** (nới lỏng), **V3** (ngưỡng tần suất), **V4** (ngữ cảnh). Giải pháp kết hợp ngưỡng theo cửa sổ trượt, giám sát cả hai tầng Active Directory và SQL Server (mỗi tầng có luật riêng, đối chiếu thủ công theo Playbook) và lọc ngoại lệ theo ngữ cảnh nghiệp vụ y tế, hướng tới việc nhân sự IT phòng khám chỉ cần một khoảng thời gian ngắn đầu buổi để rà soát một số lượng nhỏ cảnh báo có độ tin cậy cao. Các ca hợp lệ khó và FP có chủ đích do tác giả đặt ra, V4 chỉ có cỡ chục cảnh báo, nên kết quả trình bày theo từng cảnh báo và nguyên nhân từng FP, không dùng riêng % Precision làm số đánh giá tổng quát. Phần đo là đánh giá offline trên log replay: V3 chạy bằng script Python chứ không phải luật trên ELK, không có luật tương quan tự động AD–SQL, ngưỡng LDAP 1644 = 1 chỉ dùng được trong lab. Playbook và luồng cảnh báo khẩn là khuyến nghị khi triển khai, repo không hiện thực (`docs/METHODOLOGY.md`).
+Đồ án thiết kế và kiểm chứng có kiểm soát (proof-of-concept) các cơ chế luật phát hiện. Câu hỏi chính là đánh đổi giữa **khả năng phát hiện tấn công lẩn tránh (Detection Rate)** và **độ chính xác của cảnh báo (Precision)**.
+
+**Cách làm**
+- Kiểm thử tất định (Deterministic Log Replay) trên tập nhật ký tĩnh `.evtx`.
+- So sánh 4 mô hình luật, mỗi mô hình đo riêng: **V1** (mặc định), **V2** (nới lỏng), **V3** (ngưỡng tần suất), **V4** (ngữ cảnh).
+- Giám sát cả Active Directory và SQL Server. Mỗi tầng có luật riêng, việc đối chiếu hai tầng làm thủ công theo Playbook.
+- Mục tiêu vận hành: nhân sự IT phòng khám rà soát hết cảnh báo trong khoảng 30 phút đầu giờ.
+
+**Giới hạn**
+- Đánh giá offline trên log replay. V3 chạy bằng script Python, chưa phải luật trên ELK; không có luật tương quan tự động AD–SQL.
+- Ngưỡng LDAP 1644 = 1 chỉ dùng được trong lab, nên SC1-V4 không chạy thường trực ở phòng khám thật.
+- Các ca hợp lệ khó do tác giả đặt ra và V4 chỉ có cỡ chục cảnh báo, nên kết quả trình bày theo từng cảnh báo kèm nguyên nhân từng FP, không dùng riêng % Precision.
+- Playbook và luồng cảnh báo khẩn là khuyến nghị khi triển khai, repo không hiện thực.
+
+Lập luận đầy đủ: `docs/METHODOLOGY.md`.
 
 ---
 
@@ -76,7 +90,7 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 |                                                                                      |
 |  [ ELK Stack Offline (WSL2 Docker) ]            [ Đo lường & viết tài liệu hướng dẫn vận hành ]     |
 |  • V1 (Mặc định) : Bỏ lọt lẩn tránh      ====>  + Tính Confusion Matrix (TP, FP, FN) |
-|  • V2 (Nới lỏng) : Bùng nổ FP                   + Vẽ scatter Precision-Recall        |
+|  • V2 (Nới lỏng) : FP tăng mạnh                 + Vẽ scatter Precision-Recall        |
 |  • V3 (Threshold): Lọc cửa sổ trượt             + Phân tích từng FP của V2/V4        |
 |  • V4 (Ngữ cảnh) : Whitelist HIS + TT13         + Playbook rà soát 30 phút đầu giờ   |
 |                                                                                      |

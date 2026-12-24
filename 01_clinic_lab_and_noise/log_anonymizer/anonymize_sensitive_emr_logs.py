@@ -33,7 +33,8 @@ SALT_SECRET = os.environ.get("EMR_ANON_SALT", "")
 if not SALT_SECRET:
     sys.exit("[!] Chua dat bien moi truong EMR_ANON_SALT. Dat 1 chuoi bi mat roi chay lai (xem README).")
 
-REGEX_CCCD = re.compile(r"\b(0\d{11})\b")                 # CCCD 12 so, bat dau 0
+# CCCD 12 so, bat dau 0. Bo qua nhom cuoi cua GUID (vd Logon GUID toan so 0 cua 4624/4769).
+REGEX_CCCD = re.compile(r"(?<![0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-)\b(0\d{11})\b")
 REGEX_BHYT = re.compile(r"\b([A-Z]{2}\d{13})\b")          # BHYT 2 chu + 13 so
 REGEX_PATIENT_NAME = re.compile(
     r"(Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|"

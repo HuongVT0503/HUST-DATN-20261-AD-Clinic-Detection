@@ -10,7 +10,7 @@ GO
 IF NOT EXISTS (SELECT name FROM sys.databases WHERE name = N'HIS_ClinicDB')
 BEGIN
     CREATE DATABASE [HIS_ClinicDB];
-    PRINT N'[+] Đã khởi tạo CSDL Bệnh án điện tử HIS_ClinicDB.';
+    PRINT N'[+] Da khoi tao CSDL Benh an dien tu HIS_ClinicDB.';
 END
 GO
 
@@ -57,7 +57,7 @@ BEGIN
         [DaKySoTT13]    BIT           NOT NULL DEFAULT 1, -- 1 = Hồ sơ đã ký số, khóa xóa theo TT 13/2025/TT-BYT
         [NgayCapNhat]   DATETIME2     NOT NULL DEFAULT SYSDATETIME()
     );
-    PRINT N'[+] Đã tạo bảng dbo.HoSoBenhAn.';
+    PRINT N'[+] Da tao bang dbo.HoSoBenhAn.';
 END
 GO
 
@@ -112,7 +112,7 @@ BEGIN
 
         SET @i = @i + 1;
     END
-    PRINT N'[+] Đã nạp thành công 150 hồ sơ bệnh án điện tử mẫu vào dbo.HoSoBenhAn.';
+    PRINT N'[+] Da nap thanh cong 150 ho so benh an dien tu mau vao dbo.HoSoBenhAn.';
 END
 GO
 
@@ -143,5 +143,5 @@ IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'CLINIC_SVC_H
 ALTER ROLE [db_datareader] ADD MEMBER [CLINIC_SVC_HIS_Report];
 GO
 
-PRINT N'[+] Đã cấp quyền tối thiểu: SVC_HIS_Database (đọc/ghi, cấm xóa bệnh án đã ký), SVC_HIS_Sync (chỉ đọc), SVC_HIS_Report (chỉ đọc, tra cứu lẻ).';
+PRINT N'[+] Da cap quyen toi thieu: SVC_HIS_Database (doc/ghi, cam xoa benh an da ky), SVC_HIS_Sync (chi doc), SVC_HIS_Report (chi doc, tra cuu le).';
 GO

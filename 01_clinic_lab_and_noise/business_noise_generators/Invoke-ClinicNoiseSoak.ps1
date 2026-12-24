@@ -75,6 +75,9 @@ if ($machine -eq "WS01") {
             $argListR = @("-NoProfile","-ExecutionPolicy","Bypass","-File","`"$reportScript`"","-LookupCount","12","-Seed","$Seed")
             Start-Process powershell.exe -Credential $credR -WorkingDirectory $root -WindowStyle Hidden -Wait `
                 -ArgumentList $argListR -RedirectStandardOutput $rLog -ErrorAction Stop
+            if (Select-String -Path $rLog -SimpleMatch "[LOI SQL]" -Quiet) {
+                Write-Warning "Tra cuu cua SVC_HIS_Report loi SQL. Xem $rLog, sua xong moi tan cong."
+            }
             Write-Host "    Xong. Log: $rLog" -ForegroundColor Gray
             Write-Host "    [!] Khi soak xong tren ca WS01 va SRV02, chay tiep:" -ForegroundColor Yellow
             Write-Host "        Invoke-ReportBurstCluster.ps1   (ghi moc baseline; seed_2 them -Drift, guide 6.1)" -ForegroundColor Yellow
@@ -128,7 +131,7 @@ if ($machine -eq "WS01") {
     }
 }
 elseif ($machine -eq "SRV02") {
-    # Backup đêm chạy tại máy chủ CSDL dưới admin hiện tại (33205 BACKUP, không cần Kerberos).
+    # Backup đêm chạy tại máy chủ CSDL dưới admin hiện tại (33205 BACKUP, nối localhost).
     if (-not $SkipBackup) {
         Write-Host "`n--- Backup dem (co su co roi chay lai) ---" -ForegroundColor White
         & (Join-Path $root "Invoke-SRV02BackupNoise_33205.ps1") -WithIncident -Seed $Seed

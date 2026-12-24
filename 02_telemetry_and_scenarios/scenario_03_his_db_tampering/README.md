@@ -19,7 +19,7 @@ MITRE ATT&CK (chuỗi xuyên tầng): T1558.003 (P1) -> T1078/T1098 (P2) -> T105
 | P3 | DB | Bật `xp_cmdshell` qua `sp_configure` | 15457 + Sysmon 1 (sqlservr.exe -> cmd) |
 | P4 | DB | Đọc hàng loạt + xóa bệnh án đã ký số (vượt DENY DELETE) | 33205 SELECT/DELETE |
 | P4C | DB | (Biến thể lẩn tránh) Đọc lặp ~80 hồ sơ dưới `SVC_HIS_Report` bị chiếm | cụm 33205 SL (SC3-V3 bắt, SC3-V4 miễn trừ) |
-| P5 | DB | Tắt SQL Server Audit để xóa dấu vết | 33205 STATE=OFF |
+| P5 | DB | Tắt SQL Server Audit để xóa dấu vết | 33205 `AL` trên server audit |
 
 Thứ tự: P2 -> P3 -> P4C -> P4 (đọc/xóa) -> P5 (tắt audit sau cùng).
 Nếu tắt audit trước P4 thì DELETE không còn sinh 33205, mất ground truth.
@@ -64,5 +64,5 @@ Mỗi pha, ghi lại mốc thời gian bắt đầu/kết thúc (dùng `SELECT S
 
 ## 5. Lưu ý
 
-SPN là `MSSQLSvc/SRV02.clinic.local:1433` và mọi script nối `-S localhost` / `-S SRV02.clinic.local`, tức giả định SQL là DEFAULT instance trên cổng 1433. Nhưng `choco install sql-server-express` mặc định cài instance tên `SQLEXPRESS` (cổng động, không phải 1433). Nếu để vậy thì SPN sai cổng và sqlcmd không tìm thấy instance. 
+SPN là `MSSQLSvc/SRV02.clinic.local:1433` và mọi lệnh trên SRV02 nối `-S localhost`, HIS client ở WS01 nối `tcp:SRV02.clinic.local,1433`, tức giả định SQL là DEFAULT instance trên cổng 1433. Nhưng `choco install sql-server-express` mặc định cài instance tên `SQLEXPRESS` (cổng động, không phải 1433). Nếu để vậy thì SPN sai cổng và sqlcmd không tìm thấy instance. 
 -> Gói choco `sql-server-express` chỉ nhận tham số `/ConfigurationFile:` (bỏ qua `/INSTANCENAME=...` truyền qua --params). Vì vậy 04_SRV02_Stage2_SetupHIS_SQL_SMB.ps1 và provisioning_clinic.yml sinh file `C:\Tools\sql_default_instance.ini` (INSTANCENAME=MSSQLSERVER, Mixed Mode, TCP) rồi truyền qua `/ConfigurationFile:` để cài default instance trên cổng 1433, khớp SPN MSSQLSvc/...:1433.

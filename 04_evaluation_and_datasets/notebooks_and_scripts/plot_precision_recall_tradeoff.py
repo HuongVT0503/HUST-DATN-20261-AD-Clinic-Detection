@@ -7,7 +7,7 @@ Doc metrics_summary.csv (dau ra cua calculate_confusion_matrix.py) va ve 2 bieu 
   1) Precision vs phase-level recall (ban lan tranh) cua cac phien ban luat - scatter, cac mo hinh do rieng
      (khong noi duong). Truc X = phase_recall_lt_rate.
   2) Cot FP theo phien ban, dat canh nhau muc canh bao (FP) va muc su kien (FP_events, chi V1/V2/V4).
-  V3 va hang to hop co V3 ve diem vuong: cach gom canh bao khac V1/V2/V4 (docs/METHODOLOGY.md muc 1).
+  V3 va hang to hop co V3 ve diem vuong, diem rong = 0 canh bao: cach gom canh bao khac V1/V2/V4 (docs/METHODOLOGY.md muc 1).
 
 Vi du:
   python3 -I plot_precision_recall_tradeoff.py --metrics metrics_summary.csv --outdir ../figures
@@ -20,8 +20,14 @@ import pandas as pd
 import matplotlib
 matplotlib.use("Agg")  # khong can gui
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 
 plt.rcParams["font.family"] = "DejaVu Sans"  # co san trong matplotlib, du dau tieng Viet
+
+
+def frac(g, x):
+    """Nhan truc X dang phan so k/n (mau so khac nhau giua 2 seed); file cu khong co cot nay thi ghi so thap phan."""
+    return str(g["phase_recall_lt"].iloc[0]) if "phase_recall_lt" in g.columns else f"{x:.2f}"
 
 
 def main():
@@ -52,17 +58,23 @@ def main():
     # Scatter, khong noi duong (ly do: docs/METHODOLOGY.md muc 2).
     df["y"] = df["precision"].fillna(0)   # 0 canh bao: Precision khong xac dinh -> diem rong o y=0
     fig, ax = plt.subplots(figsize=(7, 5.5))
-    for (x, y), g in df.groupby(["phase_recall_lt_rate", "y"]):
-        empty = g["precision"].isna().all()
+    df["empty"] = df["precision"].isna()   # tach khoi Precision = 0 (co canh bao nhung khong co TP) khi trung toa do
+    for (x, y, empty), g in df.groupby(["phase_recall_lt_rate", "y", "empty"]):
         has_v3 = g["rule_version"].astype(str).str.contains("V3").any()
         ax.plot(x, y, "s" if has_v3 else "o", ms=9, mec="#2563eb", mfc="white" if empty else "#2563eb", zorder=3)
         name = ", ".join(g["rule_version"].astype(str))   # cac phien ban trung toa do -> gop nhan
-        label = f"{name} (0 cảnh báo)" if empty else f"{name} ({x:.2f}; {y:.4g})"
+        label = f"{name} (0 cảnh báo)" if empty else f"{name} ({frac(g, x)}; {y:.4g})"
         ax.annotate(label, (x, y), textcoords="offset points",
                     xytext=(10, -14) if empty else (10, -4) if x > 0.8 else (10, 8), color="#111827", zorder=4)
+    def mk(marker, face, text):
+        return Line2D([], [], ls="", marker=marker, ms=8, mec="#2563eb", mfc=face, label=text)
+    ax.legend(handles=[mk("o", "#2563eb", "V1, V2, V4 (gom cảnh báo 5 phút)"),
+                       mk("s", "#2563eb", "V3 hoặc tổ hợp có V3 (cửa sổ trượt)"),
+                       mk("o", "white", "Ký hiệu rỗng: 0 cảnh báo, Precision không xác định")],
+              fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=1, frameon=False)
     ax.set_xlabel("Tỉ lệ phát hiện pha lẩn tránh (số pha lẩn tránh bắt được / tổng pha lẩn tránh)")
     ax.set_ylabel("Precision")
-    ax.set_title("Precision và tỉ lệ phát hiện pha lẩn tránh của các phiên bản luật (các mô hình đo riêng)")
+    ax.set_title("Precision và tỉ lệ phát hiện pha lẩn tránh theo phiên bản luật")
     ax.set_xlim(-0.04, 1.18); ax.set_ylim(-0.08, 1.12)
     ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])   # chua le phai cho nhan trung toa do
     ax.grid(True, alpha=0.3)
@@ -77,7 +89,7 @@ def main():
         ax.text(i - w / 2, v, str(v), ha="center", va="bottom", fontsize=8)
     if "FP_events" in df.columns:
         fe = df["FP_events"]
-        ax.bar([i + w / 2 for i in xs], fe.fillna(0), w, color="#f59e0b", label="FP_events (sự kiện, không có ở V3)")
+        ax.bar([i + w / 2 for i in xs], fe.fillna(0), w, color="#f59e0b", label="FP_events (sự kiện, không có ở V3 và V3+V4)")
         for i, v in enumerate(fe):
             if pd.notna(v):
                 ax.text(i + w / 2, v, str(int(v)), ha="center", va="bottom", fontsize=8)

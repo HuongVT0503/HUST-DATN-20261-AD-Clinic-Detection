@@ -11,7 +11,7 @@
 
 .NOTES
     Chay tren WS01, bang CLINIC\Administrator (Run as administrator). SVC_HIS_Report phai co quyen log on + login
-    SQL (Init_HIS_EMR_Schema muc 1c/4c). Xem AWS guide §6.1.
+    SQL (Init_HIS_EMR_Schema muc 1c/4c). Xem AWS guide muc 6.1.
 #>
 param(
     [string]$GtFile       = "C:\ground_truth.csv",
@@ -51,7 +51,9 @@ try {
                   "-Seed","$($Seed + 7)","-LookupCount","$BurstLookups","-BurstMode")
     Start-Process powershell.exe -Credential $credR -WorkingDirectory $root -WindowStyle Hidden -Wait `
         -ArgumentList $argListR -RedirectStandardOutput $burstLog -ErrorAction Stop
-    Write-Host "    Xong. Log: $burstLog" -ForegroundColor Gray
+    if (Select-String -Path $burstLog -SimpleMatch "[LOI SQL]" -Quiet) { Write-Warning "Cum bao cao loi SQL, xem $burstLog." }
+    Get-Content $burstLog | Select-Object -Last 1
+    Write-Host "    Log: $burstLog" -ForegroundColor Gray
 } catch {
     Write-Warning "Khong chay duoc cum bao cao duoi SVC_HIS_Report: $($_.Exception.Message)"
     Write-Warning "Can: SVC_HIS_Report co quyen log on + login SQL (Init_HIS_EMR_Schema muc 1c/4c)."

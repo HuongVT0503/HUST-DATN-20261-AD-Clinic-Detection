@@ -55,7 +55,7 @@ Ký hiệu khớp với cột của `calculate_confusion_matrix.py` (không tự
 | Phiên bản | TP | FP | FP_events | precision | DR_T / DR_LT | phase_recall_lt_rate | Kỳ vọng định tính |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | V1 mặc định | | | | | | | Bắt bản thường, bỏ lọt pha vượt luật V1 |
-| V2 nới lỏng | | | | | | | DR cao, FP cao nhất (bùng nổ cảnh báo) |
+| V2 nới lỏng | | | | | | | DR cao, FP cao nhất (nhiều cảnh báo nhất) |
 | V3 ngưỡng   | | | (không có) | | | | FP giảm nhờ ngưỡng / cửa sổ trượt |
 | V4 ngữ cảnh | | | | | | | FP thấp nhờ whitelist, mẫu số nhỏ |
 | V3+V4       | | | (không có) | | | | Ước lượng, xem METHODOLOGY mục 1 |

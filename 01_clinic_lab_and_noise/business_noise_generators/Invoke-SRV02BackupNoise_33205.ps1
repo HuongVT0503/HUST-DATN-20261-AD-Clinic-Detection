@@ -14,7 +14,7 @@
 #>
 
 param(
-    [string]$TargetServer = "SRV02.clinic.local",
+    [string]$TargetServer = "localhost",         # nối cục bộ, không đi qua Kerberos
     [string]$Database     = "HIS_ClinicDB",
     [string]$BackupDir    = "C:\SQLBackup",
     [switch]$WithIncident,                     # bật: 1 lần backup lỗi rồi chạy lại
@@ -26,11 +26,11 @@ $ErrorActionPreference = "SilentlyContinue"
 # 33205 do BACKUP thuộc BACKUP_RESTORE_GROUP (không phải action_id='SL' trên HoSoBenhAn) nên không là đầu vào SC3-V3;
 #   ý nghĩa: tạo nền 33205 lớn minh họa base-rate fallacy. Chi tiết base-rate: docs/METHODOLOGY.md.
 $rng = [System.Random]::new($Seed)
-$ExtraBackups = $rng.Next(0, 3)               # 0..2 backup ad-hoc them (ví dụ backup log/phan vung) tuy seed
+$ExtraBackups = $rng.Next(0, 3)               # 0..2 backup phụ, tùy seed
 Write-Host "[*] Mo phong backup CSDL benh an dem (33205 BACKUP_RESTORE), Seed=$Seed, +$ExtraBackups backup phu..." -ForegroundColor Cyan
 
 if (-not (Test-Path $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null }
-$SqlConn = "tcp:$TargetServer,1433"
+$SqlConn = $TargetServer
 
 # 1. Nếu bật sự cố: backup vào đường dẫn hỏng -> thất bại (sinh 33205 BACKUP thất bại + lỗi).
 if ($WithIncident) {
@@ -44,8 +44,9 @@ if ($WithIncident) {
 # 2. Backup thành công vào đường dẫn đúng (33205 BACKUP hợp lệ).
 $OutBak = Join-Path $BackupDir ("{0}_{1:yyyyMMdd_HHmmss}.bak" -f $Database, (Get-Date))
 $qOk = "BACKUP DATABASE [$Database] TO DISK = N'$OutBak' WITH INIT, STATS = 10;"
-sqlcmd -S $SqlConn -E -C -Q $qOk 2>$null | Out-Null
-Write-Host "   Backup thanh cong -> $OutBak (Event 33205 BACKUP hop le)." -ForegroundColor Green
+sqlcmd -S $SqlConn -E -C -b -Q $qOk 2>$null | Out-Null
+if ($LASTEXITCODE -eq 0) { Write-Host "   Backup thanh cong -> $OutBak (Event 33205 BACKUP hop le)." -ForegroundColor Green }
+else { Write-Warning "Backup loi (sqlcmd exit $LASTEXITCODE). Kiem quyen ghi $BackupDir cua tai khoan dich vu SQL." }
 
 # 3. Backup phụ ad-hoc (số lượng tùy Seed) -> nền 33205 biến thiên giữa các seed.
 for ($i = 1; $i -le $ExtraBackups; $i++) {

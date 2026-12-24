@@ -61,8 +61,7 @@ def build_intervals(gt_files, pad="0s"):
         df = pd.read_csv(f)
         need = {"timestamp", "scenario", "phase"}
         if not need.issubset(df.columns) and len(df.columns) == 3:
-            # Script kich ban hien ghi C:\ground_truth.csv co dong header (timestamp,scenario,phase) ->
-            # nhanh tren da nhan dung cot. Fallback nay chi cho file cu khong header: doc lai voi ten cot.
+            # File khong co dong header: doc lai voi ten cot.
             df = pd.read_csv(f, header=None, names=["timestamp", "scenario", "phase"])
         if not need.issubset(df.columns):
             sys.exit(f"[!] {f} thieu cot {need - set(df.columns)} (can: timestamp,scenario,phase)")
@@ -89,9 +88,7 @@ def build_intervals(gt_files, pad="0s"):
             intervals.append((scen, st - pd.Timedelta(pad), en + pd.Timedelta(pad)))
     if not intervals:
         sys.exit("[!] Khong dung duoc khoang tan cong nao tu ground truth. Kiem tra START/END.")
-    # Sap theo thoi gian bat dau (khong theo ten scenario): groupby('scenario') tra ve theo thu tu chu cai,
-    # vd 'SC3-VAR-AUDITOFF' dung truoc 'SC3-VAR-P2'; neu 2 cua so lo cham nhau, label_rows (break o khop dau)
-    # se gan nham pha som hon. Sap theo start -> khop dung pha xay ra truoc ve thoi gian.
+    # Sap theo gio bat dau vi label_rows lay khoang khop dau tien.
     intervals.sort(key=lambda x: x[1])
     print(f"[+] Dung duoc {len(intervals)} khoang tan cong:")
     for scen, st, en in intervals:
@@ -154,15 +151,12 @@ def apply_threshold(alerts, time_col, group_col, n, window, quiet=False, distinc
 
 def collapse_to_alerts(alerts, time_col, group_col, window, quiet=False):
     """Gom su kien trong cung cua so [t0, t0+window] thanh 1 canh bao (alert-level), cho V1/V2/V4 de dong nhat
-    don vi do voi V3 va de Precision khong bi so vong lap script tan cong thao tung.
-    Phai goi sau label_rows: gom theo (label, matched_scenario, cot nhom) nen su kien nen dau cua so khong keo
-    ca pha tan cong thanh FP, va cac pha khac nhau khong bi gop. group_col nhan nhieu cot cach nhau boi dau phay
-    (vd SC1: account,source.ip). Giu n_events de doi chieu cach dem theo su kien. Xem docs/METHODOLOGY.md muc 1."""
+    don vi do voi V3. Goi sau label_rows, nhom theo (label, matched_scenario, group_col); group_col nhan nhieu cot cach
+    nhau boi dau phay. n_events = so su kien da gom. Ly do: docs/METHODOLOGY.md muc 1 va 8."""
     gcols = [c.strip() for c in str(group_col).split(",") if c.strip()] if group_col else []
     missing = [c for c in gcols if c not in alerts.columns]
     if missing:
-        # Khong thoat: gom theo (label, matched_scenario) van tach TP/FP va cac pha. Chi mat kha nang tach
-        # 2 thuc the khac nhau trong cung pha (hiem trong lab 1 ke tan cong). Bao de nguoi chay chon lai cot.
+        # Khong thoat: van gom duoc theo (label, matched_scenario), chi bao de chon lai cot.
         print(f"[!] --collapse-group thieu cot {missing} (vd 33205/1644 khong co source.ip) -> gom theo "
               f"(label,matched_scenario){'+'+'+'.join(c for c in gcols if c not in missing) if any(c not in missing for c in gcols) else ''}. "
               f"Cot dang co: {list(alerts.columns)}")
@@ -213,6 +207,16 @@ def baseline_cut(gt_files):
         sys.exit("[!] Khong thay moc ket thuc baseline (dong BASELINE,MARK) trong ground truth.\n"
                  "    Chay Invoke-ReportBurstCluster.ps1 sau khi soak xong va truoc khi tan cong (guide 6.1).")
     return min(cuts)
+
+
+def baseline_events(alerts, gt_files, time_col):
+    """Su kien truoc moc BASELINE,MARK. Rong thi dung: N = 0 + 1 = 1 se bien moi su kien thanh canh bao."""
+    t0 = baseline_cut(gt_files)
+    benign = alerts[alerts[time_col] < t0]
+    if benign.empty:
+        sys.exit(f"[!] Khong co su kien nen nao truoc moc baseline {t0}, khong tinh duoc nguong.\n"
+                 "    Kiem nhieu nen da sinh log chua (guide 8.2, 8.4) va gio cua moc BASELINE,MARK.")
+    return benign, t0
 
 
 def label_rows(alerts, intervals, time_col, match_scenario, attack_ip=None):
@@ -266,9 +270,7 @@ def sweep(alerts, intervals, args):
     if args.group_col and args.group_col not in alerts.columns:
         sys.exit(f"[!] Khong co cot '{args.group_col}'. Cac cot dang co: {list(alerts.columns)}")
     base = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
-    # Baseline = su kien truoc moc BASELINE,MARK, khong dung nhan cua phan sau (tranh data leakage).
-    t0 = baseline_cut(args.ground_truth)
-    benign = alerts[alerts[args.time_col] < t0]
+    benign, t0 = baseline_events(alerts, args.ground_truth, args.time_col)
     attack = base[base["label"] == "TP"]
     dc = getattr(args, "distinct_col", None)
     b_max = max_count_in_window(benign, args.time_col, args.group_col, args.window, dc)
@@ -363,8 +365,7 @@ def main():
     if args.threshold:
         if str(args.threshold).lower() == "auto":
             # N = max baseline + 1. seed_2 khong tinh lai auto ma truyen N cua seed_1 (--threshold <N>).
-            t0 = baseline_cut(args.ground_truth)
-            benign = alerts[alerts[args.time_col] < t0]
+            benign, t0 = baseline_events(alerts, args.ground_truth, args.time_col)
             n = max_count_in_window(benign, args.time_col, args.group_col, args.window, args.distinct_col) + 1
             print(f"[+] V3 nguong auto = max baseline (truoc moc ket thuc baseline < {t0}) + 1 = {n}")
         else:
@@ -378,8 +379,7 @@ def main():
     else:
         alerts["rule_version"] = "UNKNOWN"
 
-    # Gan nhan truoc roi moi gom alert-level: neu gom truoc, su kien nen o dau cua so se gan nham ca pha tan cong
-    # thanh FP va lam mat pha. --collapse-window (V1/V2/V4) khong di cung --threshold (V3 da alert-level).
+    # Gan nhan truoc, gom sau (docs/METHODOLOGY.md muc 8). V3 da o muc canh bao nen khong gom.
     alerts = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
     if args.collapse_window and not args.threshold:
         alerts = collapse_to_alerts(alerts, args.time_col, args.collapse_group, args.collapse_window)

@@ -161,7 +161,7 @@ python3 -I save_rule_version.py ../seed_2 --compare ../seed_1   # seed 2: báo l
 5. Mở lần lượt **13 saved query** → ghi số hit → Share → **CSV Reports** → tải về, đặt tên trong `../seed_1/alerts_exported_csv/`:
    - 12 luật V1–V4: `alerts_v{1..4}_sc{1..3}.csv`.
    - `EP_PS_ScriptBlock_Recon_Kerberoast_4104`: `alerts_ep_ps_4104.csv`.
-6. **Kiểm cắt cụt CSV:** Kibana CSV Reports mặc định giới hạn `xpack.reporting.csv.maxSizeBytes` (10 MB) và cắt im lặng. Với mỗi file (đặc biệt V2 cố tình bùng nổ FP, kèm cột `message`/`ScriptBlockText`/`statement`), đối chiếu **số bản ghi CSV** phải bằng **số hit trên Discover**. Không dùng `wc -l`: các cột `message`/`ScriptBlockText`/`statement` chứa ký tự xuống dòng `\n` trong 1 ô nên `wc -l` đếm dòng vật lý ≠ số bản ghi (sẽ vọt cao giả). Dùng trình đọc CSV đúng chuẩn:
+6. **Kiểm cắt cụt CSV:** Kibana CSV Reports mặc định giới hạn `xpack.reporting.csv.maxSizeBytes` (10 MB) và cắt im lặng. Với mỗi file (đặc biệt V2 có rất nhiều FP, kèm cột `message`/`ScriptBlockText`/`statement`), đối chiếu **số bản ghi CSV** phải bằng **số hit trên Discover**. Không dùng `wc -l`: các cột `message`/`ScriptBlockText`/`statement` chứa ký tự xuống dòng `\n` trong 1 ô nên `wc -l` đếm dòng vật lý ≠ số bản ghi (sẽ vọt cao giả). Dùng trình đọc CSV đúng chuẩn:
    ```bash
    for f in ../seed_1/alerts_exported_csv/*.csv; do echo -n "$f: "; \
      python3 -I -c "import sys,pandas as pd; print(len(pd.read_csv(sys.argv[1])))" "$f"; done
@@ -263,11 +263,12 @@ Ghi chú thiết kế V3 (để ở đây, không nhồi vào comment lệnh):
 # seed_1 không chạy SC2-2C -> thêm "--skip-phases SC2-2C" để không tính 2C là bỏ lọt (seed_2 bỏ cờ này).
 python3 -I calculate_confusion_matrix.py --labeled $SEED/*_sc*_labeled.csv \
   --scenario-list SC1 SC2 SC3 --versions V1 V2 V3 V4 --combine V3 V4 --skip-phases SC2-2C \
+  --known-fp-accounts SVC_Monitoring IT_Admin01 \
   --out $SEED/metrics_summary.csv \
   --by-scenario-out $SEED/metrics_by_scenario.csv --by-phase-out $SEED/metrics_by_phase.csv
 python3 -I plot_precision_recall_tradeoff.py --metrics $SEED/metrics_summary.csv --outdir $SEED/figures
 ```
-`calculate_confusion_matrix.py` xuất 3 file (phải truyền đủ `--out`, `--by-scenario-out`, `--by-phase-out` vào `$SEED/`, nếu không 2 file sau rơi vào thư mục mã nguồn và bị ghi đè giữa các seed): `metrics_summary.csv`, `metrics_by_scenario.csv`, `metrics_by_phase.csv`. Sau khi gom alert-level ở 6.2, **Precision đếm theo cảnh báo (alert-level, đồng nhất cả V1-V4)**; Detection Rate đếm theo kịch bản (`DR_T` bản thường, `DR_LT` bản lẩn tránh); **trục X biểu đồ PR = `phase_recall_lt_rate`** (tỉ lệ pha lẩn tránh bắt được, mịn hơn `DR_LT`). Ngoài `precision` (alert-level) còn có `precision_event`/`TP_events`/`FP_events` (event-level, để không che bùng nổ FP của V2). Hàng `V3+V4` loại trùng lặp TP theo pha (pha bị cả hai bắt chỉ giữ TP của phiên bản có ít cảnh báo hơn ở pha đó, hàng này chỉ là ước lượng: `docs/METHODOLOGY.md` mục 1; cột `TP_overlap_removed` = số TP trùng bị loại), FP giữ hợp. `$SEED/metrics_summary.csv` + ảnh trong `$SEED/figures/` là số liệu thật (Chương Kết quả).
+`calculate_confusion_matrix.py` xuất 3 file (phải truyền đủ `--out`, `--by-scenario-out`, `--by-phase-out` vào `$SEED/`, nếu không 2 file sau rơi vào thư mục mã nguồn và bị ghi đè giữa các seed): `metrics_summary.csv`, `metrics_by_scenario.csv`, `metrics_by_phase.csv`. Sau khi gom alert-level ở 6.2, **Precision đếm theo cảnh báo (alert-level, đồng nhất cả V1-V4)**; Detection Rate đếm theo kịch bản (`DR_T` bản thường, `DR_LT` bản lẩn tránh); **trục X biểu đồ PR = `phase_recall_lt_rate`** (tỉ lệ pha lẩn tránh bắt được, mịn hơn `DR_LT`). Ngoài `precision` (alert-level) còn có `precision_event`/`TP_events`/`FP_events` (event-level, để không che mức tăng FP của V2). Hàng `V3+V4` loại trùng lặp TP theo pha (pha bị cả hai bắt chỉ giữ TP của phiên bản có ít cảnh báo hơn ở pha đó, hàng này chỉ là ước lượng: `docs/METHODOLOGY.md` mục 1; cột `TP_overlap_removed` = số TP trùng bị loại), FP giữ hợp. `FP_known`/`precision_excl_known` là số FP và Precision khi bỏ FP của `SVC_Monitoring`, `IT_Admin01`; phải báo song song với `precision` (`docs/METHODOLOGY.md` mục 5). `$SEED/metrics_summary.csv` + ảnh trong `$SEED/figures/` là số liệu thật (Chương Kết quả).
 
 ### 6.5. Chạy nhiều seed (tránh ghi đè, giữ seed độc lập)
 - Mỗi seed: một index sạch (xóa index theo pattern, mục 2), `.evtx`/ground truth/CSV để riêng trong `seed_1/`, `seed_2/`. Ground truth (`ground_truth.csv`, `ground_truth_sql.log`) của mỗi seed phải nằm trong `$SEED/` (mục 6.2 đã trỏ `$SEED/`). Toàn bộ mục 6 ghi vào `$SEED/` nên **đổi `export SEED=../seed_2` là đủ**, không ghi đè seed_1.
@@ -277,6 +278,7 @@ python3 -I plot_precision_recall_tradeoff.py --metrics $SEED/metrics_summary.csv
 
 Các thông báo lỗi thường gặp của `label_alerts_from_ground_truth.py`:
 - `END <= START`: mốc ground truth của pha đó hỏng → pha bị bỏ qua; sửa script tấn công rồi thu lại, không sửa tay CSV.
+- `Khong co su kien nen nao truoc moc baseline`: nhiễu nền không sinh log hoặc mốc ghi sai lúc → kiểm guide §8.2, §8.4, không tự đặt N.
 - `Khong co cot ...`: đổi `--group-col` theo danh sách cột script in ra.
 
 ## 6b. Biến thể SC3 "tắt audit trước" (đánh giá riêng, không trộn vào tập chính)
@@ -289,7 +291,7 @@ Chạy đầy đủ như một dataset con (vào **index riêng**), gồm cả b
 #    thì mapping Winlogbeat không tự áp -> dùng lại pattern winlogbeat-clinic-replay-variant-* (vẫn khớp template),
 #    hoặc copy index template sang pattern mới trước khi nạp. Đặt EVTX_FILE + index qua -E khi chạy winlogbeat (mục 2).
 # 2) Chạy lại 4.1 (clinic-classic-fields) và 4.2 (emr-anonymize-postingest, kèm q= 1644/33205/4104) trên index riêng đó
-#    -> thiếu 4.1 thì không có action_id/statement; thiếu 4.2 thì không có statement_lc -> SC3_V4 ra 0 hit.
+#    -> thiếu 4.1 thì không có action_id/class_type, SC3_V4 chỉ còn nhánh 15457; thiếu 4.2 thì câu lệnh chưa được che định danh.
 # 3) Kibana → Data Views: tạo data view mới cho index riêng (ví dụ winlogbeat-clinic-replay-variant-*, time field @timestamp),
 #    rồi chạy saved query SC3_V4 trên data view đó -> xuất alerts_v4_variant.csv vào seed hiện tại.
 cd 04_evaluation_and_datasets/notebooks_and_scripts

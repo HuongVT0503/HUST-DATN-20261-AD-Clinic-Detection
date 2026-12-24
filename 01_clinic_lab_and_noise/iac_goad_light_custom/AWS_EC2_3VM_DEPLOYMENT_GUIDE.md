@@ -155,9 +155,15 @@ Get-NetFirewallRule -DisplayName "Allow_MSSQL_1433"; Get-SmbShare -Name "BenhAn$
 
 # (f) Windows login SVC_HIS_Sync tồn tại (HIS client ở WS01 nối SQL bằng Windows auth -> 4769 hợp lệ).
 sqlcmd -S localhost -E -C -Q "SELECT name,type_desc FROM sys.server_principals WHERE name='CLINIC\SVC_HIS_Sync';"
+
+# (g) Dịch vụ SQL phải chạy dưới tài khoản giữ SPN: service_account = CLINIC\SVC_HIS_Database
+sqlcmd -S localhost -E -C -Q "SELECT servicename, service_account FROM sys.dm_server_services;"
+#     và tài khoản này chưa được là sysadmin (phải ra 0), nếu không thì P2 của Kịch bản 3 mất ý nghĩa
+sqlcmd -S localhost -E -C -Q "SELECT IS_SRVROLEMEMBER('sysadmin','CLINIC\SVC_HIS_Database') AS LaSysadmin;"
 ```
 > (c) rỗng hoặc 0 -> dừng và sửa: toàn bộ 33205 của Kịch bản 3 phụ thuộc vào đây.
 > (f) rỗng -> nạp lại `Init_HIS_EMR_Schema.sql` (mục 1b/4b): thiếu login này thì HIS client không nối được bằng Windows auth, SC2 không có 4769 hợp lệ để kiểm whitelist.
+> (g) ra `NT Service\MSSQLSERVER` -> file `.ini` thiếu `SQLSVCACCOUNT`. KDC mã hóa vé bằng khóa của `SVC_HIS_Database` nên dịch vụ không giải mã được, client ở WS01 báo `Cannot generate SSPI context`. DC01 vẫn ghi 4769 nhưng SRV02 không có 33205. Gỡ SQL rồi cài lại bằng script 04.
 
 ---
 
@@ -167,6 +173,11 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\iac_goad_light
 .\05_WS01_Stage1_JoinDomain.ps1 -DC01PrivateIP "172.31.10.10"
 .\06_WS01_Stage2_InitWorkstation.ps1
 ```
+Kiểm tra Kerberos từ WS01 tới SQL (mở PowerShell mới để có `sqlcmd` trong PATH):
+```powershell
+sqlcmd -S tcp:SRV02.clinic.local,1433 -E -C -Q "SELECT auth_scheme FROM sys.dm_exec_connections WHERE session_id=@@SPID;"   # phải ra KERBEROS
+```
+Báo `Cannot generate SSPI context` -> xem §4.1(g). Ra `NTLM` -> SPN chưa có hoặc sai cổng: `setspn -Q MSSQLSvc/SRV02.clinic.local:1433`. Lệnh này sinh 4769 nên phải chạy trước bước xóa log ở §6.
 
 ---
 
@@ -221,7 +232,7 @@ Get-Content C:\ground_truth.csv                   # phải có 1 dòng ...,BASEL
 ```
 - Script ghi mốc `BASELINE,MARK` vào `C:\ground_truth.csv` rồi chờ 75 giây. Với `-Drift` (chỉ seed_2) script chạy thêm 40 tra cứu lẻ hợp lệ dưới `SVC_HIS_Report` rồi chờ 75 giây nữa.
 - Cụm chỉ có ở seed_2 vì đây là đột biến hợp lệ chưa có trong giai đoạn baseline dùng để hiệu chỉnh. Giữ cỡ 40, không chỉnh sau khi xem kết quả. Lý do: `docs/METHODOLOGY.md` mục 4 và 9.
-- Log của cụm: `C:\Users\Public\his_report_burst.log`. `SVC_HIS_Report` cần đăng nhập được WS01 và có login SQL (`Init_HIS_EMR_Schema.sql` mục 1c/4c).
+- Log của cụm: `C:\Users\Public\his_report_burst.log`; dòng cuối phải là `Xong 40/40 ... trong <số> giay` và số giây phải dưới 60 (cửa sổ của SC3-V3 là 1 phút). `SVC_HIS_Report` cần đăng nhập được WS01 và có login SQL (`Init_HIS_EMR_Schema.sql` mục 1c/4c).
 
 ---
 
@@ -291,7 +302,7 @@ Moc P2_KetThuc
 Start-Sleep 15
 # P3 (đọc/xóa ở P4 khi audit còn bật, tắt audit ở P5 sau cùng):
 cd ...\scenario_03_his_db_tampering
-sqlcmd -S SRV02.clinic.local -E -C -i .\enable_xp_cmdshell_15457.sql       | Tee-Object C:\ground_truth_sql.log -Append
+sqlcmd -S localhost -E -C -i .\enable_xp_cmdshell_15457.sql       | Tee-Object C:\ground_truth_sql.log -Append
 ```
 
 **Cửa sổ 2 (`SVC_HIS_Report`): P4C.** Để nguyên cửa sổ 1, chờ ít nhất 90 giây sau P3 rồi mở cửa sổ này. Domain user đăng nhập được SRV02 vì nhóm `Users` có sẵn quyền "Allow log on locally" trên member server; không cần nâng quyền.
@@ -300,16 +311,16 @@ runas /user:CLINIC\SVC_HIS_Report "powershell -NoExit -ExecutionPolicy Bypass"  
 # Trong cửa sổ vừa mở:
 whoami        # phải ra clinic\svc_his_report
 cd ...\scenario_03_his_db_tampering
-sqlcmd -S SRV02.clinic.local -E -C -i .\variant_scripted_rowbyrow_exfil_P4C.sql | Tee-Object C:\ground_truth_sql.log -Append
+sqlcmd -S localhost -E -C -i .\variant_scripted_rowbyrow_exfil_P4C.sql | Tee-Object C:\ground_truth_sql.log -Append
 ```
 P4C đọc lặp 80 hồ sơ bằng tài khoản được SC3-V4 miễn trừ khi tra cứu lẻ (vai trò: `docs/METHODOLOGY.md` mục 9). Phải chạy trước P4 vì P4 xóa bệnh án.
 
 **Quay lại cửa sổ 1: P4, P5.** Chờ ít nhất 90 giây sau P4C:
 ```powershell
 whoami        # phải ra clinic\svc_his_database
-sqlcmd -S SRV02.clinic.local -E -C -i .\abuse_svc_his_read_delete_emr.sql  | Tee-Object C:\ground_truth_sql.log -Append
+sqlcmd -S localhost -E -C -i .\abuse_svc_his_read_delete_emr.sql  | Tee-Object C:\ground_truth_sql.log -Append
 Start-Sleep 15
-sqlcmd -S SRV02.clinic.local -E -C -i .\disable_sql_audit_33205.sql        | Tee-Object C:\ground_truth_sql.log -Append
+sqlcmd -S localhost -E -C -i .\disable_sql_audit_33205.sql        | Tee-Object C:\ground_truth_sql.log -Append
 ```
 Kiểm P4C đã ghi đủ audit (cửa sổ `CLINIC\Administrator`):
 ```powershell
@@ -324,7 +335,7 @@ cd ...\02_telemetry_and_scenarios
 .\Test-GroundTruth.ps1 -Path C:\ground_truth.csv        # WS01
 .\Test-GroundTruth.ps1 -Path C:\ground_truth_sql.log    # SRV02
 ```
-Ra `[LỖI]` (thiếu pha, END <= START, 2 pha cách nhau < 1 giây) thì chưa Stop máy: làm §7.4 rồi thu lại. `[CẢNH BÁO]` thì xem lại, không bắt buộc thu lại (pha P5 thường chỉ dài vài ms).
+Ra `[LOI]` (thiếu pha, END <= START, 2 pha cách nhau < 1 giây) thì chưa Stop máy: làm §7.4 rồi thu lại. `[CANH BAO]` thì xem lại, không bắt buộc thu lại (pha P5 thường chỉ dài vài ms).
 
 ### 7.4 Đưa lab về trạng thái sạch trước khi chạy lại
 Sau một lần tấn công, bệnh án đã bị xóa, audit đã tắt, `SVC_HIS_Database` vẫn là sysadmin. Phải trả lại trước mỗi lần thu mới. **Copy `C:\evtx` và ground truth cũ ra khỏi máy trước, vì các lệnh dưới xóa log.**
@@ -392,7 +403,7 @@ $ev | ForEach-Object {
 } | Where-Object { $_.Service -like 'SVC_HIS_Database*' } | Format-Table -AutoSize
 ```
 Kết quả mong đợi: dòng `User = SVC_HIS_Sync@CLINIC.LOCAL`, `Enc = 0x12`, `Ip = ::ffff:172.31.10.30`.
-> Rỗng -> HIS client chưa nối được bằng Windows auth qua mạng: kiểm tra §4.1(f), log `C:\Users\Public\his_sync_*.log` trên WS01, và chắc chắn đồng bộ HIS chạy ở WS01 (không phải SRV02). Thiếu 4769 hợp lệ này thì SC2 không có traffic để đo FP của whitelist.
+> Rỗng -> HIS client chưa nối được bằng Windows auth qua mạng: kiểm tra §4.1(f) và (g), log `C:\Users\Public\his_sync_*.log` trên WS01, và chắc chắn đồng bộ HIS chạy ở WS01 (không phải SRV02). Thiếu 4769 hợp lệ này thì SC2 không có traffic để đo FP của whitelist.
 
 ### 8.3. Kiểm tra SC2-2C và SC1-1B có để lại log không (DC01, trước khi Stop máy)
 ```powershell
@@ -421,17 +432,19 @@ Kiểm thêm: `statement` phải chứa mã hồ sơ dạng chữ, vì trường
 ```
 Phải thấy `WHERE MaBenhAn = 'BA2026_...'`. Nếu thấy `@1` hay tham số khác thì câu lệnh đã bị tham số hóa: kiểm `SELECT name, is_parameterization_forced FROM sys.databases` (giá trị của `HIS_ClinicDB` phải là 0) trước khi thu dữ liệu.
 
-### 8.5. Xác nhận mã `action_id` của SQL Audit (cho luật SC3-V3/SC3-V4)
-SC3-V3 (SELECT) và SC3-V4 (DELETE/UPDATE) neo theo `action_id` có cấu trúc thay vì khớp chuỗi `statement`. Mã `action_id` do SQL Server sinh; xác nhận đúng trước khi tin luật (chạy trên SRV02):
+### 8.5. Xác nhận mã `action_id` của SQL Audit (chạy ngay sau §4.1, trước đợt soak đầu tiên)
+SC3-V3 và SC3-V4 neo theo `action_id`/`class_type` do SQL Audit sinh. Bảng mã có sẵn trong SQL Server nên kiểm được ngay khi cài xong, không cần chờ chạy kịch bản:
 ```powershell
-sqlcmd -S localhost -E -C -Q "SELECT action_id, name, class_desc FROM sys.dm_audit_actions WHERE name IN (N'SELECT',N'UPDATE',N'DELETE') AND class_desc='OBJECT' ORDER BY name;"
+sqlcmd -S localhost -E -C -W -Q "SELECT DISTINCT RTRIM(action_id) AS action_id, name, class_desc FROM sys.dm_audit_actions WHERE action_in_log = 1 AND ((name IN (N'SELECT',N'UPDATE',N'DELETE') AND class_desc='OBJECT') OR containing_group_name IN (N'SERVER_ROLE_MEMBER_CHANGE_GROUP',N'DATABASE_ROLE_MEMBER_CHANGE_GROUP',N'AUDIT_CHANGE_GROUP')) ORDER BY action_id;"
 ```
-Kỳ vọng: `SELECT -> SL`, `UPDATE -> UP`, `DELETE -> DL` (SL đã dùng ở SC3-V3). Nếu mã khác, sửa lại `action_id` trong `sc3_v4_...yml` + KQL cho khớp.
+| Hành vi | `action_id` | `class_type` |
+|---|---|---|
+| SELECT / UPDATE / DELETE bệnh án (TRUNCATE cũng ghi `DL`) | `SL` / `UP` / `DL` | `U` |
+| DROP TABLE | `DR` | `U` |
+| Thêm thành viên vào role (server / database) | `APRL` | `SG` / `RL` |
+| Sửa, tắt / xóa server audit, server audit spec, database audit spec | `AL` / `DR` | `A` / `SA` / `DA` |
 
-Sự kiện đổi role và tắt audit cũng có `action_id`, nhưng mã của nhóm này chưa xác nhận trên lab nên luật dùng từ khóa trong `statement_lc`. Xem mã thật để đối chiếu sau khi chạy Kịch bản 3:
-```powershell
-sqlcmd -S localhost -E -C -Q "SELECT action_id, name, class_desc, containing_group_name FROM sys.dm_audit_actions WHERE action_in_log = 1 AND containing_group_name IN (N'SERVER_ROLE_MEMBER_CHANGE_GROUP',N'DATABASE_ROLE_MEMBER_CHANGE_GROUP',N'AUDIT_CHANGE_GROUP') ORDER BY containing_group_name;"
-```
+Bảng trên đã đối chiếu trên SQL Server 2022 Express (16.0.4335.5). Mã khác thì sửa `sc3_v4_...yml`, saved query và `event_count_queries.csv`, commit rồi mới thu seed_1.
 
 ### 8.6. Biến thể SC3: tắt audit trước (chỉ lần thu đánh giá, SRV02)
 Chỉ làm sau khi đã xuất 9 `.evtx` chính ở §8 và đã copy `C:\evtx` cùng ground truth ra khỏi máy, vì bước này xóa log Application. Biến thể đổi thứ tự (tắt audit trước rồi mới đọc/xóa) để chứng minh lệnh tắt audit tự sinh 33205 CRITICAL, nên ghi ra tệp `.evtx` riêng. Trước khi chạy: làm phần SQL của §7.4 trên SRV02 (DROP sysadmin, tắt xp_cmdshell, nạp lại bệnh án, bật lại audit), không làm phần xóa log và `C:\evtx` của §7.4. **Lưu ý quyền:** §7.4 đã DROP `SVC_HIS_Database` khỏi sysadmin, nên biến thể phải leo thang lại qua single-user mode (như P2 §7.3), chạy dưới chính `CLINIC\SVC_HIS_Database` — nếu chạy bằng Administrator thì sai thủ phạm, còn chạy bằng `SVC_HIS_Database` ở chế độ thường thì bị từ chối `ALTER SERVER ROLE/AUDIT`.

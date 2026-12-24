@@ -16,7 +16,7 @@ trực tiếp từ file Sigma tương ứng, sửa luật thì phải sửa cả
 | `SC3_V1_Default_Sqlservr_Spawns_Shell` | `v1_default_ootb/sc3_v1_sql_process_creation.yml` | Sysmon 1 |
 | `SC3_V2_Widened_All_DB` | `v2_widened_evasion/sc3_v2_all_his_db_access.yml` | 33205 + 15457 |
 | `SC3_V3_Threshold_Repeated_EMR_Read` | `v3_threshold_sliding_window/sc3_v3_repeated_emr_read_threshold.yml` | ngưỡng 33205 SELECT/phút/principal — kỹ thuật trích xuất lặp từng hồ sơ (né V4). Xem mục ngưỡng |
-| `SC3_V4_Tuned_HIS_EMR_Tampering_TT13` | `v4_contextual_clinic_tuned/sc3_v4_his_emr_tampering_critical_tt13.yml` | chốt chặn critical |
+| `SC3_V4_Tuned_HIS_EMR_Tampering_TT13` | `v4_contextual_clinic_tuned/sc3_v4_his_emr_tampering_critical_tt13.yml` | mức critical; 33205 neo theo `action_id`/`class_type` |
 | `EP_PS_ScriptBlock_Recon_Kerberoast_4104` | `endpoint_powershell_4104/ps_scriptblock_recon_4104.yml` | lớp endpoint 4104 bổ trợ SC1/SC2 (không phải biến thể V) |
 
 ## Về phiên bản V3 (ngưỡng / cửa sổ trượt)
@@ -45,13 +45,13 @@ Ngưỡng `N`, `T` trong file V3 là **placeholder** — phải tune từ baseli
     pipeline `clinic-classic-fields` gắn, vì wildcard KQL không kiểm được cả câu lệnh. Sigma và KQL dùng chung trường nên khớp nhau.
     Chưa chạy pipeline thì trường không tồn tại và mọi tra cứu của `SVC_HIS_Report` đều bị báo.
   - Điểm mù còn lại (P4C) và vai trò của V3: `docs/METHODOLOGY.md` mục 9.
-  - Nhánh thao túng (UPDATE/DELETE/DROP/TRUNCATE, `ALTER SERVER AUDIT ... STATE=OFF`, thêm thành viên vào role) không có ngoại lệ danh tính. Các từ khóa audit-off/role-change được tách token (xem luật), không dùng `*off*` trần (tránh khớp `offset`/`office`).
+  - Nhánh thao túng (UPDATE/DELETE/DROP/TRUNCATE, sửa/tắt/xóa audit, thêm thành viên vào role) không có ngoại lệ danh tính và chỉ dùng `action_id`, `class_type`, `object_name` (bảng mã: guide §8.5).
 - Hoa thường: Sigma không phân biệt, còn wildcard KQL trên trường `keyword`/`wildcard` thì có.
-  - Nội dung do người dùng gõ (bộ lọc LDAP, câu SQL, script) có thể viết hoa thường tùy ý, nên KQL dùng bản chữ thường
-    `SearchFilter_lc`, `statement_lc`, `ScriptBlockText_lc` (tạo ở REPLAY_RUNBOOK mục 4.2).
+  - Nội dung do người dùng gõ (bộ lọc LDAP, script) có thể viết hoa thường tùy ý, nên KQL dùng bản chữ thường
+    `SearchFilter_lc`, `ScriptBlockText_lc` (tạo ở REPLAY_RUNBOOK mục 4.2).
   - Tên tài khoản, tên bảng (`SVC_HIS_Sync`, `HoSoBenhAn`) và tham số `-Q` được so nguyên dạng. Tên tài khoản, tên bảng do AD/SQL Server ghi theo
     tên đã khai báo; khi áp cho hệ thống khác phải kiểm lại cách viết trong log. Riêng `-Q` ở SC1_V1 thì `setspn -q` sẽ không khớp bản KQL.
 
 ## Trường thật sau khi replay (kiểm 10/12/2026)
 - 1644 và 33205 không có `message` khi replay trên máy không phải DC/SQL. Chạy pipeline `clinic-classic-fields` (REPLAY_RUNBOOK mục 4.1) để có `SearchFilter`/`SubjectUserName`/`source.ip` (1644) và `statement`/`action_id`/`object_name` (33205).
-- Vì vậy query SC1_V4, SC3_V3 (group-by `server_principal_name`), SC3_V4 (hai luật V4 dùng bản `_lc`) dùng các trường này thay cho `message`. Wildcard viết không khoảng trắng (ví dụ `*state*=*off*`) vì KQL không cho khoảng trắng trong wildcard.
+- Vì vậy query SC1_V4, SC3_V3 (group-by `server_principal_name`), SC3_V4 (SC1_V4 dùng bản `_lc`) dùng các trường này thay cho `message`.

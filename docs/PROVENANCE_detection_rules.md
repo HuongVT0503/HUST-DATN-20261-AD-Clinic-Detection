@@ -25,7 +25,7 @@ research.splunk.com / elastic.co ngày 24/11/2026) kèm 2 điểm lệch.
 - Logic gốc khớp repo: `4769` + `TicketOptions 0x40810000` + `0x17`, `reduction ServiceName endswith '$'`.
 - Tham khảo nội tại: adsecurity.org/?p=3458, Trimarc "Detecting Kerberoasting Activity".
 - **Lệch:** rule gốc `level: medium`, `status: test`; repo để `high`/`stable` (nâng vì HIS là tài sản trọng yếu).
-- **CVE-2026-20833 (nguồn cho lập luận RC4-only là rủi ro thật, trích trong `Import-ClinicADUsers.ps1` và `attack_rc4_downgrade_0x17.ps1`):** Microsoft siết việc KDC cấp vé RC4 cho tài khoản dịch vụ; RC4 (etype 0x17) bị tắt dần, hard-enforcement quanh 14/07/2026. Tài khoản legacy đặt `msDS-SupportedEncryptionTypes` chỉ-RC4 (như `SVC_LIS_Lab`) là đúng loại rủi ro cần phát hiện và di trú sang AES. Nguồn chính thức (kiểm chứng 24/12/2026):
+- **CVE-2026-20833 (nguồn cho lập luận RC4-only là rủi ro thật):** Microsoft siết việc KDC cấp vé RC4 cho tài khoản dịch vụ; RC4 (etype 0x17) bị tắt dần, hard-enforcement quanh 14/07/2026. Tài khoản legacy đặt `msDS-SupportedEncryptionTypes` chỉ-RC4 (như `SVC_LIS_Lab`) là đúng loại rủi ro cần phát hiện và di trú sang AES. Nguồn chính thức (kiểm chứng 24/12/2026):
   - Microsoft Support: https://support.microsoft.com/en-us/topic/how-to-manage-kerberos-kdc-usage-of-rc4-for-service-account-ticket-issuance-changes-related-to-cve-2026-20833-1ebcda33-720a-4da8-93c1-b0496e1910dc
   - Microsoft Tech Community: "Kerberos and the End of RC4: Protocol Hardening and Preparing for CVE-2026-20833".
 
@@ -63,8 +63,8 @@ Rule tự viết, dựa trên category `ps_script` của SigmaHQ và các từ k
 
 ### V4 (ngữ cảnh + pháp lý)
 - Whitelist ưu tiên neo vào danh tính do KDC/DC xác thực (4769 TargetUserName, 1644 tài khoản gọi LDAP), IP máy trạm HIS chỉ là điều kiện phụ; để giảm phụ thuộc vào nội dung câu lệnh (xem mục 5).
-- Funnel of Fidelity (SpecterOps, Jared Atkinson): khung "lọc từ luật lỏng -> high-fidelity".
-- Chốt chặn TT13: bệnh án đã ký không được sửa hay xóa trái phép -> nhánh critical không whitelist cho ai
+- Ý tưởng lọc dần qua nhiều tầng: J. Atkinson, "Introducing the Funnel of Fidelity", SpecterOps Blog, 20/11/2019. https://specterops.io/blog/2019/11/20/introducing-the-funnel-of-fidelity/
+- Nhánh theo TT13: bệnh án đã ký không được sửa hay xóa trái phép -> nhánh critical không whitelist cho ai
   (`docs/legal_compliance_2025_2026/Thong_Tu_13_2025_TT_BYT_BenhAnDienTu.md`).
 
 ## 3. Telemetry
@@ -83,7 +83,7 @@ Nguyên tắc tham khảo (Kerckhoffs): luật nên còn tác dụng khi kẻ t�
 - Mô hình lab: HIS client chạy ở máy trạm WS01 dưới `SVC_HIS_Sync`, CSDL ở SRV02 (đúng mô hình client-server của phòng khám nhỏ). Kẻ tấn công cũng xuất phát từ WS01 nên **IP không tách được hợp lệ với tấn công**; điều kiện tách là danh tính.
 - SC2-V4 (4769, do KDC sinh): `TargetUserName` là tài khoản đã được KDC xác thực khi xin vé, kẻ tấn công không tự khai được. Whitelist "bỏ qua khi người xin vé là `SVC_HIS_Sync@` hoặc `SVC_HIS_Report@` từ WS01" vẫn có tác dụng khi kẻ tấn công biết luật, trừ khi họ chiếm được chính tài khoản này. Điều kiện IP chỉ thu hẹp: mật khẩu `SVC_HIS_Sync` bị dùng từ máy khác vẫn bị bắt.
 - SC1-V4 (1644): tài khoản gọi LDAP nằm ở `param17` (pipeline `clinic-classic-fields` đổi thành `SubjectUserName`), do DC ghi theo phiên đã xác thực. Áp cùng nguyên tắc với SC2-V4.
-- SC3-V4: ngoại lệ của `SVC_HIS_Report` gồm danh tính và mẫu câu lệnh (`single_record_lookup`), nên vẫn phụ thuộc một phần vào nội dung.
+- SC3-V4: các nhánh thao túng neo theo `action_id`/`class_type` do SQL Audit sinh (guide §8.5). Ngoại lệ của `SVC_HIS_Report` gồm danh tính và mẫu câu lệnh (`single_record_lookup`), nên vẫn phụ thuộc một phần vào nội dung.
 - Giới hạn: nếu kẻ tấn công chiếm được chính `SVC_HIS_Sync` trên WS01 thì truy vấn dò quét/xin vé rơi vào whitelist của SC1-V4, SC2-V4. Lớp chặn còn lại là các nhánh phá hoại của SC3-V4 (không miễn trừ ai); hướng khắc phục là giám sát bất thường khối lượng/hành vi của chính tài khoản trong whitelist.
 
 ## 6. Kiểm tra Event 1644 có lộ danh tính không

@@ -41,6 +41,9 @@ powershell.exe -ExecutionPolicy Bypass -File $SmbScript
 #    Gói choco chỉ nhận /ConfigurationFile: (bỏ qua /INSTANCENAME...) -> phải dùng file .ini, không có thì nó cài mặc định instance SQLEXPRESS.
 New-Item -Path "C:\Tools" -ItemType Directory -Force | Out-Null
 $SqlIni = "C:\Tools\sql_default_instance.ini"
+# SQLSVCACCOUNT phải trùng tài khoản giữ SPN MSSQLSvc/...:1433 (Import-ClinicADUsers.ps1). Bỏ trống thì dịch vụ chạy dưới
+#   NT Service\MSSQLSERVER, không giải mã được vé của SVC_HIS_Database -> client ở WS01 báo "Cannot generate SSPI context".
+#   Tài khoản này không nằm trong SQLSYSADMINACCOUNTS nên Kịch bản 3 vẫn phải leo quyền ở P2.
 # SAPWD đặt mạnh để sa không thành backdoor "sa yếu"; không kịch bản/nhiễu nào dùng sa (tất cả Windows auth -E).
 # Lưu ý: không viết comment trong here-string bên dưới. Nội dung here-string sẽ ghi nguyên văn ra file .ini;
 #        SQL Server config dùng ';' làm dấu comment, nên '#' (hoặc bất kỳ chú thích nào) trên dòng SAPWD sẽ bị
@@ -54,6 +57,9 @@ INSTANCEID="MSSQLSERVER"
 SECURITYMODE="SQL"
 SAPWD="Str0ng!sa_Clinic2026_Xk9x"
 TCPENABLED="1"
+SQLSVCACCOUNT="CLINIC\SVC_HIS_Database"
+SQLSVCPASSWORD="Password123!"
+SQLSVCSTARTUPTYPE="Automatic"
 SQLSYSADMINACCOUNTS="CLINIC\Administrator"
 IACCEPTSQLSERVERLICENSETERMS="True"
 QUIET="True"
@@ -81,9 +87,9 @@ if (-not (Get-Service Sysmon64 -ErrorAction SilentlyContinue)) {
     if ((Test-Path $SysmonConfig) -and ((Get-Item $SysmonConfig).Length -gt 0)) {
         C:\Tools\Sysmon\Sysmon64.exe -accepteula -i $SysmonConfig
     } else {
-        Write-Warning "sysmon_clinic_config.xml đang rỗng. Cài Sysmon mặc định tạm thời, nhớ điền file này."
+        Write-Warning "sysmon_clinic_config.xml dang rong. Cai Sysmon mac dinh tam thoi, nho dien file nay."
         C:\Tools\Sysmon\Sysmon64.exe -accepteula -i
     }
 }
 
-Write-Host "[+] [SRV02 - Stage 2] Hoàn tất HIS SQL + SMB + Audit." -ForegroundColor Green
+Write-Host "[+] [SRV02 - Stage 2] Hoan tat HIS SQL + SMB + Audit." -ForegroundColor Green

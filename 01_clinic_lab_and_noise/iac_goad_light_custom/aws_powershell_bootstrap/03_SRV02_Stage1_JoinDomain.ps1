@@ -18,7 +18,7 @@ $ErrorActionPreference = "Stop"
 $DomainName = "clinic.local"
 $AdminPass  = "P@ssw0rd123!"
 
-Write-Host "[*] [SRV02 - Stage 1] Trỏ DNS về DC01 ($DC01PrivateIP) và gia nhập miền $DomainName..." -ForegroundColor Cyan
+Write-Host "[*] [SRV02 - Stage 1] Tro DNS ve DC01 ($DC01PrivateIP) va gia nhap mien $DomainName..." -ForegroundColor Cyan
 
 # 1. Trỏ DNS Client về DC01 (bắt buộc để phân giải được clinic.local)
 Get-NetAdapter | Where-Object { $_.Status -eq "Up" } | Set-DnsClientServerAddress -ServerAddresses $DC01PrivateIP

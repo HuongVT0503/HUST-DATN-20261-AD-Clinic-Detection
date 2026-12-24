@@ -13,7 +13,7 @@ $ErrorActionPreference = "Stop"
 $ShareFolder = "C:\HoSoBenhAn_XML"
 $ShareName   = "BenhAn$"
 
-Write-Host "[*] Đang khởi tạo thư mục lưu trữ XML BHYT tại $ShareFolder..." -ForegroundColor Cyan
+Write-Host "[*] Dang khoi tao thu muc luu tru XML BHYT tai $ShareFolder..." -ForegroundColor Cyan
 if (-not (Test-Path $ShareFolder)) {
     New-Item -Path $ShareFolder -ItemType Directory -Force | Out-Null
 }
@@ -22,7 +22,7 @@ if (-not (Test-Path $ShareFolder)) {
 if (-not (Get-SmbShare -Name $ShareName -ErrorAction SilentlyContinue)) {
     New-SmbShare -Name $ShareName -Path $ShareFolder -FullAccess "Everyone" `
                  -Description "Thu muc dong bo Ho so Benh an Dien tu & XML BHYT (QD 130/QD-BYT)" | Out-Null
-    Write-Host "[+] Đã tạo SMB Share ẩn: \\$env:COMPUTERNAME\$ShareName" -ForegroundColor Green
+    Write-Host "[+] Da tao SMB Share an: \\$env:COMPUTERNAME\$ShareName" -ForegroundColor Green
 }
 
 # 2. Cấp quyền NTFS và gắn SACL Auditing để bắt buộc Windows sinh Event ID 5140 & 5145
@@ -84,4 +84,4 @@ auditpol.exe /set /subcategory:"{0CCE9244-69AE-11D9-BED3-505054503030}" /success
     Set-Content -Path $FilePath -Value $XmlContent -Encoding UTF8
 }
 
-Write-Host "[+] Đã tạo 20 tệp XML BHYT mẫu và bật kiểm toán Event ID 5140/5145 trên $ShareFolder!" -ForegroundColor Green
+Write-Host "[+] Da tao 20 tep XML BHYT mau va bat kiem toan Event ID 5140/5145 tren $ShareFolder!" -ForegroundColor Green

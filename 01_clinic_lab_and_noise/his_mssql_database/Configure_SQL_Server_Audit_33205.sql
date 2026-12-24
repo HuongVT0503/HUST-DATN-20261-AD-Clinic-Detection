@@ -71,5 +71,5 @@ FOR SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13]
 WITH (STATE = ON);
 GO
 
-PRINT N'[+] Đã kích hoạt thành công Server Audit [Audit_BaoVeDuLieuBenhAn_TT13] -> Sinh Event ID 33205 trong Application Log!';
+PRINT N'[+] Da kich hoat thanh cong Server Audit [Audit_BaoVeDuLieuBenhAn_TT13] -> Sinh Event ID 33205 trong Application Log!';
 GO
