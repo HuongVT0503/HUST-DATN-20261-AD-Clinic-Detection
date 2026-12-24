@@ -18,7 +18,7 @@ Xuất thiếu bất kỳ tệp nào dưới đây sẽ làm kịch bản tươn
 | `ws01_security.evtx` | WS01 | Security | 4624/4625 | đăng nhập máy trạm |
 | `ws01_sysmon_setspn.evtx` | WS01 | Sysmon/Operational | 1 | SC1-1A (setspn/SharpHound) |
 | `ws01_powershell_4104.evtx` | WS01 | PowerShell/Operational | 4104 | lớp endpoint bổ trợ SC1/SC2 (EP-PS-4104) |
-| `srv02_application_variant_audit_first.evtx` | SRV02 | Application | 33205, 15457 | biến thể SC3 tắt audit trước (guide §7.3, chỉ lần thu đánh giá) |
+| `srv02_application_variant_audit_first.evtx` | SRV02 | Application | 33205, 15457 | biến thể SC3 tắt audit trước (guide §8.6, chỉ lần thu đánh giá) |
 
 ## 2. Khử nhận dạng
 Dữ liệu bệnh nhân là giả lập, bản phát hành công khai được che PII bằng `01_clinic_lab_and_noise/log_anonymizer/` (xem README ở thư mục đó. 2 cách: ES ingest pipeline khi nạp, script `.py` khi xuất file văn bản/chia sẻ).

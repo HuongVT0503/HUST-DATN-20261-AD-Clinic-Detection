@@ -37,7 +37,8 @@ detection:
   condition: selection and not filter_automated_sync
 # Luu y 1: Sigma 'contains' khong phan biet hoa thuong (tot); ban KQL phai dung ScriptBlockText_lc (da xu ly o pipeline).
 # Luu y 2: 4104 chi mang SID, phai chay pipeline clinic-sid-enrich (REPLAY_RUNBOOK muc 4.3) truoc khi xuat canh bao thi filter moi co tac dung.
-# 4104 cua IT_Admin01 (ra soat SPN hop le) khong loai - de thanh canh bao ra soat dau gio nhu 1644 (Playbook Nhom 2), nhat quan voi SC1.
+# Nguyen tac: loai san tai khoan chay tu dong da biet, khong loai tai khoan quan tri do nguoi dung (IT_Admin01) vi viec
+# quan tri cua nguoi van can ra soat dau gio (Playbook Nhom 2). Xem docs/METHODOLOGY.md muc 5.
 # Day la lop bo tro: do nhieu con cao (moi script co tu khoa deu dinh), bao cao tach rieng, khong gop vao Precision loi cua SC1/SC2.
 falsepositives:
   - "Script quan tri hop le co dung ADSI/setspn (vi du IT_Admin ra soat SPN) -> xu ly nhu canh bao ra soat dau gio, doi chieu danh tinh/thoi diem."

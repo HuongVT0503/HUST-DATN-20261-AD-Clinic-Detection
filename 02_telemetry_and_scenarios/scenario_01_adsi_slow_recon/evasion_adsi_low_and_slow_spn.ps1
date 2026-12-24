@@ -32,7 +32,7 @@ $Filters = @(
     "(&(objectCategory=user)(servicePrincipalName=*))",         # moi tai khoan co SPN
     "(&(objectCategory=user)(adminCount=1))",                   # tai khoan duoc AdminSDHolder bao ve
     "(&(objectCategory=user)(description=*Pass*))",             # lab khong plant pass (xem discard.md) nhung van sinh 1644 cho V4 bat (recon binh thuong cua ke tan cong)
-    "(&(objectCategory=computer)(operatingSystem=*Server*))"    # tim may chu
+    "(&(objectCategory=computer)(operatingSystem=*Server*))"    # tim may chu; V2 bat, V4 khong (ngoai selection_sensitive)
 )
 
 for ($i = 1; $i -le $QueryCount; $i++) {

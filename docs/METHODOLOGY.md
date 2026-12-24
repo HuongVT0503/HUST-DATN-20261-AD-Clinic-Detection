@@ -21,6 +21,11 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
 - `calculate_confusion_matrix.py` xuất thêm số event-level (`TP_events`, `FP_events`, `precision_event`) cho V1/V2/V4, vì gom
   5 phút có thể che mức tăng FP của V2. V3 là luật đếm, không có số sự kiện thô tương ứng, nên các cột này để trống (NaN)
   ở V3 và ở mọi hàng tổ hợp có V3.
+- **Hàng tổ hợp V3+V4 chỉ là ước lượng.** `dedup_tp_across_versions()` khử trùng TP theo pha: khi cả V3 và V4 cùng bắt một pha thì giữ
+  TP của phiên bản có nhiều cảnh báo hơn ở pha đó (`idxmax()`), còn FP lấy hợp. Cách này giữ được trường hợp pha dài sinh 2 cảnh
+  báo hợp lệ, nhưng có lợi cho tử số Precision so với cách đếm 1 pha = 1 cảnh báo. Thêm nữa V4 gom bằng cửa sổ 5 phút có dùng nhãn,
+  V3 dùng cửa sổ trượt không dùng nhãn (1 phút ở SC1/SC3, 10 phút ở SC2), nên điểm V3+V4 trên biểu đồ không phải phép đo đồng chất
+  với các điểm còn lại.
 - **Mẫu số nhỏ.** V4 dự kiến chỉ có cỡ chục cảnh báo sau khi gom, nên mỗi FP có chủ đích (`SVC_Monitoring`, `IT_Admin01`) đổi
   Precision nhiều điểm phần trăm. Kết quả phải kèm danh sách từng FP và lý do (FP đặt ra để thử quy trình tuning hay hạn chế
   thật của luật), không dùng riêng % Precision làm bằng chứng.
@@ -39,7 +44,8 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
   không nối đường (đường nối hàm ý thứ tự/quỹ đạo tối ưu).
 
 ## 3. Thuật ngữ "pha lẩn tránh"
-- "Lẩn tránh" nghĩa là vượt qua luật mặc định V1, không có nghĩa là kín đáo. Nhiều pha khá ồn (SC3-P2 khởi động lại SQL,
+- "Lẩn tránh" nghĩa là vượt qua luật mặc định V1 (V1-evading phases), không có nghĩa là kín đáo. Trong quyển gọi là "pha vượt
+  luật V1"; nhãn `BAN_LAN_TRANH` và cột `phase_recall_lt_rate` trong code giữ tên cũ. Nhiều pha khá ồn (SC3-P2 khởi động lại SQL,
   SC3-P4 xóa bệnh án, SC3-P5 tắt audit) nhưng V1 chỉ tìm `sqlservr -> cmd` hoặc chữ ký SharpHound/setspn nên không bắt.
 
 ## 4. Ngưỡng V3 (N) và baseline
@@ -70,7 +76,9 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
 - V3 ít FP nhưng bỏ lọt tấn công dưới ngưỡng: xin 1 vé mỗi cửa sổ (2C) hoặc rải SPN qua nhiều cửa sổ. V4 bù chỗ này.
 - **`SVC_Monitoring` không nằm trong whitelist của SC2-V4.** Health-check chạm SPN được theo dõi nên sinh FP. FP này giữ lại có chủ
   đích để minh họa bước IT nhận ra FP hợp lệ rồi thêm danh tính vào whitelist (Playbook). Lớp EP-PS-4104 báo cáo riêng và không
-  minh họa bước này, nên loại sẵn `SVC_Monitoring`.
+  minh họa bước này. Nguyên tắc của EP-PS-4104: loại sẵn tài khoản chạy tự động đã biết (`SVC_HIS_Sync`, `SVC_Monitoring`), không
+  loại tài khoản quản trị do người dùng (`IT_Admin01`), vì việc quản trị của người vẫn cần rà soát đầu giờ. SC2-V4 giữ
+  `SVC_Monitoring` là ngoại lệ có chủ đích để minh họa bước tuning, đã nêu ở trên.
 - **`SVC_HIS_Report` có trong whitelist của SC2-V4** (cùng `SVC_HIS_Sync`, chỉ từ WS01). Vé của tài khoản này sinh ra khi chạy
   nhiễu cho SC3 nhưng vẫn nằm trong 4769 của SC2. Nếu không loại thì SC2-V4 có thêm FP. Loại `SVC_HIS_Report` mà giữ `SVC_Monitoring`
   là lựa chọn thiết kế, chốt trước khi chạy lab và giữ nguyên cho cả hai seed, nên số FP của SC2-V4 phụ thuộc lựa chọn này. Hệ quả: nếu kẻ tấn
@@ -124,6 +132,9 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
 - Ngoài phạm vi: trộm tệp XML qua share `BenhAn$` (T1039). Triển khai thật cần thêm luật cho 5140/5145.
 - Kẻ tấn công đã có quyền local admin trên SRV02 qua `SVC_HIS_Database` bị chiếm (không phải qua `sa` yếu), và chưa phá kênh thu
   log của hệ điều hành (Winlogbeat, Windows Event Log).
+- Ngoài phạm vi: với quyền local admin, kẻ tấn công có thể dừng SQL Server rồi sao chép thẳng tệp `.mdf`/`.ldf`, hoặc dừng
+  Winlogbeat. Các đường này không đi qua SQL Audit nên không có 33205; phát hiện chúng cần luật cho Sysmon/Security trên SRV02
+  (truy cập tệp dữ liệu SQL, dừng dịch vụ 7036/7040), đồ án không làm.
 - **Hai tài khoản bị chiếm:** `SVC_HIS_Database` dùng cho chuỗi phá hoại P1–P5 vì cần leo lên sysadmin. `SVC_HIS_Report` (chỉ có
   `db_datareader`) dùng cho P4C để thử điểm mù của whitelist.
 - **SC3-V4 xét lệnh đọc bệnh án như thế nào.** Mọi SELECT trên `HoSoBenhAn` đều bị báo, trừ hai trường hợp: `SVC_HIS_Sync`, và
@@ -131,7 +142,8 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
   `SELECT <cột> FROM HoSoBenhAn WHERE MaBenhAn = '<một mã>'` rồi ghi `single_record_lookup`. Câu có `>=`, `OR 1=1`, `LIKE`,
   `UNION` hay nhiều lệnh đều không khớp nên vẫn bị báo.
 - **SC3-V4 xét lệnh ghi như thế nào.** Nhánh UPDATE (cùng DROP/TRUNCATE) là chốt chặn tuân thủ (defensive hardening) chưa được kích hoạt
-  bởi kịch bản hay nhiễu trong lab, nên không đóng góp vào số TP/FP thực nghiệm. Nếu phần mềm HIS lưu chung hồ sơ nháp chưa ký và
+  bởi kịch bản hay nhiễu trong lab, nên không đóng góp vào số TP/FP thực nghiệm. Bộ sinh nhiễu chỉ có SELECT, không có INSERT/UPDATE
+  của nghiệp vụ khám bệnh, nên Precision của SC3-V4 không phản ánh lưu lượng cập nhật hồ sơ nháp và có thể cao hơn thực tế. Nếu phần mềm HIS lưu chung hồ sơ nháp chưa ký và
   hồ sơ đã ký trong cùng một bảng, Event 33205 không thể phân biệt trạng thái từng dòng — khi đó việc chặn sửa hồ sơ đã ký phải giải
   quyết ở tầng CSDL: chặn bằng tách bảng nháp/chính thức hoặc `TRIGGER` chặn sửa khi `DaKySoTT13 = 1`;
   phát hiện bằng SQL Ledger (bảng updatable lưu vết mọi thay đổi, bảng append-only chặn hẳn UPDATE/DELETE).

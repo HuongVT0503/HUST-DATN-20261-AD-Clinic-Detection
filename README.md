@@ -30,7 +30,7 @@ Các phòng khám này có vấn đề bảo mật sau:
 * **Quá tải cảnh báo giả (Alert Fatigue):** Khi nhân sự IT nới lỏng điều kiện bắt của luật giám sát để phát hiện các hành vi lẩn tránh nói trên một cách thô sơ, hệ thống sẽ bắt nhầm các hoạt động hợp lệ (phần mềm HIS tự động xin vé Kerberos, truy vấn LDAP và đọc bệnh án để xuất tệp XML bảo hiểm y tế, giám sát SQL định kỳ, IT rà soát tài khoản...). Chính những nhân sự IT đó sẽ phải xử lí rất nhiều cảnh báo giả, làm giảm khả năng rà soát, có thể dẫn đến bỏ sót các cuộc tấn công thật sự.
 
 ### 2. Giải pháp của Đồ án
-Đồ án giải quyết mâu thuẫn giữa **khả năng phát hiện tấn công lẩn tránh (Detection Rate)** và **kiểm soát số lượng cảnh báo giả (Precision)** thông qua phương pháp kiểm thử tất định (Deterministic Log Replay) trên tập nhật ký tĩnh (`.evtx`) và so sánh 4 mô hình luật được đo riêng: **V1** (mặc định), **V2** (nới lỏng), **V3** (ngưỡng tần suất), **V4** (ngữ cảnh). Giải pháp kết hợp ngưỡng theo cửa sổ trượt, giám sát cả hai tầng Active Directory và SQL Server (mỗi tầng có luật riêng, đối chiếu thủ công theo Playbook) và lọc ngoại lệ theo ngữ cảnh nghiệp vụ y tế, hướng tới việc nhân sự IT phòng khám chỉ cần một khoảng thời gian ngắn đầu buổi để rà soát một số lượng nhỏ cảnh báo có độ tin cậy cao. Phần đo là đánh giá offline trên log replay; Playbook và luồng cảnh báo khẩn là khuyến nghị khi triển khai, repo không hiện thực (`docs/METHODOLOGY.md`).
+Đồ án giải quyết mâu thuẫn giữa **khả năng phát hiện tấn công lẩn tránh (Detection Rate)** và **kiểm soát số lượng cảnh báo giả (Precision)** thông qua phương pháp kiểm thử tất định (Deterministic Log Replay) trên tập nhật ký tĩnh (`.evtx`) và so sánh 4 mô hình luật được đo riêng: **V1** (mặc định), **V2** (nới lỏng), **V3** (ngưỡng tần suất), **V4** (ngữ cảnh). Giải pháp kết hợp ngưỡng theo cửa sổ trượt, giám sát cả hai tầng Active Directory và SQL Server (mỗi tầng có luật riêng, đối chiếu thủ công theo Playbook) và lọc ngoại lệ theo ngữ cảnh nghiệp vụ y tế, hướng tới việc nhân sự IT phòng khám chỉ cần một khoảng thời gian ngắn đầu buổi để rà soát một số lượng nhỏ cảnh báo có độ tin cậy cao. Các ca hợp lệ khó và FP có chủ đích do tác giả đặt ra, V4 chỉ có cỡ chục cảnh báo, nên kết quả trình bày theo từng cảnh báo và nguyên nhân từng FP, không dùng riêng % Precision làm số đánh giá tổng quát. Phần đo là đánh giá offline trên log replay; Playbook và luồng cảnh báo khẩn là khuyến nghị khi triển khai, repo không hiện thực (`docs/METHODOLOGY.md`).
 
 ---
 
@@ -47,6 +47,9 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 |  + DC01 : Quản lý 205 định danh          <===>  + Giao ca (Sáng/Chiều/Đêm) -> ID 4624 |
 |  + SRV02: Máy chủ HIS (MSSQL + BenhAn$)         + Đồng bộ XML BHYT (QĐ 130/4750)     |
 |  + WS01 : Máy trạm phòng khám (Client)          + HIS tra lẻ (SQL), BS mở share (SMB) |
+|                                                 + SVC_Monitoring health-check (4769)  |
+|                                                 + IT_Admin rà soát AD (1644, 4724)    |
+|                                                 + Backup đêm, cụm báo cáo 40 câu      |
 |                                                                                      |
 +======================================================================================+
                                            |
@@ -57,10 +60,11 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 +======================================================================================+
 |                                                                                      |
 |  [ 3 kịch bản tấn công (chạy trên WS01/SRV02) ] [ Thu thập & khử nhận dạng nhật ký ]      |
-|  1. Dò quét AD & SPN chậm qua ADSI       ====>  + Windows Security (4624, 4625, 4769)|
-|  2. Kerberoasting: RC4 0x17 vs AES 0x12         + Directory Service (1644) & Sysmon  |
-|  3. Chiếm SVC đọc/xóa DB, tắt SQL Audit         + SQL Server Audit (33205, 15457)    |
-|                                                 + Khử nhận dạng (Luật BVDLCN 2025)   |
+|  1. ADSI: 1A loud, 1B chậm, 1C burst     ====>  + Windows Security (4624, 4625, 4769)|
+|  2. Kerberoast: 2A RC4, 2B AES, 2C 1 vé,        + Directory Service (1644) & Sysmon  |
+|     2D sweep nhiều SPN                          + SQL Server Audit (33205, 15457)    |
+|  3. SQL: P2 leo quyền, P3 xp_cmdshell,          + PowerShell 4104 (WS01)             |
+|     P4C đọc lặp, P4 đọc/xóa, P5 tắt audit       + Khử nhận dạng (Luật BVDLCN 2025)   |
 |                                                                                      |
 +======================================================================================+
                                            |
@@ -73,7 +77,7 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 |  [ ELK Stack Offline (WSL2 Docker) ]            [ Đo lường & viết tài liệu hướng dẫn vận hành ]     |
 |  • V1 (Mặc định) : Bỏ lọt lẩn tránh      ====>  + Tính Confusion Matrix (TP, FP, FN) |
 |  • V2 (Nới lỏng) : Bùng nổ FP                   + Vẽ scatter Precision-Recall        |
-|  • V3 (Threshold): Lọc cửa sổ trượt             + Giảm phần lớn cảnh báo giả         |
+|  • V3 (Threshold): Lọc cửa sổ trượt             + Phân tích từng FP của V2/V4        |
 |  • V4 (Ngữ cảnh) : Whitelist HIS + TT13         + Playbook rà soát 30 phút đầu giờ   |
 |                                                                                      |
 +======================================================================================+
@@ -124,8 +128,8 @@ HUST-DATN-20261-AD-Clinic-Detection/
 ├── 04_evaluation_and_datasets/               # [PHẦN 3B] Tập dữ liệu .evtx chuẩn & công cụ đo lường thực nghiệm
 │   ├── evtx_master_datasets/                 # Các tệp log mẫu (.evtx) đã gán nhãn thời gian và khử nhận dạng (phân phối qua GitHub Release, xem README_DATASET_MANIFEST.md)
 │   ├── seed_1/, seed_2/                      # Dữ liệu từng lần thu: ground truth, alerts_exported_csv/, metrics (tạo khi replay)
-│   ├── notebooks_and_scripts/                # Script Python/Jupyter tính Confusion Matrix & vẽ đồ thị Precision–Recall mức pha
-│   └── figures/                              # Biểu đồ thực nghiệm (tạo khi replay)
+│   ├── notebooks_and_scripts/                # Script Python tính Confusion Matrix & vẽ đồ thị Precision–Recall mức pha
+│   └── figures/                              # Ảnh chọn đưa vào quyển, chép từ $SEED/figures (tạo khi replay)
 │
 └── docs/                                     # Tài liệu căn cứ pháp lý (2025-2026), trích dẫn học thuật & Playbook
     ├── legal_compliance_2025_2026/           # Tóm tắt yêu cầu kỹ thuật từ luật BVDLCN 2025, NĐ 356, TT 13/2025/TT-BYT
@@ -148,23 +152,23 @@ HUST-DATN-20261-AD-Clinic-Detection/
 ### Tạo bộ script sinh nhiễu nghiệp vụ phòng khám (Phần 1B)
 - [x] `Invoke-DoctorShiftChange_4624_4625.ps1` mô phỏng y bác sĩ đăng nhập/đăng xuất theo 3 ca giao ca (Sáng/Chiều/Đêm) kèm tỷ lệ 5% gõ sai mật khẩu.
 - [x] `Invoke-HISXmlSync_QD130_QD4750.ps1` mô phỏng tài khoản dịch vụ truy vấn CSDL (tra cứu lẻ liên tiếp cách nhau <2.5s + đồng bộ incremental cuối ngày) và trích xuất tệp XML BHYT qua SMB Share `\\SRV02\BenhAn$`.
-- [x] `Invoke-MonitoringHealthCheck_4769.ps1` (SVC_Monitoring), `Invoke-ITAdminActivity_1644_4724.ps1` (IT_Admin, FP có chủ đích cho SC1-V4), `Invoke-SRV02BackupNoise_33205.ps1` — nhiễu nền hợp lệ; điều phối bởi `Invoke-ClinicNoiseSoak.ps1`.
+- [x] `Invoke-MonitoringHealthCheck_4769.ps1` (SVC_Monitoring), `Invoke-ITAdminActivity_1644_4724.ps1` (IT_Admin, FP có chủ đích cho SC1-V4), `Invoke-SRV02BackupNoise_33205.ps1`, `Invoke-HISReportLookup_33205.ps1` (SVC_HIS_Report tra cứu lẻ) — nhiễu nền hợp lệ; điều phối bởi `Invoke-ClinicNoiseSoak.ps1`. `Invoke-ReportBurstCluster.ps1` ghi mốc baseline rồi chạy cụm báo cáo 40 câu (ca thử FP của SC3-V3).
 - [x] `anonymize_sensitive_emr_logs.py` băm/giả danh hóa trường nhạy cảm trong file log/dataset dạng văn bản trước khi công khai. Chi tiết và giới hạn: `docs/METHODOLOGY.md` §7, `REPLAY_RUNBOOK.md` §4.2.
 
 ### 3 kịch bản tấn công lẩn tránh & cấu hình Telemetry (Phần 2)
-- [x] Cấu hình `Enable-LDAP-1644-Diagnostics.reg` trên Domain Controller và `sysmon_clinic_config.xml` trên máy chủ HIS.
+- [x] Cấu hình `Enable-LDAP-1644-Diagnostics.reg` trên Domain Controller và `sysmon_clinic_config.xml` trên cả 3 máy (DC01, SRV02, WS01).
 - [x] Kịch bản 1 (Dò quét AD/SPN qua ADSI): 1A (loud, V1 bắt), 1B (low-and-slow, dưới ngưỡng V3), **1C (burst ~80 truy vấn <1 phút, vượt ngưỡng V3)**.
 - [x] Kịch bản 2 (Kerberoasting): 2A (RC4 `0x17` tài khoản legacy chỉ-RC4), 2B (`0x12` AES tới SVC_HIS_Database), 2C (low-and-slow 1 vé), **2D (sweep nhiều SPN)**.
 - [x] Kịch bản 3 (Lạm dụng tài khoản dịch vụ HIS đọc/xóa trái phép bảng bệnh án, `xp_cmdshell` → Event `15457`, tắt SQL Audit → `33205`): gồm **P4C (trích xuất lặp ~80 hồ sơ, né V4 nhưng vượt ngưỡng SC3-V3)**.
 
 ### Thiết lập SIEM Offline (WSL2 Docker) & viết bộ luật Sigma V1 – V4 (Phần 3A)
 - [x] Cấu hình `docker-compose.yml` cho Elastic Stack Single-node trên WSL2 với giới hạn bộ nhớ `ES_JAVA_OPTS="-Xms1536m -Xmx1536m"`  (laptop 8GB RAM.)
-- [x] 4 phiên bản luật Sigma (`.yml`) và truy vấn KQL cho cả 3 kịch bản từ `v1_default_ootb` đến `v4_contextual_clinic_tuned`.
+- [x] 4 phiên bản luật Sigma (`.yml`) và truy vấn KQL cho cả 3 kịch bản từ `v1_default_ootb` đến `v4_contextual_clinic_tuned`. Luật kế thừa và giấy phép: `CREDITS.md`, `LICENSE`.
 - [ ] Nạp thử nghiệm `.evtx` vào Kibana qua `winlogbeat_evtx_replay.yml`.
 
 ### Tự động hóa đo lường & vẽ biểu đồ (Phần 3B)
 - [x] Hoàn thiện `calculate_confusion_matrix.py` tự động đọc các file đã gán nhãn trong `seed_1/`, `seed_2/` và xuất bảng thống kê TP, FP, Precision, Detection Rate.
-- [ ] Chạy script `plot_precision_recall_tradeoff.py` (dùng `matplotlib`) để xuất biểu đồ so sánh sự sụt giảm cảnh báo giả từ V2 xuống V4 lưu vào `04_evaluation_and_datasets/figures/`.
+- [ ] Chạy script `plot_precision_recall_tradeoff.py` (dùng `matplotlib`) để xuất biểu đồ so sánh sự sụt giảm cảnh báo giả từ V2 xuống V4 lưu vào `$SEED/figures/` của từng seed.
 - [x] `Clinic_IT_Morning_Review_Playbook.md` hướng dẫn quy trình tinh chỉnh luật, kiểm tra cảnh báo cho nhân viên IT phòng khám.
 
 ### Demo
@@ -184,8 +188,9 @@ Quy trình thực nghiệm tách pha thu thập dữ liệu và pha phân tích:
    # Cần metrics_summary.csv từ pha phân tích (calculate_confusion_matrix.py) trước; trỏ --metrics tới đúng file:
    python3 04_evaluation_and_datasets/notebooks_and_scripts/plot_precision_recall_tradeoff.py \
      --metrics 04_evaluation_and_datasets/seed_1/metrics_summary.csv \
-     --outdir 04_evaluation_and_datasets/figures
+     --outdir 04_evaluation_and_datasets/seed_1/figures
    ```
+   Mỗi seed xuất vào `$SEED/figures` để không ghi đè nhau (`REPLAY_RUNBOOK.md` §6.4).
 2. **Khi bật Elastic Stack (SIEM) trên WSL2 để nạp file `.evtx` và demo luật V1–V4:**
    ```bash
    cd ~/HUST-DATN-20261-AD-Clinic-Detection/03_siem_rules_v1_to_v4/elk_docker_wsl2

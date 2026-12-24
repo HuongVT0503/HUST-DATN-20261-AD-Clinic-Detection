@@ -316,17 +316,7 @@ Kiểm P4C đã ghi đủ audit (cửa sổ `CLINIC\Administrator`):
 (Get-WinEvent -FilterHashtable @{LogName='Application'; Id=33205} | Where-Object { $_.Message -match 'SVC_HIS_Report' -and $_.Message -match "MaBenhAn = 'BA" -and $_.Message -match 'SoCCCD' }).Count   # khoảng 80
 ```
 
-Biến thể SC3 (chỉ lần thu đánh giá, thứ tự khác: tắt audit trước rồi mới đọc/xóa, để chứng minh lệnh tắt audit tự sinh 33205 CRITICAL). Chạy trên 1 bản dataset riêng vì sau khi tắt audit sẽ không còn 33205 cho các bước sau. Làm sau khi đã xuất `.evtx` ở §8; nạp lại dữ liệu + bật lại audit (§7.4, phần SRV02) rồi mới chạy. **Lưu ý quyền:** §7.4 đã DROP `SVC_HIS_Database` khỏi sysadmin, nên biến thể phải leo thang lại qua single-user mode (như P2 §7.3), chạy dưới chính `CLINIC\SVC_HIS_Database` — nếu chạy bằng Administrator thì sai thủ phạm, còn chạy bằng `SVC_HIS_Database` ở chế độ thường thì bị từ chối `ALTER SERVER ROLE/AUDIT`.
-```powershell
-# Trong cửa sổ PowerShell của SVC_HIS_Database đã nâng quyền (như §7.3 B1->B3; whoami ra clinic\svc_his_database, High integrity):
-wevtutil cl Application      # đã xuất file chính ở §8 rồi mới xóa; không xóa thì sự kiện bị đếm 2 lần
-net stop MSSQLSERVER ; net start MSSQLSERVER /mSQLCMD    # single-user (chỉ sqlcmd): local admin = sysadmin tạm thời (file tự thêm mình vào sysadmin vĩnh viễn)
-sqlcmd -S localhost -E -C -i .\variant_disable_audit_first.sql | Tee-Object C:\ground_truth_variant.log -Append
-net stop MSSQLSERVER ; net start MSSQLSERVER       # trở lại multi-user
-wevtutil epl Application "C:\evtx\srv02_application_variant_audit_first.evtx"
-```
-> File biến thể tách 2 mốc `VARIANT_P2` (thêm role) và `VARIANT_AUDITOFF` (tắt audit), cách nhau `WAITFOR DELAY 20s` (> 2×pad 5s), để mục 6b khẳng định đúng lệnh tắt audit sinh cảnh báo, không bị gán nhầm sang pha thêm role.
-Ground truth: `C:\ground_truth.csv` (WS01, SC1/SC2) + `C:\ground_truth_sql.log` (SRV02, SC3) + `C:\ground_truth_variant.log` (SRV02, biến thể SC3).
+Ground truth: `C:\ground_truth.csv` (WS01, SC1/SC2) + `C:\ground_truth_sql.log` (SRV02, SC3) + `C:\ground_truth_variant.log` (SRV02, biến thể SC3, chạy ở §8.6 sau khi đã xuất log chính).
 
 Kiểm mốc ngay sau khi tấn công xong, trước khi xuất log (script chỉ đọc file):
 ```powershell
@@ -389,7 +379,7 @@ Copy tất cả `.evtx` + 2 file ground truth + `sid_samaccountname_map.csv` v�
 ```powershell
 Get-WinEvent -LogName "Directory Service" -FilterXPath "*[System[(EventID=1644)]]" -MaxEvents 1 | Format-List *
 ```
-Có trường tài khoản (`param17` -> `SubjectUserName` qua pipeline `clinic-classic-fields`) -> whitelist SC1-V4 theo danh tính + IP. Nếu chỉ có IP thì không tách được HIS client với kẻ tấn công cùng máy trạm; khi đó phải bổ sung trường danh tính trước khi dùng SC1-V4.
+Phải thấy trường tài khoản (`param17`, pipeline `clinic-classic-fields` đổi thành `SubjectUserName`). Cách đọc kết quả và xử lý khi chỉ có IP: Playbook rà soát đầu giờ, Bước 0.
 
 ### 8.2. Kiểm tra 1 lần: có 4769 hợp lệ của HIS tới SQL không?
 Trong 4769, `ServiceName` là **tên tài khoản giữ SPN** (`SVC_HIS_Database`), không phải chuỗi `MSSQLSvc/...`; `TargetUserName` (người xin vé) ghi dạng UPN. Đọc theo EventData:
@@ -442,6 +432,18 @@ Sự kiện đổi role và tắt audit cũng có `action_id`, nhưng mã của 
 ```powershell
 sqlcmd -S localhost -E -C -Q "SELECT action_id, name, class_desc, containing_group_name FROM sys.dm_audit_actions WHERE action_in_log = 1 AND containing_group_name IN (N'SERVER_ROLE_MEMBER_CHANGE_GROUP',N'DATABASE_ROLE_MEMBER_CHANGE_GROUP',N'AUDIT_CHANGE_GROUP') ORDER BY containing_group_name;"
 ```
+
+### 8.6. Biến thể SC3: tắt audit trước (chỉ lần thu đánh giá, SRV02)
+Chỉ làm sau khi đã xuất 9 `.evtx` chính ở §8 và đã copy `C:\evtx` cùng ground truth ra khỏi máy, vì bước này xóa log Application. Biến thể đổi thứ tự (tắt audit trước rồi mới đọc/xóa) để chứng minh lệnh tắt audit tự sinh 33205 CRITICAL, nên ghi ra tệp `.evtx` riêng. Trước khi chạy: làm phần SQL của §7.4 trên SRV02 (DROP sysadmin, tắt xp_cmdshell, nạp lại bệnh án, bật lại audit), không làm phần xóa log và `C:\evtx` của §7.4. **Lưu ý quyền:** §7.4 đã DROP `SVC_HIS_Database` khỏi sysadmin, nên biến thể phải leo thang lại qua single-user mode (như P2 §7.3), chạy dưới chính `CLINIC\SVC_HIS_Database` — nếu chạy bằng Administrator thì sai thủ phạm, còn chạy bằng `SVC_HIS_Database` ở chế độ thường thì bị từ chối `ALTER SERVER ROLE/AUDIT`.
+```powershell
+# Trong cửa sổ PowerShell của SVC_HIS_Database đã nâng quyền (như §7.3 B1->B3; whoami ra clinic\svc_his_database, High integrity):
+wevtutil cl Application      # đã xuất file chính ở §8 rồi mới xóa; không xóa thì sự kiện bị đếm 2 lần
+net stop MSSQLSERVER ; net start MSSQLSERVER /mSQLCMD    # single-user (chỉ sqlcmd): local admin = sysadmin tạm thời (file tự thêm mình vào sysadmin vĩnh viễn)
+sqlcmd -S localhost -E -C -i .\variant_disable_audit_first.sql | Tee-Object C:\ground_truth_variant.log -Append
+net stop MSSQLSERVER ; net start MSSQLSERVER       # trở lại multi-user
+wevtutil epl Application "C:\evtx\srv02_application_variant_audit_first.evtx"
+```
+> File biến thể tách 2 mốc `VARIANT_P2` (thêm role) và `VARIANT_AUDITOFF` (tắt audit), cách nhau `WAITFOR DELAY 20s` (> 2×pad 5s), để mục 6b khẳng định đúng lệnh tắt audit sinh cảnh báo, không bị gán nhầm sang pha thêm role.
 
 ---
 

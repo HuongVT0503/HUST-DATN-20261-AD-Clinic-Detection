@@ -29,7 +29,7 @@ Mọi cơ sở khám chữa bệnh có hợp đồng BHYT phải trích xuất d
 
 ## 3. Ánh xạ sang lưu lượng hệ thống (nguồn nhiễu nền)
 
-Để tự động xuất và đồng bộ dữ liệu, phòng khám thường dùng tài khoản dịch vụ chạy ngầm (trong đồ án là `SVC_HIS_Sync` hoặc `SVC_HIS_Database`). Đây là nguồn gây nhiễu nền hợp lệ lớn nhất, và là lý do sinh cảnh báo giả nếu luật SIEM không tinh chỉnh:
+Để tự động xuất và đồng bộ dữ liệu, phòng khám thường dùng tài khoản dịch vụ chạy ngầm (trong đồ án là `SVC_HIS_Sync`; `SVC_HIS_Database` chỉ là tài khoản giữ SPN của SQL Server, không chạy đồng bộ). Đây là nguồn gây nhiễu nền hợp lệ lớn nhất, và là lý do sinh cảnh báo giả nếu luật SIEM không tinh chỉnh:
 
 | Bước nghiệp vụ | Hoạt động kỹ thuật | Event ID | Vì sao gây cảnh báo giả ở V2/V3 |
 | --- | --- | --- | --- |

@@ -323,8 +323,9 @@ def main():
                     help="V1/V2/V4 (alert-level): gom su kien trong 1 cua so (vd 5min) cung (nhan,pha,nhom) thanh 1 canh bao "
                          "-> dong nhat don vi do voi V3, Precision khong bi so vong lap thao tung. Khong dung voi --threshold "
                          "(V3 da alert-level). Chon cua so truoc khi xem so; gom chay sau khi gan nhan.")
-    ap.add_argument("--collapse-group", default="source.ip",
-                    help="Cot gom nhom khi --collapse-window, nhieu cot cach nhau boi dau phay. Chon dung kich ban (truong "
+    ap.add_argument("--collapse-group", default="",
+                    help="Cot gom nhom khi --collapse-window, nhieu cot cach nhau boi dau phay. Mac dinh rong = chi gom theo "
+                         "(label,matched_scenario). Chon dung kich ban (truong "
                          "33205/1644 khong co source.ip se bao loi): SC1 'source.ip' (hoac 'winlog.event_data.SubjectUserName,source.ip'); "
                          "SC2 'winlog.event_data.TargetUserName'; SC3 'winlog.event_data.server_principal_name'; 4104 'winlog.user.name'.")
     args = ap.parse_args()

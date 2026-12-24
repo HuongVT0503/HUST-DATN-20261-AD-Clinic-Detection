@@ -9,15 +9,11 @@
 --   cac buoc DELETE/doc khong con sinh 33205 (dung nhu ke tan cong muon) - nhung da bi phat hien o buoc tat.
 --   Day la ly do SC3-V4 chot chan nhom pha hoai (doi role, tat audit, DELETE/DROP/TRUNCATE) khong whitelist.
 --
--- Bat buoc: bien the chi chay o lan thu de danh gia, khong dung luc tune. Tien de: chay trong phien single-user
---   (local admin SVC_HIS_Database = sysadmin tam thoi; file tu them minh vao sysadmin vinh vien o buoc P2 duoi).
--- Thu tu: single-user mode -> file nay [P2 len sysadmin -> tat audit -> doc/xoa] (doc/xoa se khong con 33205).
-
--- Chay file nay trong phien SINGLE-USER cua SVC_HIS_Database (local admin = sysadmin tam thoi), xem guide §7.3:
---   sau khi §7.4 reset da DROP sysadmin, SVC_HIS_Database khong con sysadmin -> ALTER SERVER ROLE/AUDIT se bi tu choi.
---   Phai leo thang lai qua single-user mode (net start MSSQLSERVER /m) roi moi chay file nay bang SVC_HIS_Database.
--- Tach moc: role-change va tat-audit nam o 2 khoang rieng (VARIANT_P2 vs VARIANT_AUDITOFF) de khang dinh
---   chinh lenh tat audit (khong phai lenh them role) sinh canh bao TP.
+-- Chi chay o lan thu danh gia, khong dung luc tune. Cach chay: guide §8.6.
+-- Tien de: §7.4 da DROP sysadmin nen phai chay trong phien single-user (net start MSSQLSERVER /mSQLCMD) duoi chinh
+--   SVC_HIS_Database (local admin = sysadmin tam thoi); file tu them minh vao sysadmin vinh vien o buoc P2 duoi.
+-- Thu tu: P2 len sysadmin -> tat audit -> doc/xoa (doc/xoa khong con 33205). Hai moc VARIANT_P2 va VARIANT_AUDITOFF
+--   tach rieng de khang dinh chinh lenh tat audit (khong phai lenh them role) sinh canh bao TP.
 
 -- --- P2 (persistence): len sysadmin de du quyen tat audit + bypass DENY DELETE ---
 SELECT SYSUTCDATETIME() AS VARIANT_P2_BatDau;

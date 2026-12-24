@@ -61,7 +61,7 @@ BEGIN
 END
 GO
 
--- 3. Chèn tự động 150 bản ghi hồ sơ bệnh án điện tử mẫu (nâng từ 50: tách tín hiệu tấn công khỏi nhiễu nén rõ hơn khi tune ngưỡng V3)
+-- 3. Chèn tự động 150 bản ghi hồ sơ bệnh án điện tử mẫu (150 để P4C có 80 mã hồ sơ riêng BA2026_0001..0080 và Invoke-HISReportLookup có RecordMax=150; 33205 ghi theo câu lệnh, không theo số dòng)
 SET NOCOUNT ON;
 IF NOT EXISTS (SELECT 1 FROM [dbo].[HoSoBenhAn])
 BEGIN

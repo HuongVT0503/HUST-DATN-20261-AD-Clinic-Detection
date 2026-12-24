@@ -68,7 +68,7 @@ switch ($Shift) {
     "Dem"   { $Pool = ($BacSi | Select-Object -First 6) + ($YTa | Select-Object -First 8); $Count = 10 }
 }
 # Xoay người trực theo tuần để không lặp y hệt giữa các tuần.
-# Luu y: khi $offset = 0 (ví dụ tuan boi so cua Pool.Count) thi khong xoay; neu van chay
+# Lưu ý: khi $offset = 0 (ví dụ tuần là bội số của Pool.Count) thì không xoay; nếu vẫn chạy
 # $Pool[0..($offset-1)] với $offset=0 sẽ thành $Pool[0..0] -> nhân đôi phần tử đầu. Chỉ xoay khi offset > 0.
 $offset = ($WeekNumber * 7) % $Pool.Count
 if ($offset -gt 0) {
@@ -109,7 +109,7 @@ if ($IncidentLockout) {
     $VictimPool = $Pool | Where-Object { $ReservedAccounts -notcontains $_ }
     if (-not $VictimPool -or $VictimPool.Count -eq 0) { $VictimPool = $Pool }
     $Victim = $VictimPool[$rng.Next(0, $VictimPool.Count)]
-    $OldPass = "Clinic@2025_Old!"   # mat khau cu da doi, may cache sai
+    $OldPass = "Clinic@2025_Old!"   # mật khẩu cũ đã đổi, máy cache sai
     $FailCount = 6                   # gõ sai 6 lần để vượt ngưỡng khóa (thường đặt 5)
     Write-Host "`n[su co] $DomainName\$Victim dung mat khau cu (may cache) -> go sai $FailCount lan..." -ForegroundColor Red
     for ($k = 1; $k -le $FailCount; $k++) {

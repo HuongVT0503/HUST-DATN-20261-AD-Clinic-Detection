@@ -199,13 +199,13 @@ GT="$SEED/ground_truth.csv $SEED/ground_truth_sql.csv"
 for V in v1 v2 v4; do for S in 1 2 3; do
   # --attack-ip: chỉ tính TP khi vé/truy vấn đến từ WS01 (loại nhiễu nền từ DC01/SRV02 rơi trùng cửa sổ).
   #   SC1-V1 là Sysmon (không có source.ip) nên bỏ qua; SC1 (V2/V4) và SC2 (đều dựa 4769 có source.ip) thì áp.
-  IP=""; GRP="source.ip"
+  IP=""; GRP=""
   if   [ $S = 1 ] && [ $V != v1 ]; then IP="--attack-ip 172.31.10.30";
   elif [ $S = 2 ];                 then IP="--attack-ip 172.31.10.30"; fi
   # Cột gom nhóm theo kịch bản (nhiều cột cách nhau bởi dấu phẩy): SC2 theo TargetUserName (tránh trộn SVC_HIS_Sync
   # với tài khoản bị chiếm); SC1 V2/V4 theo SubjectUserName + source.ip (chỉ source.ip sẽ gộp 1644 hợp lệ của
   # SVC_HIS_Sync và IT_Admin cùng từ WS01 -> làm FP thấp hơn thật); SC3 theo server_principal_name (33205 không có
-  # source.ip); SC1-V1 Sysmon không có source.ip -> để trống (gom theo label+matched_scenario).
+  # source.ip); SC1-V1 Sysmon không có source.ip -> để trống, script chỉ gom theo label+matched_scenario (mặc định của script cũng là rỗng).
   # SC3-V1 là Sysmon trên SRV02, không có server_principal_name -> cũng để trống. 15457 cũng không có trường này nên ở
   # SC3-V2/V4 các sự kiện 15457 rơi vào một nhóm rỗng, vẫn tách theo nhãn và pha.
   if   [ $S = 2 ]; then GRP="winlog.event_data.TargetUserName";
@@ -214,7 +214,7 @@ for V in v1 v2 v4; do for S in 1 2 3; do
   elif [ $S = 1 ]; then GRP="winlog.event_data.SubjectUserName,source.ip"; fi
   python3 -I label_alerts_from_ground_truth.py $IP --alerts $SEED/alerts_exported_csv/alerts_${V}_sc${S}.csv \
     --force-version ${V^^} --scenario SC${S} --match-scenario --pad 5s --ground-truth $GT \
-    --collapse-window 5min ${GRP:+--collapse-group $GRP} \
+    --collapse-window 5min --collapse-group "$GRP" \
     --out $SEED/alerts_${V}_sc${S}_labeled.csv
 done; done
 # Lớp bổ trợ endpoint EP-PS-4104: bắt recon/kerberoast qua PowerShell ScriptBlock trên WS01
@@ -275,7 +275,7 @@ python3 -I calculate_confusion_matrix.py --labeled $SEED/*_sc*_labeled.csv \
   --by-scenario-out $SEED/metrics_by_scenario.csv --by-phase-out $SEED/metrics_by_phase.csv
 python3 -I plot_precision_recall_tradeoff.py --metrics $SEED/metrics_summary.csv --outdir $SEED/figures
 ```
-`calculate_confusion_matrix.py` xuất 3 file (phải truyền đủ `--out`, `--by-scenario-out`, `--by-phase-out` vào `$SEED/`, nếu không 2 file sau rơi vào thư mục mã nguồn và bị ghi đè giữa các seed): `metrics_summary.csv`, `metrics_by_scenario.csv`, `metrics_by_phase.csv`. Sau khi gom alert-level ở 6.2, **Precision đếm theo cảnh báo (alert-level, đồng nhất cả V1-V4)**; Detection Rate đếm theo kịch bản (`DR_T` bản thường, `DR_LT` bản lẩn tránh); **trục X biểu đồ PR = `phase_recall_lt_rate`** (tỉ lệ pha lẩn tránh bắt được, mịn hơn `DR_LT`). Ngoài `precision` (alert-level) còn có `precision_event`/`TP_events`/`FP_events` (event-level, để không che bùng nổ FP của V2). Hàng `V3+V4` khử trùng TP theo pha (pha bị cả hai bắt chỉ tính 1 lần; cột `TP_overlap_removed` = số TP trùng bị loại), FP giữ hợp. `$SEED/metrics_summary.csv` + ảnh trong `$SEED/figures/` là số liệu thật (Chương Kết quả).
+`calculate_confusion_matrix.py` xuất 3 file (phải truyền đủ `--out`, `--by-scenario-out`, `--by-phase-out` vào `$SEED/`, nếu không 2 file sau rơi vào thư mục mã nguồn và bị ghi đè giữa các seed): `metrics_summary.csv`, `metrics_by_scenario.csv`, `metrics_by_phase.csv`. Sau khi gom alert-level ở 6.2, **Precision đếm theo cảnh báo (alert-level, đồng nhất cả V1-V4)**; Detection Rate đếm theo kịch bản (`DR_T` bản thường, `DR_LT` bản lẩn tránh); **trục X biểu đồ PR = `phase_recall_lt_rate`** (tỉ lệ pha lẩn tránh bắt được, mịn hơn `DR_LT`). Ngoài `precision` (alert-level) còn có `precision_event`/`TP_events`/`FP_events` (event-level, để không che bùng nổ FP của V2). Hàng `V3+V4` khử trùng TP theo pha (pha bị cả hai bắt chỉ giữ TP của phiên bản có nhiều cảnh báo hơn ở pha đó, hàng này chỉ là ước lượng: `docs/METHODOLOGY.md` mục 1; cột `TP_overlap_removed` = số TP trùng bị loại), FP giữ hợp. `$SEED/metrics_summary.csv` + ảnh trong `$SEED/figures/` là số liệu thật (Chương Kết quả).
 
 ### 6.5. Chạy nhiều seed (tránh ghi đè, giữ seed độc lập)
 - Mỗi seed: một index sạch (xóa index theo pattern, mục 2), `.evtx`/ground truth/CSV để riêng trong `seed_1/`, `seed_2/`. Ground truth (`ground_truth.csv`, `ground_truth_sql.log`) của mỗi seed phải nằm trong `$SEED/` (mục 6.2 đã trỏ `$SEED/`). Toàn bộ mục 6 ghi vào `$SEED/` nên **đổi `export SEED=../seed_2` là đủ**, không ghi đè seed_1.

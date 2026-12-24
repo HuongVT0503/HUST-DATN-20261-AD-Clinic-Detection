@@ -86,7 +86,5 @@ Nguyên tắc tham khảo (Kerckhoffs): luật nên còn tác dụng khi kẻ t�
 - SC3-V4: ngoại lệ của `SVC_HIS_Report` gồm danh tính và mẫu câu lệnh (`single_record_lookup`), nên vẫn phụ thuộc một phần vào nội dung.
 - Giới hạn: nếu kẻ tấn công chiếm được chính `SVC_HIS_Sync` trên WS01 thì truy vấn dò quét/xin vé rơi vào whitelist của SC1-V4, SC2-V4. Lớp chặn còn lại là các nhánh phá hoại của SC3-V4 (không miễn trừ ai); hướng khắc phục là giám sát bất thường khối lượng/hành vi của chính tài khoản trong whitelist.
 
-## 6. Kiểm tra Event 1644 có lộ danh tính không (làm 1 lần, sau khi có 1644 thật)
-- Kibana: Discover-> `event.code: "1644"`-> mở 1 document -> tab JSON -> đọc `winlog.event_data.*` xem có trường nào (SubjectUserName/User) chứa tên tài khoản không rỗng.
-- Hoặc DC01: `Get-WinEvent -LogName "Directory Service" -FilterXPath "*[System[(EventID=1644)]]" -MaxEvents 1 | Format-List *`
-- Có danh tính dạng field -> SC1-V4 neo danh tính + IP máy trạm HIS. Chỉ có IP -> không tách được HIS client với kẻ tấn công cùng máy, phải bổ sung trường danh tính trước khi dùng SC1-V4.
+## 6. Kiểm tra Event 1644 có lộ danh tính không
+Làm 1 lần sau khi có 1644 thật. Cách kiểm và cách chọn whitelist: Playbook rà soát đầu giờ, Bước 0 (`03_siem_rules_v1_to_v4/tuning_playbook/Clinic_IT_Morning_Review_Playbook.md`). Trong lab chạy ở guide §8.1.

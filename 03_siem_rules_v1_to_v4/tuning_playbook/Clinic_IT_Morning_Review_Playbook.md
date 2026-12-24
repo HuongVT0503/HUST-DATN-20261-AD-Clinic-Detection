@@ -24,7 +24,7 @@ Tại các phòng khám tuyến quận/huyện hoặc phòng khám đa khoa tư 
 ### Bước 1 (08:00 – 08:10): Kiểm tra Tính toàn vẹn của CSDL Bệnh án & SQL Audit (`SC3_V4`)
 1. Mở Kibana Saved Query **`SC3_V4_Tuned_HIS_EMR_Tampering_TT13`**.
 2. Kiểm tra xem có bất kỳ bản ghi `Event ID 33205` nào chứa `STATE = OFF` hoặc `DELETE FROM dbo.HoSoBenhAn` trong 24 giờ qua không.
-3. Đối chiếu với lịch bảo trì CSDL của phòng khám. Nếu không có lịch bảo trì được phê duyệt -> Cô lập máy trạm nguồn gửi lệnh `sqlcmd` và đổi mật khẩu tài khoản `SVC_HIS_Database`.
+3. Đối chiếu với lịch bảo trì CSDL của phòng khám. Nếu không có lịch bảo trì được phê duyệt -> Đổi mật khẩu tài khoản `SVC_HIS_Database`. 33205 không có IP nguồn, nên muốn biết máy trạm nào gửi lệnh phải đối chiếu thêm 4769 (vé tới `SVC_HIS_Database`) trên DC01 và 4624 trên SRV02 quanh thời điểm cảnh báo, rồi mới cô lập máy đó.
 
 ### Bước 2 (08:10 – 08:20): Kiểm tra An toàn Định danh Dịch vụ HIS (`SC2_V4`)
 1. Mở Kibana Saved Query **`SC2_V4_Tuned_Kerberoast_OpSec_Clinic`**.

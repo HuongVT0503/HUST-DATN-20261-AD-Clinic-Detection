@@ -28,7 +28,8 @@ if (-not (Test-Path $GtFile)) { "timestamp,scenario,phase" | Set-Content -Path $
 Write-Host "[*] [SC1-1C BURST] Do quet ADSI tan suat cao (muc tieu: vuot V1 lan vuot nguong SC1-V3, sinh 1644)." -ForegroundColor Cyan
 Write-Host "    bat dau: $(Get-Date -Format 'o')" -ForegroundColor Yellow
 
-# Cung bo loc nhay cam nhu 1B (tim SPN dich vu, tai khoan admin, may chu) -> khop selection_sensitive cua V2/V4.
+# Cung 5 bo loc nhu 1B. V2 bat ca 5 (moi 1644); V4 chi bat 4 bo loc dau (selection_sensitive), bo loc operatingSystem
+# khong nam trong selection_sensitive nen khoang 1/5 truy van cua 1B/1C khong tinh vao TP_events cua V4.
 $Filters = @(
     "(&(objectCategory=user)(servicePrincipalName=*MSSQL*))",
     "(&(objectCategory=user)(servicePrincipalName=*))",

@@ -6,7 +6,7 @@ description: >
   V2 (noi long) cho Kich ban 2: V1 chi loc 0x17 nen bo lot pha 2B (0x12). V2 bat ca
   0x17 va 0x12 cho moi 4769, chi loai tru tai khoan may ($) va krbtgt. Hau qua: FP tang (base-rate).
 # Provenance: ke thua selection tu SigmaHQ 496a0e47-... (Florian Roth); nhanh 0x12 la tu them. 0x17 vs 0x12 va ly do evasion: The Hacker Recipes + GhostPack Rubeus
-author: "Vu Thuy Huong (20225135 - HUST)"
+author: "Florian Roth (Nextron Systems); mo rong nhanh 0x12 cho lab phong kham boi Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/security/win_security_susp_rc4_kerberos.yml
   - https://www.thehacker.recipes/ad/movement/kerberos/kerberoast

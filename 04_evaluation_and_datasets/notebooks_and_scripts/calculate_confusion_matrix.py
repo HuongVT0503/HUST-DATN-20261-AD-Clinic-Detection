@@ -50,7 +50,7 @@ def dedup_tp_across_versions(g):
     lam phong TP alert-level. Khu trung chi giua cac phien ban: voi moi pha, neu nhieu phien ban cung co TP thi giu
     TP cua mot phien ban (phien ban nhieu dong TP nhat o pha do, de khong mat vi du pha dai sinh 2 canh bao hop le),
     bo TP cua phien ban khac. Khong dung drop_duplicates (se gop ca 2 canh bao hop le trong cung mot phien ban).
-    FP giu hop (union). Tra ve (df_da_khu_trung, so_dong_TP_bi_loai). Dung chung cho bang tong hop va bang chi tiet."""
+    FP giu hop (union). Giu idxmax co loi cho Precision hang to hop, xem docs/METHODOLOGY.md muc 1. Tra ve (df_da_khu_trung, so_dong_TP_bi_loai). Dung chung cho bang tong hop va bang chi tiet."""
     tp_mask = g["label"] == "TP"
     tp_rows = g[tp_mask]
     keep_idx = []

@@ -14,17 +14,13 @@ param(
     # 2 SPN dich vu SQL ma monitoring kiem tra dinh ky (hop le). Giu <= 2 de nam duoi nguong sweep.
     [string[]]$Spns = @("MSSQLSvc/SRV02.clinic.local:1433", "MSSQLSvc/srv02.clinic.local:1434"),
     [int]$Cycles = 3,              # so lan health-check trong cung mot cua so V3 (dat co chu dich, xem GapSeconds)
-    [int]$GapSeconds = 5,          # nhip ngan: cac chu ky nam gon trong 1 cua so 10m cua SC2-V3 -> value_count
-                                   #   dem hop (union) ServiceName ca cua so = dau an SPN cua client giam sat.
-                                   #   Tran = so SQL instance (2) nen tran distinct-SPN/cua so = 2 -> auto N=3.
+    [int]$GapSeconds = 5,          # cac chu ky nam gon trong 1 cua so 10m cua SC2-V3 (METHODOLOGY §5)
     [int]$Seed = 1                 # seed_1 (hieu chinh) vs seed_2 (danh gia) -> chuoi ngau nhien khac nhau
 )
 
 $ErrorActionPreference = "SilentlyContinue"
 Add-Type -AssemblyName System.IdentityModel
 
-# -Seed: seed_1/seed_2 cho chuoi ngau nhien khac nhau (so chu ky, nhip, so instance kiem) -> N tune o seed_1 duoc kiem
-#   tren lan rut doc lap seed_2. Tran so SPN rieng biet = so SQL instance monitoring kiem (tham so cau truc lab).
 $rng = [System.Random]::new($Seed)
 $Cycles = $Cycles + $rng.Next(0, 2)       # +0 hoac +1 chu ky tuy seed
 
@@ -33,9 +29,7 @@ Write-Host "    (khong ghi ground_truth - day la nen, phai duoi nguong SC2-V3.)"
 
 for ($c = 1; $c -le $Cycles; $c++) {
     klist purge | Out-Null   # xoa ve cu de moi chu ky deu sinh TGS-REQ moi (4769)
-    # Moi chu ky kiem 1..2 instance (ngau nhien theo seed). Luu y: vi cac chu ky nam gon trong 1 cua so 10m,
-    # value_count dem hop qua ca cua so -> distinct-SPN/cua so hau nhu luon = 2 (ca hai instance bi cham it nhat 1 lan);
-    # chi khi moi chu ky deu rut dung 1 SPN giong nhau (xac suat ~3% voi 3-4 chu ky) thi union=1 -> N=2 (truong hop hiem, ghi o METHODOLOGY muc 5).
+    # Moi chu ky kiem 1..2 instance ngau nhien theo seed
     $k = $rng.Next(1, $Spns.Count + 1)
     $cycleSpns = $Spns | Sort-Object { $rng.Next() } | Select-Object -First $k
     foreach ($spn in $cycleSpns) {
