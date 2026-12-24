@@ -64,7 +64,7 @@
 # PLAY 2: Khởi tạo 205 định danh Y tế, lỗ hổng kerberoast & telemetry trên DC01
 # (Kế thừa từ ansible/roles/ad & vulns/kerberoast + Bổ sung Telemetry 1644/4769)
 # ==============================================================================
-- name: "[PLAY 2] Khởi tạo 205 nhân sự phòng khám, SVC_HIS_Database và bật Audit 1644/4769"
+- name: "[PLAY 2] Khởi tạo 205 định danh phòng khám và bật Audit 1644/4769"
   hosts: dc01
   gather_facts: no
   tasks:
@@ -92,9 +92,9 @@
         auditpol /set /subcategory:"Kerberos Authentication Service" /success:enable /failure:enable
         auditpol /set /subcategory:"Logon" /success:enable /failure:enable
         auditpol /set /subcategory:"Logoff" /success:enable
-        # Parity voi 02_DC01_Stage2: User Account Management cho 4740 (khoa tai khoan) + 4724 (reset mat khau) - nhieu nen
+        # Parity với 02_DC01_Stage2: User Account Management cho 4740 (khóa tài khoản) + 4724 (reset mật khẩu) - nhiễu nền
         auditpol /set /subcategory:"User Account Management" /success:enable /failure:enable
-        # Nguong khoa tai khoan de su co go sai sinh duoc 4740 (khong dat thi chi co 4625 lap lai)
+        # Ngưỡng khóa tài khoản để sự cố gõ sai sinh được 4740 (không đặt thì chỉ có 4625 lặp lại)
         net accounts /lockoutthreshold:5 /lockoutduration:30 /lockoutwindow:30
         wevtutil sl Security /ms:536870912
         wevtutil sl "Directory Service" /ms:536870912
@@ -150,7 +150,7 @@
         @(
           '[OPTIONS]', 'ACTION="Install"', 'FEATURES=SQLENGINE',
           'INSTANCENAME="MSSQLSERVER"', 'INSTANCEID="MSSQLSERVER"',
-          'SECURITYMODE="SQL"', 'SAPWD="Str0ng!sa_Clinic2026_Xk9x"', 'TCPENABLED="1"',   # sa manh, khong dung boi kich ban (tat ca Windows auth) - tranh backdoor "sa yeu". GIONG het 04_SRV02 (bo '#' tranh mo ho parse .ini)
+          'SECURITYMODE="SQL"', 'SAPWD="Str0ng!sa_Clinic2026_Xk9x"', 'TCPENABLED="1"',   # sa mạnh, không dùng bởi kịch bản (tất cả Windows auth) - tránh backdoor "sa yếu". giống hệt 04_SRV02 (bỏ '#' tránh mơ hồ parse .ini)
           'SQLSYSADMINACCOUNTS="CLINIC\Administrator"',
           'IACCEPTSQLSERVERLICENSETERMS="True"', 'QUIET="True"', 'UPDATEENABLED="False"'
         ) | Set-Content -Path $SqlIni -Encoding ASCII

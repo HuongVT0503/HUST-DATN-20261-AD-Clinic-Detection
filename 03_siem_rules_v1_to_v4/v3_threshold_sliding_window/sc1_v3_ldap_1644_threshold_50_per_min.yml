@@ -2,7 +2,24 @@
 # Do quet sinh nhieu 1644 tu 1 nguon trong cua so thoi gian; HIS hop le chi le te.
 # Provenance: Sigma Correlation spec (event_count/group-by/timespan); tuong duong Elastic Threshold rule.
 # Nguong 50/phut la placeholder - phai tune tu baseline 1644 that cua HIS, ghi lai so + ly do.
-# Nap kem sc1_v2 (correlation tham chieu rule theo id). Chi tiet: xem docs/PROVENANCE_detection_rules.md.
+# Rule nen nam ngay trong file nay va da loai DC01, correlation tham chieu rule nen theo id. Chi tiet: docs/PROVENANCE_detection_rules.md.
+title: "[SC1-V3 base] 1644 tu may khong phai Domain Controller"
+id: 11111111-0001-4003-a003-000000000031
+status: experimental
+license: "MIT"   # luat tu viet cua do an (xem CREDITS.md)
+description: Rule nen cho correlation ben duoi, khong dung doc lap.
+author: "Vu Thuy Huong (20225135 - HUST)"
+logsource:
+  product: windows
+  service: directory-service
+detection:
+  selection:
+    EventID: 1644
+  filter_dc:
+    IpAddress: '172.31.10.10'   # DC01 tu truy van LDAP noi bo voi tan suat cao, khong phai may tram quet LDAP
+  condition: selection and not filter_dc
+level: informational
+---
 title: "[SC1-V3] Do quet LDAP qua nguong tan suat 1644 (placeholder 50/phut/nguon)"
 license: "MIT"   # luat tu viet cua do an (Sigma Correlation; xem CREDITS.md)
 id: 11111111-0001-4003-a003-000000000021
@@ -13,15 +30,13 @@ author: "Vu Thuy Huong (20225135 - HUST)"
 correlation:
   type: event_count
   rules:
-    - 11111111-0001-4002-a002-000000000011   # sc1_v2_ldap_1644_all_queries
+    - 11111111-0001-4003-a003-000000000031   # rule nen o tren
   group-by:
     - IpAddress        # neu 1644 khong co IpAddress dang field, xem muc 8.1 playbook
-  # Pham vi: luat chi ap cho nguon khong phai Domain Controller. DC tu truy van LDAP noi bo tan suat cao,
-  #   khong thuoc moi de doa "may tram quet LDAP" -> loai DC01 (172.31.10.10). KQL saved query da them
-  #   `not source.ip: 172.31.10.10`, va offline dung `--exclude-source-ip 172.31.10.10` -> luat va cham nhan nhat quan.
+  # Loai DC01: KQL dung `not source.ip: 172.31.10.10`, script danh gia dung `--exclude-source-ip 172.31.10.10`, cung pham vi voi rule nen.
   timespan: 1m
   condition:
-    gte: 50            # placeholder - giu NGUYEN giua cac seed; N thuc thi truyen qua --threshold. Tune tu baseline
+    gte: 50            # placeholder - giu nguyen giua cac seed; N thuc thi truyen qua --threshold. Tune tu baseline
 level: high
 tags:
   - attack.discovery

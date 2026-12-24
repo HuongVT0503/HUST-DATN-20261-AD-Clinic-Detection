@@ -22,12 +22,12 @@ $ErrorActionPreference = "Stop"
 
 $GtFile = "C:\ground_truth.csv"
 if (-not (Test-Path $GtFile)) { "timestamp,scenario,phase" | Set-Content -Path $GtFile -Encoding UTF8 }
-Add-Type -AssemblyName System.IdentityModel     # nap truoc de khong tinh vao thoi gian xin ve
+Add-Type -AssemblyName System.IdentityModel     # nạp trước để không tính vào thời gian xin vé
 
 Write-Host "[*] [SC2-2C] Xin dung 1 ve TGS cho $Spn. Cho $DelaySeconds giay de tach khoi pha 2B..." -ForegroundColor Cyan
 Start-Sleep -Seconds $DelaySeconds
 
-# Purge ngay truoc khi xin ve, de trong luc cho khong co ve nao kip vao lai cache
+# Purge ngay trước khi xin vé, để trong lúc chờ không có vé nào kịp vào lại cache
 klist purge | Out-Null
 
 $start = Get-Date

@@ -28,7 +28,7 @@ Dau vao:  --labeled  cac CSV co cot rule_version, label, matched_scenario.
 Dau ra:   --out      metrics_summary.csv (plot_precision_recall_tradeoff.py doc file nay).
 
 Vi du:
-  python3 -I calculate_confusion_matrix.py --labeled ../alerts_exported_csv/v*_sc*_labeled.csv \
+  python3 -I calculate_confusion_matrix.py --labeled ../seed_1/*_sc*_labeled.csv \
       --scenario-list SC1 SC2 SC3 --out metrics_summary.csv
 """
 import argparse

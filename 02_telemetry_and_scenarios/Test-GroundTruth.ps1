@@ -24,7 +24,7 @@ $baselineMarks = @()
 for ($i = 0; $i -lt $lines.Count; $i++) {
     $l = $lines[$i].Trim()
     if ($l -match '^"?(\d{4}-\d\d-\d\dT[^",]+)"?,"?BASELINE"?,"?MARK"?$') {
-        # Moc ket thuc baseline (khong phai pha tan cong) do Invoke-ReportBurstCluster.ps1 ghi.
+        # Mốc kết thúc baseline (không phải pha tấn công) do Invoke-ReportBurstCluster.ps1 ghi.
         $baselineMarks += [DateTimeOffset]::Parse($Matches[1], $Inv)
     } elseif ($l -match '^"?(\d{4}-\d\d-\d\dT[^",]+)"?,"?([^",]+)"?,"?(START|END)"?$') {
         # ground_truth.csv
@@ -52,11 +52,11 @@ for ($i = 0; $i -lt $lines.Count; $i++) {
 }
 if (-not $Expected) {
     $variantPhases = @($marks.Phase | Where-Object { $_ -like 'SC3-VAR-*' } | Select-Object -Unique)
-    if ($variantPhases.Count) { $Expected = $variantPhases }   # bien the SC3 "tat audit truoc": SC3-VAR-P2 + SC3-VAR-AUDITOFF
+    if ($variantPhases.Count) { $Expected = $variantPhases }   # biến thể SC3 "tắt audit trước": SC3-VAR-P2 + SC3-VAR-AUDITOFF
     elseif ($marks.Phase -like 'SC3-*') { $Expected = 'SC3-P2', 'SC3-P3', 'SC3-P4', 'SC3-P4C', 'SC3-P5' }
-    # SC2-2C chi chay o lan danh gia (seed_2), khong chay o seed_1 (xem AWS_..GUIDE §7.2) -> khong dua vao
-    # danh sach bat buoc mac dinh, neu khong seed_1 se bao thieu pha. Neu co mat (seed_2) van duoc kiem span/gap.
-    # Lan seed_2: truyen -Expected SC1-1A,SC1-1B,SC1-1C,SC2-2A,SC2-2B,SC2-2C,SC2-2D de kiem ca 2C (dung dau phay cho mang).
+    # SC2-2C chỉ chạy ở lần đánh giá (seed_2), không chạy ở seed_1 (xem AWS_..GUIDE §7.2) -> không đưa vào
+    # danh sách bắt buộc mặc định, nếu không seed_1 sẽ báo thiếu pha. Nếu có mặt (seed_2) vẫn được kiểm span/gap.
+    # Lần seed_2: truyền -Expected SC1-1A,SC1-1B,SC1-1C,SC2-2A,SC2-2B,SC2-2C,SC2-2D để kiểm cả 2C (dùng dấu phẩy cho mảng).
     else { $Expected = 'SC1-1A', 'SC1-1B', 'SC1-1C', 'SC2-2A', 'SC2-2B', 'SC2-2D' }
 }
 
@@ -85,7 +85,7 @@ for ($k = 1; $k -lt $spans.Count; $k++) {
 }
 
 # SC2-2D (sweep) phải cách pha SC2 trước đó >= 600 giây: V3-SC2 gom theo cửa sổ 10 phút/1 client; nếu 2D
-# nằm chung cửa sổ với 2A–2C thì value_count trộn SPN của nhiều pha, không tách được pha kích ngưỡng.
+# nằm chung cửa sổ với pha trước thì value_count trộn SPN của nhiều pha, không tách được pha kích ngưỡng.
 $d2d = @($spans | Where-Object Phase -eq 'SC2-2D')
 if ($d2d.Count) {
     $prevSc2 = @($spans | Where-Object { $_.Phase -like 'SC2-*' -and $_.Phase -ne 'SC2-2D' -and $_.End -le $d2d[0].Start } | Sort-Object End)
@@ -94,6 +94,16 @@ if ($d2d.Count) {
         if ($gap2d -lt 600) {
             $errors += "SC2-2D cách pha SC2 trước ($($prevSc2[-1].Phase)) chỉ $([Math]::Round($gap2d)) giây (cần >= 600 để không chung cửa sổ 10 phút của V3)."
         }
+    }
+}
+
+# SC2-2B phải cách SC2-2A >= 600 giây vì cùng lý do: hai pha xin vé 2 SPN khác nhau, chung cửa sổ thì V3 cộng lại.
+$a2 = @($spans | Where-Object Phase -eq 'SC2-2A')
+$b2 = @($spans | Where-Object Phase -eq 'SC2-2B')
+if ($a2.Count -and $b2.Count) {
+    $gap2b = ($b2[0].Start - $a2[-1].End).TotalSeconds
+    if ($gap2b -lt 600) {
+        $errors += "SC2-2B cách SC2-2A chỉ $([Math]::Round($gap2b)) giây (cần >= 600 để không chung cửa sổ 10 phút của V3)."
     }
 }
 
@@ -108,20 +118,20 @@ if ($b1c.Count -and $b1b.Count) {
     }
 }
 
-# Moc ket thuc baseline (BASELINE,MARK): V3 (--threshold auto/--sweep) tinh nguong chi tren su kien truoc moc nay.
-# File WS01 (co pha SC1/SC2) phai co moc, va moc phai nam truoc pha tan cong dau tien (baseline -> cum bao cao -> tan cong).
+# Mốc kết thúc baseline (BASELINE,MARK): V3 (--threshold auto/--sweep) tính ngưỡng chỉ trên sự kiện trước mốc này.
+# File WS01 (có pha SC1/SC2) phải có mốc, và mốc phải nằm trước pha tấn công đầu tiên (baseline -> cụm báo cáo -> tấn công).
 $hasWs01Phase = @($marks.Phase | Where-Object { $_ -like 'SC1-*' -or $_ -like 'SC2-*' }).Count -gt 0
 if ($baselineMarks.Count) {
     $firstStart = if ($spans.Count) { $spans[0].Start } else { $null }
     foreach ($bm in $baselineMarks) {
         if ($firstStart -and $bm -ge $firstStart) {
-            $errors += "Moc BASELINE,MARK ($($bm.ToString('HH:mm:ss'))) khong nam truoc pha tan cong dau tien ($($firstStart.ToString('HH:mm:ss'))) -> baseline V3 se lan vao pha tan cong. Chay lai dung thu tu: soak -> moc -> cum bao cao -> tan cong."
+            $errors += "Mốc BASELINE,MARK ($($bm.ToString('HH:mm:ss'))) không nằm trước pha tấn công đầu tiên ($($firstStart.ToString('HH:mm:ss'))) -> baseline V3 sẽ lẫn vào pha tấn công. Chạy lại đúng thứ tự: soak -> mốc -> cụm báo cáo -> tấn công."
         }
     }
-    if ($baselineMarks.Count -gt 1) { $warnings += "Co $($baselineMarks.Count) moc BASELINE,MARK; label_alerts lay moc som nhat." }
-    Write-Host "[i] Moc ket thuc baseline: $(($baselineMarks | Sort-Object | ForEach-Object { $_.ToString('HH:mm:ss') }) -join ', ')" -ForegroundColor Cyan
+    if ($baselineMarks.Count -gt 1) { $warnings += "Có $($baselineMarks.Count) mốc BASELINE,MARK; label_alerts lấy mốc sớm nhất." }
+    Write-Host "[i] Mốc kết thúc baseline: $(($baselineMarks | Sort-Object | ForEach-Object { $_.ToString('HH:mm:ss') }) -join ', ')" -ForegroundColor Cyan
 } elseif ($hasWs01Phase) {
-    $warnings += "Khong thay moc BASELINE,MARK trong file nay. V3 (--threshold auto/--sweep) se dung khi gan nhan. Chay Invoke-ReportBurstCluster.ps1 (ghi moc + cum bao cao) sau soak, truoc tan cong."
+    $warnings += "Không thấy mốc BASELINE,MARK trong file này. V3 (--threshold auto/--sweep) sẽ dừng khi gán nhãn. Chạy Invoke-ReportBurstCluster.ps1 (ghi mốc + cụm báo cáo) sau soak, trước tấn công."
 }
 
 $spans | Format-Table Phase, @{n = 'Start'; e = { $_.Start.ToString('HH:mm:ss.fff') } }, @{n = 'End'; e = { $_.End.ToString('HH:mm:ss.fff') } }, Seconds -AutoSize | Out-String -Width 160 | Write-Host

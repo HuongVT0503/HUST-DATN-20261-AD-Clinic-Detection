@@ -4,7 +4,7 @@
 count_events_by_source.py
 
 Dem document trong Elasticsearch bang _count API, thay cho viec chep so tu Kibana. Chi doc, khong sua index.
-Danh sach cau dem nam o event_count_queries.csv (bang;muc;query), query viet theo cu phap Lucene, khong phai KQL.
+Danh sach cau dem nam o event_count_queries.csv (bang;muc;giai_thich;query), query viet theo cu phap Lucene, khong phai KQL.
 
 Truong go sai ten thi Elasticsearch van tra ve 0. Script hoi _field_caps truoc, truong khong co trong index
 -> ghi THIEU_TRUONG thay vi 0.
@@ -69,7 +69,7 @@ def main():
             if res["_shards"]["failed"]:
                 sys.exit(f"[!] Co shard loi khi dem '{r['muc']}', so khong dang tin. Kiem ES roi chay lai.")
             count, note = res["count"], "" if res["count"] else "0 su kien, kiem lai"
-        out.append({"bang": r["bang"], "muc": r["muc"], "so_su_kien": count, "ghi_chu": note, "query": r["query"]})
+        out.append({"bang": r["bang"], "muc": r["muc"], "so_su_kien": count, "ghi_chu": note, "giai_thich": r["giai_thich"], "query": r["query"]})
         print(f"{str(count):>13}  {r['muc']}" + (f"   <- {note}" if note else ""))
 
     src = [r["so_su_kien"] for r in out if r["bang"] == "nguon_log"]

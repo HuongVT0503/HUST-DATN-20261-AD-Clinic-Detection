@@ -11,7 +11,7 @@ Thư mục này chứa bản gốc các luật cộng đồng mà bộ luật V1
 | SharpHound/BloodHound (SC1-V1) | SigmaHQ | **DRL-1.1** (Detection Rule License) | Được, kèm attribution |
 | RC4 Kerberos (SC2-V1) | SigmaHQ | **DRL-1.1** | Được, kèm attribution |
 | Windows Sqlservr Spawning Shell (SC3-V1) | Splunk security_content | **Apache-2.0** | Được, kèm attribution |
-| Execution via MSSQL xp_cmdshell (SC3-V1) | Elastic detection-rules | **Elastic License v2** | **KHÔNG** vendor — chỉ link |
+| Execution via MSSQL xp_cmdshell (SC3-V1) | Elastic detection-rules | **Elastic License v2** | không vendor — chỉ link |
 
 "Execution via MSSQL xp_cmdshell Stored Procedure": https://www.elastic.co/guide/en/security/current/execution-via-mssql-xp-cmdshell-stored-procedure.html
   Repo luật: https://github.com/elastic/detection-rules

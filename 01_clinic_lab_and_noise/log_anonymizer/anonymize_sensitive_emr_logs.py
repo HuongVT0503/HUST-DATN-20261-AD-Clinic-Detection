@@ -9,9 +9,7 @@ Gia danh hoa (pseudonymization, khong phai an danh hoa) CCCD / ma the BHYT / ho 
   - log mau dua vao phu luc quyen,
   - bo dataset .evtx da CONVERT ra text/JSON de phat hanh.
 
-Khong dung cho ground_truth_sql.log: REGEX_CLINICAL che gia tri lam sang dang Cot='...' trong cau lenh, nhung khong che
-duoc dau ra dang bang cua SELECT (sqlcmd/Tee-Object in ket qua thanh cot) trong .log do. Vi vay dataset phat hanh chi
-gom ground_truth_sql.csv (da tach ket qua), khong phat hanh .log. Xem METHODOLOGY.md §7 va README_DATASET_MANIFEST §4.2.
+Khong dung cho ground_truth_sql.log: script khong che duoc ket qua SELECT dang bang. Xem docs/METHODOLOGY.md muc 7.
 
 Luu y quan trong: day la gia danh hoa (pseudonymization), khong phai an danh hoa (anonymization) that su -
 hash SHA-256 co salt co the bi suy nguoc neu lo salt hoac khong gian gia tri hep (vd CCCD 12 so). Phai giu salt bi mat.

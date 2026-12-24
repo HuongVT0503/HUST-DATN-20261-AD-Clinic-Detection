@@ -22,12 +22,12 @@
 ## Đặt vấn đề
 
 ### 1. Hoàn cảnh thực tiễn
-Để triển khai Hồ sơ bệnh án điện tử (EMR) với hạn cuối là ngày 31/12/2026 theo **Thông tư 13/2025/TT-BYT**, và tuân thủ quy định bảo vệ dữ liệu sức khỏe theo **Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15** và **Nghị định 356/2025/NĐ-CP** (hiệu lực từ 01/01/2026), các phòng khám quy mô vừa và nhỏ (~205 nhân sự) thường sử dụng **Microsoft Active Directory (AD)** để quản lý tập trung định danh y bác sĩ và kiểm soát quyền truy cập vào cơ sở dữ liệu bệnh án (HIS/EMR).
+Để triển khai Hồ sơ bệnh án điện tử (EMR) với hạn cuối là ngày 31/12/2026 theo **Thông tư 13/2025/TT-BYT**, và tuân thủ quy định bảo vệ dữ liệu sức khỏe theo **Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15** và **Nghị định 356/2025/NĐ-CP** (hiệu lực từ 01/01/2026), các phòng khám quy mô vừa và nhỏ (~200 nhân sự) thường sử dụng **Microsoft Active Directory (AD)** để quản lý tập trung định danh y bác sĩ và kiểm soát quyền truy cập vào cơ sở dữ liệu bệnh án (HIS/EMR).
 
 Các phòng khám này có vấn đề bảo mật sau:
 * **Nhân sự CNTT quá ít:** Thường chỉ có 2–3 nhân viên IT kiêm nhiệm, làm việc theo giờ hành chính, không có đội ngũ trực giám sát an ninh mạng (SOC) 24/7.
 * **Không phát hiện tấn công lẩn tránh (Evasion):** Các bộ luật giám sát mặc định (Out-of-the-Box) thường chỉ phát hiện tấn công dựa trên các chữ ký công cụ tĩnh. Kẻ tấn công dễ lẩn tránh việc bị phát hiện bằng cách làm chậm tốc độ dò quét, xin vé Kerberos mã hóa AES256 (0x12) thay cho RC4 (0x17) mà luật mặc định tìm, hoặc lạm dụng chính các công cụ quản trị hợp lệ để đọc/sửa/xóa bệnh án.
-* **Quá tải cảnh báo giả (Alert Fatigue):** Khi nhân sự IT nới lỏng điều kiện bắt của luật giám sát để phát hiện các hành vi lẩn tránh nói trên một cách thô sơ, hệ thống sẽ bắt nhầm các hoạt động nghiệp vụ y tế đặc thù (y bác sĩ đăng nhập đổi ca trên máy trạm dùng chung, phần mềm HIS tự động truy vấn CSDL và xuất tệp XML bảo hiểm y tế định kỳ...). Chính những nhân sự IT đó sẽ phải xử lí rất nhiều cảnh báo giả, làm giảm khả năng rà soát, có thể dẫn đến bỏ sót các cuộc tấn công thật sự.
+* **Quá tải cảnh báo giả (Alert Fatigue):** Khi nhân sự IT nới lỏng điều kiện bắt của luật giám sát để phát hiện các hành vi lẩn tránh nói trên một cách thô sơ, hệ thống sẽ bắt nhầm các hoạt động hợp lệ (phần mềm HIS tự động xin vé Kerberos, truy vấn LDAP và đọc bệnh án để xuất tệp XML bảo hiểm y tế, giám sát SQL định kỳ, IT rà soát tài khoản...). Chính những nhân sự IT đó sẽ phải xử lí rất nhiều cảnh báo giả, làm giảm khả năng rà soát, có thể dẫn đến bỏ sót các cuộc tấn công thật sự.
 
 ### 2. Giải pháp của Đồ án
 Đồ án giải quyết mâu thuẫn giữa **khả năng phát hiện tấn công lẩn tránh (Detection Rate)** và **kiểm soát số lượng cảnh báo giả (Precision)** thông qua phương pháp kiểm thử tất định (Deterministic Log Replay) trên tập nhật ký tĩnh (`.evtx`) và so sánh 4 mô hình luật được đo riêng: **V1** (mặc định), **V2** (nới lỏng), **V3** (ngưỡng tần suất), **V4** (ngữ cảnh). Giải pháp kết hợp ngưỡng theo cửa sổ trượt, giám sát cả hai tầng Active Directory và SQL Server (mỗi tầng có luật riêng, đối chiếu thủ công theo Playbook) và lọc ngoại lệ theo ngữ cảnh nghiệp vụ y tế, giúp nhân sự IT phòng khám bảo đảm an toàn cho hệ thống mà chỉ cần bỏ ra một khoảng thời gian ngắn đầu các buổi làm việc để rà soát một số lượng nhỏ cảnh báo có độ tin cậy cao.
@@ -44,7 +44,7 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 +======================================================================================+
 |                                                                                      |
 |  [ Hạ tầng GOAD-Light tùy biến (3 nút) ]        [ Bộ script sinh nhiễu y tế (PowerShell) ]  |
-|  + DC01 : Quản lý 205 định danh nhân sự  <===>  + Giao ca (Sáng/Chiều/Đêm) -> ID 4624 |
+|  + DC01 : Quản lý 205 định danh          <===>  + Giao ca (Sáng/Chiều/Đêm) -> ID 4624 |
 |  + SRV02: Máy chủ HIS (MSSQL + BenhAn$)         + Đồng bộ XML BHYT (QĐ 130/4750)     |
 |  + WS01 : Máy trạm phòng khám (Client)          + Bác sĩ tra cứu bệnh án lẻ (SMB/SQL)|
 |                                                                                      |
@@ -97,9 +97,9 @@ Thư mục mã nguồn gồm 4 thư mục thực thi và 1 thư mục tài liệ
 
 ```text
 HUST-DATN-20261-AD-Clinic-Detection/
-├── 01_clinic_lab_and_noise/                  # [PHẦN 1] Hạ tầng phòng khám 205 users, HIS DB & script sinh nhiễu
+├── 01_clinic_lab_and_noise/                  # [PHẦN 1] Hạ tầng phòng khám 205 định danh (198 nhân sự + 7 tài khoản dịch vụ), HIS DB & script sinh nhiễu
 │   ├── iac_goad_light_custom/                # Cấu hình IaC triển khai 3 máy ảo: DC01, SRV02 (HIS/MSSQL), WS01
-│   ├── ad_identity_200_users/                # Danh sách CSV & script khởi tạo 205 nhân sự y tế + Service Accounts
+│   ├── ad_identity_200_users/                # Danh sách CSV & script khởi tạo 205 định danh
 │   ├── his_mssql_database/                   # Schema CSDL bệnh án, SMB Share và cấu hình SQL Audit (Event 33205)
 │   ├── business_noise_generators/            # Script PowerShell giả lập giao ca trực & đồng bộ XML BHYT định kỳ
 │   └── log_anonymizer/                       # Script Python giả danh hóa file log/dataset trước khi công khai (không phải đường nạp SIEM)
@@ -123,7 +123,8 @@ HUST-DATN-20261-AD-Clinic-Detection/
 │
 ├── 04_evaluation_and_datasets/               # [PHẦN 3B] Tập dữ liệu .evtx chuẩn & công cụ đo lường thực nghiệm
 │   ├── evtx_master_datasets/                 # Các tệp log mẫu (.evtx) đã gán nhãn thời gian và ẩn danh hóa (phân phối qua GitHub Release, xem README_DATASET_MANIFEST.md)
-│   ├── alerts_exported_csv/                  # Kết quả cảnh báo xuất từ SIEM theo 4 phiên bản luật V1–V4
+│   ├── seed_1/, seed_2/                      # Dữ liệu từng lần thu: ground truth, alerts_exported_csv/, metrics (tạo khi replay)
+│   ├── alerts_exported_csv/                  # Dữ liệu cũ của lần chạy 15/12/2026, luật và lab khi đó khác bản hiện tại, không dùng để báo cáo
 │   ├── notebooks_and_scripts/                # Script Python/Jupyter tính Confusion Matrix & vẽ đồ thị Precision–Recall mức pha
 │   └── figures/                              # Biểu đồ thực nghiệm
 │
@@ -163,7 +164,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 - [ ] Nạp thử nghiệm `.evtx` vào Kibana qua `winlogbeat_evtx_replay.yml`.
 
 ### Tự động hóa đo lường & vẽ biểu đồ (Phần 3B)
-- [x] Hoàn thiện `calculate_confusion_matrix.py` tự động đọc dữ liệu từ `alerts_exported_csv/` và xuất bảng thống kê TP, FP, Precision, Detection Rate.
+- [x] Hoàn thiện `calculate_confusion_matrix.py` tự động đọc các file đã gán nhãn trong `seed_1/`, `seed_2/` và xuất bảng thống kê TP, FP, Precision, Detection Rate.
 - [ ] Chạy script `plot_precision_recall_tradeoff.py` (dùng `matplotlib`) để xuất biểu đồ so sánh sự sụt giảm cảnh báo giả từ V2 xuống V4 lưu vào `04_evaluation_and_datasets/figures/`.
 - [x] `Clinic_IT_Morning_Review_Playbook.md` hướng dẫn quy trình tinh chỉnh luật, kiểm tra cảnh báo cho nhân viên IT phòng khám.
 
@@ -205,11 +206,12 @@ Quy trình thực nghiệm tách pha thu thập dữ liệu và pha phân tích:
 3. **Bộ Y tế (2025)**, *Thông tư số 13/2025/TT-BYT hướng dẫn triển khai hồ sơ bệnh án điện tử*, ban hành ngày 06/06/2025 (Quy định lộ trình hoàn thành triển khai bệnh án điện tử trước ngày 31/12/2026).
 4. **Bộ Y tế (2023)**, *Quyết định số 130/QĐ-BYT và Quyết định số 4750/QĐ-BYT quy định chuẩn và định dạng dữ liệu đầu ra (XML) phục vụ quản lý, giám định và thanh toán chi phí khám chữa bệnh BHYT*.
 5. **Axelsson, S. (2000)**, *"The Base-Rate Fallacy and the Difficulty of Intrusion Detection"*, ACM Transactions on Information and System Security (TISSEC), vol. 3, no. 3, pp. 186–205, 2000 (bản hội nghị: ACM CCS 1999).
-6. **SigmaHQ & Orange Cyberdefense (2025)**, *Sigma Detection Format Specification & Game of Active Directory (GOAD-Light) Architecture*. https://github.com/Orange-Cyberdefense/GOAD
-7. **Updyke, D. et al. (2018)**, *"GHOSTS in the Machine: A Framework for Cyber-Warfare Exercise NPC Simulation"*, Technical Report CMU/SEI-2018-TR-005, Software Engineering Institute, Carnegie Mellon University. DOI 10.1184/R1/12363029.v1 (cơ sở phương pháp luận cho bộ sinh nhiễu).
-8. **Riddle, A., Westfall, K., Bates, A. (2024)**, *"ATLASv2: ATLAS Attack Engagements, Version 2"*, arXiv:2401.01341 (dataset benign + attack gán nhãn theo thời gian).
-9. **Ferriyan, A. et al. (2021)**, *"Generating Network Intrusion Detection Dataset Based on Real and Encrypted Synthetic Attack Traffic"*, Applied Sciences, 11(17), 7868. DOI 10.3390/app11177868.
-10. **CISA (2020)**, *#StopRansomware: Healthcare and Public Health (HPH) Sector* (Advisory AA20-302A). https://www.cisa.gov/stopransomware/healthcare-and-public-health-sector
+6. **SigmaHQ**, *Sigma Specification*. https://github.com/SigmaHQ/sigma-specification
+7. **Orange Cyberdefense**, *Game of Active Directory (GOAD)*. https://github.com/Orange-Cyberdefense/GOAD
+8. **Updyke, D. et al. (2018)**, *"GHOSTS in the Machine: A Framework for Cyber-Warfare Exercise NPC Simulation"*, Technical Report CMU/SEI-2018-TR-005, Software Engineering Institute, Carnegie Mellon University. DOI 10.1184/R1/12363029.v1 (cơ sở phương pháp luận cho bộ sinh nhiễu).
+9. **Riddle, A., Westfall, K., Bates, A. (2024)**, *"ATLASv2: ATLAS Attack Engagements, Version 2"*, arXiv:2401.01341 (dataset benign + attack gán nhãn theo thời gian).
+10. **Ferriyan, A. et al. (2021)**, *"Generating Network Intrusion Detection Dataset Based on Real and Encrypted Synthetic Attack Traffic"*, Applied Sciences, 11(17), 7868. DOI 10.3390/app11177868.
+11. **CISA (2020)**, *#StopRansomware: Healthcare and Public Health (HPH) Sector* (Advisory AA20-302A). https://www.cisa.gov/stopransomware/healthcare-and-public-health-sector
 
 ## Thuật ngữ viết tắt nội bộ
 
@@ -217,8 +219,6 @@ Bảng đối chiếu các ký hiệu dùng trong repo.
 
 | Ký hiệu | Nghĩa |
 | --- | --- |
-| **UC01** | Use case 1: IT phòng khám rà soát & phân loại cảnh báo đầu giờ sáng (Morning Review). |
-| **UC02** | Use case 2: áp dụng bộ luật V4 cho một phòng khám mới, gồm quy trình nhận diện FP hợp lệ rồi bổ sung danh tính vào whitelist. |
 | **DR_T / DR_LT** | Detection Rate cho bản thường / bản lẩn tránh (định nghĩa ở `calculate_confusion_matrix.py`). |
 | **SCx / Px / Vx** | Kịch bản x / pha x / phiên bản luật x (V1 mặc định → V4 ngữ cảnh). |
 

@@ -23,7 +23,7 @@ param(
     [string]$TargetServer   = "SRV02.clinic.local",
     [string]$DomainName     = "clinic.local",
     [int]$SyncCycles        = 15,
-    [int]$Seed              = 20225135,   # seed co dinh -> noise tai lap duoc
+    [int]$Seed              = 20225135,   # seed cố định -> noise tái lập được
     [switch]$EndOfDayRun                   # chu ky cuoi ngay: doc + xuat hang loat
 )
 
@@ -35,11 +35,11 @@ Write-Host "    -> Seed = $Seed (nhieu tai lap duoc). Ket noi Windows auth toi t
 $SyncUser  = "SVC_HIS_Sync"
 $SharePath = "\\$TargetServer\BenhAn$"
 
-# Chuoi ket noi Windows auth, ep TCP + FQDN de dung Kerberos (sinh 4769 toi SVC_HIS_Database).
+# Chuỗi kết nối Windows auth, ép TCP + FQDN để dùng Kerberos (sinh 4769 tới SVC_HIS_Database).
 # -E = Trusted Connection (danh tinh Windows cua tien trinh = CLINIC\SVC_HIS_Sync).
 $SqlConn = "tcp:$TargetServer,1433"
 
-# -C: tin chung chi tu ky cua SQL Server trong lab. -b: loi SQL -> exit code khac 0.
+# -C: tin chứng chỉ tự ký của SQL Server trong lab. -b: lỗi SQL -> exit code khác 0.
 function Invoke-HisQuery([string]$Query) {
     $out = sqlcmd -S $SqlConn -E -C -b -Q $Query 2>&1
     if ($LASTEXITCODE -eq 0) { return $true }
@@ -47,9 +47,9 @@ function Invoke-HisQuery([string]$Query) {
     return $false
 }
 
-# 0. Khoi dong: ca kiem thu chu dong cho whitelist SC1-V4: truy van LDAP tim tai khoan giu SPN MSSQLSvc
-#    (chay duoi SVC_HIS_Sync @ WS01) -> 1644 co servicePrincipalName tu dung danh tinh+IP -> ky vong True Negative.
-#    Day la ca kiem thu chu dinh dat vao (client Kerberos thuong tu ghep SPN, khong can LDAP) -> xem docs/METHODOLOGY.md muc 6.
+# 0. Khởi động: ca kiểm thử chủ động cho whitelist SC1-V4: truy vấn LDAP tìm tài khoản giữ SPN MSSQLSvc
+#    (chạy dưới SVC_HIS_Sync @ WS01) -> 1644 có servicePrincipalName từ đúng danh tính+IP -> kỳ vọng True Negative.
+#    Đây là ca kiểm thử chủ định đặt vào (client Kerberos thường tự ghép SPN, không cần LDAP) -> xem docs/METHODOLOGY.md mục 6.
 # PS gotcha: dung ${TargetServer} vi "$TargetServer:1433" se bi doc nhu bien co scope/drive -> rong.
 $spnSearcher = [adsisearcher]"(&(objectClass=user)(servicePrincipalName=MSSQLSvc/${TargetServer}:1433))"
 $spnSearcher.PageSize = 1
@@ -59,15 +59,15 @@ Write-Host "   [khoi dong] Ca kiem thu: truy van SPN MSSQLSvc/${TargetServer}:14
 for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
     Write-Host "`n--- [Chu ky dong bo HIS/BHYT $cycle / $SyncCycles] ---" -ForegroundColor Cyan
 
-    # 1. Truy van LDAP le hop le (Event 1644 tan suat thap < nguong 50/p)
+    # 1. Truy vấn LDAP lẻ hợp lệ (Event 1644 tần suất thấp < ngưỡng 50/p)
     $Searcher = [adsisearcher]"(&(objectCategory=person)(objectClass=user)(department=Khoa Kham Benh))"
     $Searcher.PageSize = 5
     $null = $Searcher.FindOne()
     Write-Host "   Da thuc hien 1 truy van LDAP hop le kiem tra danh muc Khoa Kham Benh (Event 1644)." -ForegroundColor Gray
 
-    # 2. Tra cuu le 1 ho so benh an qua Windows auth (33205 SELECT hop le + 4769 0x12 toi SVC_HIS_Database).
-    # Artifact lab co chu dich: purge cache Kerberos moi chu ky de moi lan noi SQL buoc KDC cap 4769 moi (HIS that cache ve).
-    #   Muc dich: mat do 4769 hop le on dinh de do FP SC2. La nen do-dac, khong phai hanh vi HIS that -> xem Threats docs/METHODOLOGY.md §8.
+    # 2. Tra cứu lẻ 1 hồ sơ bệnh án qua Windows auth (33205 SELECT hợp lệ + 4769 0x12 tới SVC_HIS_Database).
+    # Artifact lab có chủ đích: purge cache Kerberos mỗi chu kỳ để mỗi lần nối SQL buộc KDC cấp 4769 mới (HIS thật cache vé).
+    #   Mục đích: mật độ 4769 hợp lệ ổn định để đo FP SC2. Là nền đo-đạc, không phải hành vi HIS thật -> xem Threats docs/METHODOLOGY.md §8.
     klist purge 2>$null | Out-Null
     $RandomID = "BA2026_{0:D4}" -f ($rng.Next(1, 151))
     $SingleQuery = "SET NOCOUNT ON; SELECT MaBenhAn, HoTen, ChanDoanICD10, DaKySoTT13 FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE MaBenhAn = '$RandomID';"
@@ -86,13 +86,13 @@ for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
 }
 
 # 4. Chu ky cuoi ngay: 1 SELECT incremental + xuat XML hang loat hop le.
-#    Chi co 1 cau SELECT nen chi them 1 su kien 33205 (SQL Audit ghi theo cau lenh, khong theo so dong). Vai tro: kiem SC3-V4
-#    mien tru theo danh tinh SVC_HIS_Sync. Nguong SC3-V3 chu yeu do cac cau tra cuu le o muc 2 quyet dinh.
+#    Chỉ có 1 câu SELECT nên chỉ thêm 1 sự kiện 33205 (SQL Audit ghi theo câu lệnh, không theo số dòng). Vai trò: kiểm SC3-V4
+#    miễn trừ theo danh tính SVC_HIS_Sync. Ngưỡng SC3-V3 chủ yếu do các câu tra cứu lẻ ở mục 2 quyết định.
 if ($EndOfDayRun) {
     Write-Host "`n=== [chu ky cuoi ngay] Bao cao BHYT: doc hang loat + xuat XML hang loat ===" -ForegroundColor Yellow
 
-    # 4a. Dong bo incremental cuoi ngay: doc cac benh an cap nhat trong ngay de lap bao cao BHYT (33205 SELECT co WHERE, hop le).
-    #     Truy van chay duoi SVC_HIS_Sync -> SC3-V4 loai theo danh tinh (principal = SVC_HIS_Sync), khong xet menh de WHERE.
+    # 4a. Đồng bộ incremental cuối ngày: đọc các bệnh án cập nhật trong ngày để lập báo cáo BHYT (33205 SELECT có WHERE, hợp lệ).
+    #     Truy vấn chạy dưới SVC_HIS_Sync -> SC3-V4 loại theo danh tính (principal = SVC_HIS_Sync), không xét mệnh đề WHERE.
     $BulkQuery = "SET NOCOUNT ON; SELECT MaBenhAn, MaTheBHYT, ChanDoanICD10, PhacDoDieuTri, DaKySoTT13 FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE NgayCapNhat >= CAST(CAST(GETDATE() AS date) AS datetime) ORDER BY NgayCapNhat;"
     if (Invoke-HisQuery $BulkQuery) { Write-Host "   Dong bo incremental cuoi ngay cac ho so cap nhat trong ngay (33205 SELECT co WHERE, hop le)." -ForegroundColor Green }
 

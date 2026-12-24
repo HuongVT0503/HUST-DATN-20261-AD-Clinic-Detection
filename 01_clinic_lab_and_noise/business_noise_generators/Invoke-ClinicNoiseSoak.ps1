@@ -15,10 +15,10 @@
 
 param(
     [int]$Seed = 20225135,
-    [switch]$SkipITAdmin,     # bo qua IT admin neu tai khoan chua co quyen reset
+    [switch]$SkipITAdmin,     # bỏ qua IT admin nếu tài khoản chưa có quyền reset
     [switch]$SkipBackup,
-    [switch]$SkipMonitoring,  # bo qua health-check monitoring neu chua co tai khoan SVC_Monitoring
-    [switch]$SkipReport       # bo qua tra cuu le hop le cua SVC_HIS_Report (nhieu nen cho SC3-V4)
+    [switch]$SkipMonitoring,  # bỏ qua health-check monitoring nếu chưa có tài khoản SVC_Monitoring
+    [switch]$SkipReport       # bỏ qua tra cứu lẻ hợp lệ của SVC_HIS_Report (nhiễu nền cho SC3-V4)
 )
 
 $ErrorActionPreference = "Continue"
@@ -27,7 +27,7 @@ $machine = $env:COMPUTERNAME
 Write-Host "==== soak nhieu tren $machine (seed $Seed) ====" -ForegroundColor Cyan
 
 if ($machine -eq "WS01") {
-    # 1. Giao ca: nen 3 ca x 2 tuan -> 6 lan chay, 1 su co khoa tai khoan o ca dem tuan 2
+    # 1. Giao ca: nén 3 ca x 2 tuần -> 6 lần chạy, 1 sự cố khóa tài khoản ở ca đêm tuần 2
     foreach ($week in 1,2) {
         foreach ($shift in "Sang","Chieu","Dem") {
             $incident = ($week -eq 2 -and $shift -eq "Dem")
@@ -38,14 +38,14 @@ if ($machine -eq "WS01") {
     }
 
     # 2. Dong bo HIS duoi danh tinh CLINIC\SVC_HIS_Sync (4769 mang TargetUserName = SVC_HIS_Sync@CLINIC.LOCAL)
-    #    Start-Process -Credential = dang nhap interactive; Domain Users mac dinh duoc log on locally o may tram
+    #    Start-Process -Credential = đăng nhập interactive; Domain Users mặc định được log on locally ở máy trạm
     #    -WorkingDirectory: thu muc repo (SVC_HIS_Sync doc duoc), tranh loi "The directory name is invalid"
-    #    Output ghi ra C:\Users\Public de kiem tra sau (cua so an, khong thay loi tren man hinh)
+    #    Output ghi ra C:\Users\Public để kiểm tra sau (cửa sổ ẩn, không thấy lỗi trên màn hình)
     $syncScript = Join-Path $root "Invoke-HISXmlSync_QD130_QD4750.ps1"
     $secPass = ConvertTo-SecureString "Password123!" -AsPlainText -Force
     $cred    = New-Object System.Management.Automation.PSCredential("CLINIC\SVC_HIS_Sync", $secPass)
     $runs = @(
-        @{ Name = "chu ky le";  Args = @("-SyncCycles","80","-Seed","$Seed");                 Log = "C:\Users\Public\his_sync_cycles.log" },   # 80 chu ky: du mau nen de tinh nguong V3
+        @{ Name = "chu ky le";  Args = @("-SyncCycles","80","-Seed","$Seed");                 Log = "C:\Users\Public\his_sync_cycles.log" },   # 80 chu kỳ: đủ mẫu nền để tính ngưỡng V3
         @{ Name = "cuoi ngay";  Args = @("-SyncCycles","3","-Seed","$($Seed + 7)","-EndOfDayRun");   Log = "C:\Users\Public\his_sync_endofday.log" }
     )
     foreach ($r in $runs) {
@@ -64,8 +64,8 @@ if ($machine -eq "WS01") {
         }
     }
 
-    # 2b. SVC_HIS_Report tra cuu le, nhip thuong (thuoc baseline SC3). Cum bao cao chay rieng sau soak bang
-    #     Invoke-ReportBurstCluster.ps1 (guide 6.5). Khong ghi ground truth.
+    # 2b. SVC_HIS_Report tra cứu lẻ, nhịp thường (thuộc baseline SC3). Cụm báo cáo chạy riêng sau soak bằng
+    #     Invoke-ReportBurstCluster.ps1 (guide 6.5). Không ghi ground truth.
     if (-not $SkipReport) {
         $reportScript = Join-Path $root "Invoke-HISReportLookup_33205.ps1"
         $secPassR = ConvertTo-SecureString "Password123!" -AsPlainText -Force
@@ -85,8 +85,8 @@ if ($machine -eq "WS01") {
         }
     }
 
-    # 3. IT admin hop le (1644 nhay cam + 4724) - chay duoi danh tinh IT_Admin01, khong phai Administrator,
-    #    de 1644 nhay cam mang dung danh tinh IT (ngoai whitelist SC1-V4), tach bach voi nhieu/attacker.
+    # 3. IT admin hợp lệ (1644 nhạy cảm + 4724) - chạy dưới danh tính IT_Admin01, không phải Administrator,
+    #    để 1644 nhạy cảm mang đúng danh tính IT (ngoài whitelist SC1-V4), tách bạch với nhiễu/attacker.
     if (-not $SkipITAdmin) {
         Write-Host "`n--- Hoat dong quan tri IT hop le (1644 nhay cam + 4724) duoi IT_Admin01 ---" -ForegroundColor White
         $itScript = Join-Path $root "Invoke-ITAdminActivity_1644_4724.ps1"
@@ -106,9 +106,9 @@ if ($machine -eq "WS01") {
         Write-Host "`n[bo qua] IT admin (tai khoan chua co quyen reset)." -ForegroundColor DarkGray
     }
 
-    # 4. Monitoring health-check hop le duoi danh tinh CLINIC\SVC_Monitoring: xin ve cho 2 SQL instance moi chu ky.
-    #    Nen da-SPN cho nguong SC2-V3 (docs/METHODOLOGY.md muc 5). Khong ghi ground truth.
-    #    (Pha nay xin :1433 nen cung sinh FP cho SC2-V4 - xem README scenario_02.)
+    # 4. Monitoring health-check hợp lệ dưới danh tính CLINIC\SVC_Monitoring: xin vé cho 2 SQL instance mỗi chu kỳ.
+    #    Nền đa-SPN cho ngưỡng SC2-V3 (docs/METHODOLOGY.md mục 5). Không ghi ground truth.
+    #    (Pha này xin :1433 nên cũng sinh FP cho SC2-V4 - xem README scenario_02.)
     if (-not $SkipMonitoring) {
         Write-Host "`n--- Monitoring health-check 2 SQL instance duoi SVC_Monitoring (nen SC2-V3) ---" -ForegroundColor White
         $monScript = Join-Path $root "Invoke-MonitoringHealthCheck_4769.ps1"
@@ -129,7 +129,7 @@ if ($machine -eq "WS01") {
     }
 }
 elseif ($machine -eq "SRV02") {
-    # Backup dem chay tai may chu CSDL duoi admin hien tai (33205 BACKUP, khong can Kerberos).
+    # Backup đêm chạy tại máy chủ CSDL dưới admin hiện tại (33205 BACKUP, không cần Kerberos).
     if (-not $SkipBackup) {
         Write-Host "`n--- Backup dem (co su co roi chay lai) ---" -ForegroundColor White
         & (Join-Path $root "Invoke-SRV02BackupNoise_33205.ps1") -WithIncident -Seed $Seed

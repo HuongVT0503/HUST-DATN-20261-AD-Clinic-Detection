@@ -47,10 +47,7 @@ Quy ước: cảnh báo trong [START,END] một pha -> TP (hoặc FN nếu bỏ 
 
 ### 4.2. Cách publish dataset
 ```bash
-# 0) Khử nhận dạng trước khi công khai: ground_truth_sql.log chứa kết quả SELECT (dữ liệu bệnh án mẫu) ->
-#    không đóng gói .log thô, và không dựa vào anonymize_sensitive_emr_logs.py để làm sạch .log (script chỉ che
-#    giá trị dạng Cột='...' trong câu lệnh, không che đầu ra dạng bảng của SELECT). Chỉ phát hành
-#    ground_truth_sql.csv (do convert_sqlcmd_gt_log.py tách ra - chỉ còn timestamp,scenario,phase, không có kết quả).
+# 0) Không đóng gói ground_truth_sql.log, chỉ phát hành bản CSV đã tách (lý do: docs/METHODOLOGY.md mục 7).
 cd 04_evaluation_and_datasets/evtx_master_datasets
 python3 -I ../notebooks_and_scripts/convert_sqlcmd_gt_log.py ground_truth_sql.log ground_truth_sql.csv
 python3 -I ../notebooks_and_scripts/convert_sqlcmd_gt_log.py ground_truth_variant.log ground_truth_variant.csv --variant

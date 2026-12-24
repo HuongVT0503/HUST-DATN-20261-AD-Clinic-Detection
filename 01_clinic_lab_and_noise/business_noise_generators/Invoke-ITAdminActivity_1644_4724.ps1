@@ -13,15 +13,15 @@
 .NOTES
     Tham số tự quyết (tác giả chọn): số lần truy vấn, số lần reset, tài khoản IT.
     Yêu cầu: chạy dưới 1 tài khoản có quyền reset mật khẩu (GRP_IT_Admin hoặc CLINIC\Administrator).
-    Chạy từ WS01: cùng máy với HIS client, nên chỉ danh tính tách được IT với SVC_HIS_Sync
-    Nếu tài khoản không có quyền reset, phần 4724 bỏ qua, phần 1644 vẫn chạy
+    Chạy từ WS01: cùng máy với HIS client, nên chỉ danh tính tách được IT với SVC_HIS_Sync.
+    Reset lỗi thì script in lỗi và đếm số lần thành công, phần 1644 vẫn chạy. 4724 là log nền, không luật nào dùng.
 #>
 
 param(
-    [string]$AdminUser   = "IT_Admin01",         # tai khoan IT thuoc GRP_IT_Admin (sua theo lab)
+    [string]$AdminUser   = "IT_Admin01",         # tài khoản IT thuộc GRP_IT_Admin (sửa theo lab)
     [string]$DomainName  = "clinic.local",
-    [int]$QueryRounds    = 3,                      # so vong truy van LDAP nhay cam
-    [int]$ResetCount     = 2,                      # so lan reset mat khau nhan vien
+    [int]$QueryRounds    = 3,                      # số vòng truy vấn LDAP nhạy cảm
+    [int]$ResetCount     = 2,                      # số lần reset mật khẩu nhân viên
     [int]$Seed           = 20225135
 )
 
@@ -33,15 +33,15 @@ if ($env:USERNAME -and $AdminUser -and ($env:USERNAME -notlike "*$AdminUser*")) 
     Write-Warning "Script dang chay duoi '$env:USERNAME', khong phai $AdminUser. 1644 se mang danh tinh '$env:USERNAME'. Chay qua Invoke-ClinicNoiseSoak de co dung danh tinh IT_Admin01."
 }
 
-# 1. Truy van LDAP thuoc tinh nhay cam hop le (ra soat SPN, adminCount) -> 1644 khop selection_sensitive SC1-V4.
+# 1. Truy vấn LDAP thuộc tính nhạy cảm hợp lệ (rà soát SPN, adminCount) -> 1644 khớp selection_sensitive SC1-V4.
 for ($r = 1; $r -le $QueryRounds; $r++) {
-    # 1a. Ra soat tai khoan co SPN (kiem ke Kerberoastable) - viec bao mat hop le cua IT.
+    # 1a. Rà soát tài khoản có SPN (kiểm kê Kerberoastable) - việc bảo mật hợp lệ của IT.
     $s1 = [adsisearcher]"(&(objectCategory=user)(servicePrincipalName=*))"
     $s1.PageSize = 10
-    $res = $s1.FindAll(); $null = $res.Count; $res.Dispose()   # doc ket qua thi truy van moi duoc gui toi DC
+    $res = $s1.FindAll(); $null = $res.Count; $res.Dispose()   # đọc kết quả thì truy vấn mới được gửi tới DC
     Write-Host "   [vong $r] Ra soat tai khoan co servicePrincipalName (1644, selection_sensitive)." -ForegroundColor Yellow
 
-    # 1b. Ra soat tai khoan quyen cao (adminCount=1) - kiem ke dinh ky.
+    # 1b. Rà soát tài khoản quyền cao (adminCount=1) - kiểm kê định kỳ.
     $s2 = [adsisearcher]"(&(objectCategory=user)(adminCount=1))"
     $s2.PageSize = 10
     $res = $s2.FindAll(); $null = $res.Count; $res.Dispose()
@@ -50,18 +50,26 @@ for ($r = 1; $r -le $QueryRounds; $r++) {
     Start-Sleep -Milliseconds $rng.Next(1000, 3000)
 }
 
-# 2. Reset mat khau nhan vien quen mat khau -> Event 4724 tren DC (hoat dong IT dien hinh).
-#    Can quyen Reset Password. Dung Set-ADAccountPassword neu co module AD; neu khong, dung net user.
+# 2. Reset mật khẩu nhân viên quên mật khẩu -> Event 4724 trên DC (hoạt động IT điển hình).
+#    Cần quyền Reset Password. Dùng Set-ADAccountPassword nếu có module AD; nếu không, dùng net user.
+$okCount = 0
 $targets = @("YT_YTa005","LT_LeTan003","BS_BacSi012") | Select-Object -First $ResetCount
 foreach ($t in $targets) {
     $newPass = ConvertTo-SecureString "ResetTemp@2026!" -AsPlainText -Force
-    if (Get-Command Set-ADAccountPassword -ErrorAction SilentlyContinue) {
-        Set-ADAccountPassword -Identity $t -Reset -NewPassword $newPass -ErrorAction SilentlyContinue
-    } else {
-        net user $t "ResetTemp@2026!" /domain 2>$null | Out-Null
+    try {
+        if (Get-Command Set-ADAccountPassword -ErrorAction SilentlyContinue) {
+            Set-ADAccountPassword -Identity $t -Reset -NewPassword $newPass -ErrorAction Stop
+        } else {
+            $out = net user $t "ResetTemp@2026!" /domain 2>&1
+            if ($LASTEXITCODE -ne 0) { throw "net user tra ma $LASTEXITCODE - $out" }
+        }
+        $okCount++
+        Write-Host "   Reset mat khau cho $DomainName\$t (Event 4724 - IT ho tro nhan vien quen mat khau)." -ForegroundColor Green
+    } catch {
+        # Ghi ra stdout để vào log của Invoke-ClinicNoiseSoak (driver chỉ chuyển hướng stdout)
+        Write-Host "   [LOI] Khong reset duoc mat khau cho ${t}: $($_.Exception.Message)" -ForegroundColor Red
     }
-    Write-Host "   Reset mat khau cho $DomainName\$t (Event 4724 - IT ho tro nhan vien quen mat khau)." -ForegroundColor Green
     Start-Sleep -Milliseconds $rng.Next(800, 2000)
 }
 
-Write-Host "`n[+] Hoan tat mo phong hoat dong quan tri IT hop le!" -ForegroundColor Cyan
+Write-Host "`n[+] Hoan tat mo phong hoat dong quan tri IT hop le. Reset thanh cong $okCount/$($targets.Count) tai khoan." -ForegroundColor Cyan

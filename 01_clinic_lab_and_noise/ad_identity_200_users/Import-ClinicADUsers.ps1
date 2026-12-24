@@ -1,9 +1,7 @@
 ﻿<#
 .SYNOPSIS
     Import-ClinicADUsers.ps1
-    Khởi tạo 6 OUs, 5 Security Groups, tự động điền đủ 205 dòng CSV và nạp 205 định danh
-    (198 nhân sự nghiệp vụ + 7 tài khoản dịch vụ kỹ thuật)
-    nhân sự y tế + tài khoản dịch vụ SVC_HIS_Database, SVC_HIS_Sync vào miền clinic.local.
+    Tạo 6 OU, 5 Security Group, sinh CSV 205 định danh (198 nhân sự nghiệp vụ + 7 tài khoản dịch vụ) rồi nạp vào miền clinic.local.
 .NOTES
     Dựa trên service account gắn SPN của GOAD-Light (castelblack/mssql_svc), đổi tên sang ngữ cảnh y tế.
     Xem docs/customized_goad_light/keep.md.
@@ -65,7 +63,7 @@ if ($ExistingRows.Count -lt 205) {
     Write-Host "[*] Đang tự động sinh danh mục chuẩn 205 định danh nhân sự vào $CsvPath..." -ForegroundColor Yellow
     $StaffList = New-Object System.Collections.Generic.List[PSObject]
 
-    # 2.1. 2 Tài khoản Dịch vụ (Service Accounts) cho 3 kịch bản
+    # 2.1. Ba tài khoản dịch vụ chính cho 3 kịch bản
     $StaffList.Add([PSCustomObject]@{
         SamAccountName="SVC_HIS_Database"; GivenName="SVC"; Surname="HIS_Database"; DisplayName="HIS SQL Server Database Service";
         Title="Service Account"; Department="He Thong HIS"; OU="ServiceAccounts"; Group="GRP_HIS_Services";
@@ -78,9 +76,9 @@ if ($ExistingRows.Count -lt 205) {
         Password="Password123!"; IsServiceAccount="TRUE"; SPN="";
         Description="Tai khoan dong bo XML BHYT QD130/QD4750 len cong BHXH"
     })
-    # Tai khoan monitoring hop le: client dinh ky health-check 2 SQL instance (:1433/:1434) -> baseline SC2-V3 co
-    #   client da-SPN that (2 SPN). Khong co SPN rieng (chi di xin ve), khong phai muc tieu kerberoast.
-    #   Vai tro N=3, seed_1/seed_2: docs/METHODOLOGY.md §5.
+    # Tài khoản monitoring hợp lệ: client định kỳ health-check 2 SQL instance (:1433/:1434) -> baseline SC2-V3 có
+    #   client đa-SPN thật (2 SPN). Không có SPN riêng (chỉ đi xin vé), không phải mục tiêu kerberoast.
+    #   Vai trò N=3, seed_1/seed_2: docs/METHODOLOGY.md §5.
     $StaffList.Add([PSCustomObject]@{
         SamAccountName="SVC_Monitoring"; GivenName="SVC"; Surname="Monitoring"; DisplayName="SQL Health Monitoring Service";
         Title="Service Account"; Department="To CNTT & An Ninh"; OU="ServiceAccounts"; Group="GRP_HIS_Services";
@@ -88,8 +86,8 @@ if ($ExistingRows.Count -lt 205) {
         Description="Tai khoan giam sat suc khoe 2 SQL instance (health-check dinh ky) - client hop le da-dich-vu"
     })
 
-    # 2.1b. 4 tai khoan dich vu co SPN khac (dich vu y te thuc te) -> muc tieu cho pha kerberoast sweep (SC2-2D).
-    #       Co nhieu SPN rieng biet thi 1 client quet nhieu SPN moi phan biet duoc voi HIS (chi xin 1 SPN) -> SC2-V3 value_count.
+    # 2.1b. 4 tài khoản dịch vụ có SPN khác (dịch vụ y tế thực tế) -> mục tiêu cho pha kerberoast sweep (SC2-2D).
+    #       Có nhiều SPN riêng biệt thì 1 client quét nhiều SPN mới phân biệt được với HIS (chỉ xin 1 SPN) -> SC2-V3 value_count.
     $SpnServices = @(
         @{ Sam="SVC_PACS_Imaging"; Spn="HTTP/pacs.clinic.local";          Dep="He Thong PACS";    Desc="Dich vu PACS luu tru hinh anh chan doan" },
         @{ Sam="SVC_LIS_Lab";      Spn="HTTP/lis.clinic.local";           Dep="He Thong LIS";     Desc="Dich vu LIS quan ly ket qua xet nghiem" },
@@ -214,10 +212,7 @@ Set-ADUser -Identity "SVC_HIS_Database" -Replace @{adminCount=1}
 }
 
 # 4.4. SVC_LIS_Lab = tài khoản dịch vụ legacy chỉ hỗ trợ RC4 -> đích của pha SC2-2A (default/loud).
-#      Vì tài khoản chỉ RC4, KDC buộc cấp vé RC4 (0x17) kể cả khi client xin bằng .NET native (không cần Rubeus).
-#      Đây là cấu hình legacy có thật ở phòng khám (dịch vụ cũ chưa nâng AES), đúng rủi ro mà CVE-2026-20833
-#      và luật SC2-V1 (lọc 0x17) nhắm tới. Không đưa SVC_LIS_Lab vào danh sách sweep SC2-2D: vé 0x17 của nó
-#      sẽ bị V1 bắt, làm bẩn lập luận "2D vượt qua V1".
+#      KDC buộc cấp vé RC4 (0x17). Lý do chọn và vì sao không có trong sweep 2D: README.md của scenario_02.
 Set-ADUser -Identity "SVC_LIS_Lab" -KerberosEncryptionType RC4 -ErrorAction SilentlyContinue
 
 Write-Host "[+] Hoàn tất nạp $ImportedCount định danh mới! Tổng số AD Users hiện tại: $((Get-ADUser -Filter *).Count)" -ForegroundColor Green

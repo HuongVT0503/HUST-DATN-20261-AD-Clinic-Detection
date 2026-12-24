@@ -15,7 +15,7 @@ Căn cứ pháp lý và đặc tả kỹ thuật cho nhánh bảo vệ toàn v�
 | Căn cứ | Luật Khám bệnh, chữa bệnh năm 2023 |
 | Thay thế | Thông tư 46/2018/TT-BYT (và một số quy định liên quan về bệnh án điện tử tại Thông tư 54/2017/TT-BYT) |
 
-Lộ trình triển khai (Điều 5) chia làm hai nhóm:
+Lộ trình triển khai (Điều 4 khoản 2) chia làm hai nhóm:
 
 - Các bệnh viện: hoàn thành triển khai hồ sơ bệnh án điện tử chậm nhất 30/09/2025.
 - Các cơ sở khám chữa bệnh khác có điều trị nội trú, điều trị ban ngày hoặc ngoại trú (gồm phòng khám đa khoa): hoàn thành chậm nhất 31/12/2026.
@@ -43,31 +43,32 @@ Bảng `HoSoBenhAn` phản ánh cấu trúc bệnh án điện tử: các trư�
 - Database Audit Specification giám sát SELECT, INSERT, UPDATE, DELETE trên bảng `HoSoBenhAn` và nhóm sự kiện thay đổi trạng thái kiểm toán.
 - Mọi lần bật `xp_cmdshell` qua `sp_configure` sinh Event ID 15457 trong Application Log.
 
-## 3.3. hướng leo thang cho Kịch bản 3
+### 3.3. Hướng leo thang cho Kịch bản 3
 
-Kịch bản 3 cần một mốc hành vi sinh Event ID 33205 role-change để luật V4 bắt. Từ quyền local admin trên SRV02, đưa SQL về single-user mode để đạt sysadmin rồi
-ghi quyền vĩnh viễn (ALTER SERVER ROLE sysadmin ADD MEMBER). -> chỉ dùng công cụ sẵn có của Windows/SQL (không tải hacktool ngoài), và sinh đúng một ban ghi 33205 role-change rõ ràng. 
+Kịch bản 3 cần một mốc hành vi sinh 33205 đổi role để luật V4 bắt. Từ quyền local admin trên SRV02, kẻ tấn công đưa SQL về single-user
+mode để có quyền sysadmin, rồi ghi quyền vĩnh viễn bằng `ALTER SERVER ROLE sysadmin ADD MEMBER`. Cách này chỉ dùng công cụ có sẵn của
+Windows/SQL và sinh đúng một bản ghi 33205 đổi role.
 Nguồn: Microsoft Learn "Connect to SQL Server When System Administrators Are Locked Out".
 
-Ghi chú phạm vi: đồ án là detection engineering, telemetry cần bắt là các hành vi sau khi kẻ tấn công đã đạt sysadmin. Quyển mô hình hóa theo đúng hướng leo thang ở trên: `SVC_HIS_Database` **không** được cấp sẵn sysadmin (chỉ có quyền ở mức database để HIS chạy), nên kẻ tấn công phải leo quyền qua single-user mode rồi mới `ALTER SERVER ROLE sysadmin ADD MEMBER`. Không dùng lối tắt "tài khoản dịch vụ bị cấp dư sẵn sysadmin" — vì thực tế cấu hình HIS không cấp dư như vậy, và chính bước leo quyền mới sinh mốc 33205 role-change để V4 bắt.
+Ghi chú phạm vi: `SVC_HIS_Database` không được cấp sẵn sysadmin, chỉ có quyền ở mức database để HIS chạy, nên kẻ tấn công phải leo quyền
+như trên. Nếu cấp dư sẵn sysadmin thì sẽ không có mốc đổi role để đo.
 
 ## 4. Chốt chặn trong luật V4
 
-Thông tư 13/2025 thể hiện trong Detection Engineering, thể hiện trong luật
-`sc3_v4_his_emr_tampering_critical_tt13.yml`:
+Yêu cầu của Thông tư 13/2025 được đưa vào luật `sc3_v4_his_emr_tampering_critical_tt13.yml`:
 
 | Hành vi trên CSDL bệnh án (`SRV02`) | Tính chất theo TT13 | Dấu vết bất biến | Logic luật V4 |
 | --- | --- | --- | --- |
 | HIS đọc ghi bệnh án định kỳ và đồng bộ XML BHYT | Hợp pháp (đúng tài khoản dịch vụ của phần mềm HIS) | Event ID 33205 action SELECT hoặc INSERT từ `SVC_HIS_Sync` (HIS client ở máy trạm `WS01`) | Loại trừ theo ngữ cảnh để giảm cảnh báo giả |
 | SELECT bảng `HoSoBenhAn` ngoài hai trường hợp hợp lệ của HIS | Vi phạm phân quyền truy cập bệnh án | 33205 action SELECT. Người rà soát đối chiếu thủ công với 4769 (vé TGS tới `SVC_HIS_Database`) theo Playbook, không có luật tương quan tự động | Cảnh báo, chỉ miễn trừ `SVC_HIS_Sync` và `SVC_HIS_Report` khi tra cứu một hồ sơ |
-| DELETE, DROP, TRUNCATE hoặc UPDATE trái phép bệnh án đã ký số | Cấm tuyệt đối (bệnh án phải lưu trữ nhiều năm) | 33205 action DELETE, hoặc statement chứa DELETE FROM HoSoBenhAn, DROP TABLE | Chốt chặn, không whitelist cho bất kỳ ai kể cả `SVC_HIS_Sync` hay `sa`, bắn CRITICAL |
+| UPDATE, DELETE, DROP, TRUNCATE trên bảng `HoSoBenhAn` | Bệnh án đã ký không được sửa hay xóa trái phép. 33205 không cho biết hồ sơ đã ký hay chưa nên báo mọi lệnh | 33205 action UPDATE, DELETE hoặc statement có DROP/TRUNCATE và tên bảng | Không whitelist cho bất kỳ ai kể cả `SVC_HIS_Sync` hay `sa`, bắn CRITICAL. Nhánh UPDATE/DROP/TRUNCATE là chốt chặn tuân thủ (defensive hardening) chưa kích hoạt trong lab nên không đóng góp TP/FP. Nếu HIS lưu chung hồ sơ nháp và đã ký trong cùng bảng, 33205 không phân biệt trạng thái từng dòng — chặn sửa hồ sơ đã ký phải giải quyết ở tầng CSDL: chặn bằng tách bảng hoặc `TRIGGER`; phát hiện bằng SQL Ledger (updatable lưu vết, append-only chặn hẳn) |
 | Tắt Audit (ALTER SERVER AUDIT STATE OFF) hoặc bật `xp_cmdshell` | Cấm tuyệt đối (phá hủy lưu vết) | 33205 action đổi trạng thái Audit, và 15457 (xp_cmdshell 0 sang 1) | Chốt chặn, bắn CRITICAL tức thì |
 
 Lưu ý: tỷ lệ giảm cảnh báo giả ở hàng whitelist sẽ điền sau replay.
 
 ## 5. Nguồn tra cứu
 
-- Thông tư 13/2025/TT-BYT (TVPL): https://thuvienphapluat.vn/van-ban/the-thao-y-te/Thong-tu-13-2025-TT-BYT-huong-dan-trien-khai-ho-so-benh-an-dien-tu-660809.aspx
+- Thông tư 13/2025/TT-BYT (TVPL): https://thuvienphapluat.vn/van-ban/The-thao-Y-te/Thong-tu-13-2025-TT-BYT-huong-dan-trien-khai-ho-so-benh-an-dien-tu-660113.aspx
 - Bản phân tích (LuatVietnam): https://luatvietnam.vn/y-te/thong-tu-13-2025-tt-byt-huong-dan-trien-khai-ho-so-benh-an-dien-tu-tu-bo-y-te-402396-d1.html
 
 ## 6. Trích dẫn (IEEE)

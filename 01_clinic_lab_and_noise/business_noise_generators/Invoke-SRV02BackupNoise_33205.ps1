@@ -10,21 +10,21 @@
 .NOTES
     Tham số tự quyết (tác giả chọn): số lần backup, có/không sự cố.
     Yêu cầu: chạy trên SRV02, dưới tài khoản có quyền BACKUP DATABASE (ví dụ SVC_HIS_Database hoặc admin).
-    Thu muc backup: C:\SQLBackup (tao truoc). Audit spec phai co BACKUP_RESTORE_GROUP (Configure_SQL_Server_Audit_33205.sql muc 3).
+    Thư mục backup: C:\SQLBackup (tạo trước). Audit spec phải có BACKUP_RESTORE_GROUP (Configure_SQL_Server_Audit_33205.sql mục 3).
 #>
 
 param(
     [string]$TargetServer = "SRV02.clinic.local",
     [string]$Database     = "HIS_ClinicDB",
     [string]$BackupDir    = "C:\SQLBackup",
-    [switch]$WithIncident,                     # bat: 1 lan backup loi roi chay lai
-    [int]$Seed = 1                             # seed_1 vs seed_2 -> so backup phu khac nhau (bien thien nen 33205 chung)
+    [switch]$WithIncident,                     # bật: 1 lần backup lỗi rồi chạy lại
+    [int]$Seed = 1                             # seed_1 vs seed_2 -> số backup phụ khác nhau (biến thiên nền 33205 chung)
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-# -Seed bien thien so lan backup phu -> nen 33205 BACKUP (base-rate) khac nhau giua seed_1/seed_2.
-# 33205 do BACKUP thuoc BACKUP_RESTORE_GROUP (khong phai action_id='SL' tren HoSoBenhAn) nen khong la dau vao SC3-V3;
-#   y nghia: tao nen 33205 lon minh hoa base-rate fallacy. Chi tiet base-rate: docs/METHODOLOGY.md.
+# -Seed biến thiên số lần backup phụ -> nền 33205 BACKUP (base-rate) khác nhau giữa seed_1/seed_2.
+# 33205 do BACKUP thuộc BACKUP_RESTORE_GROUP (không phải action_id='SL' trên HoSoBenhAn) nên không là đầu vào SC3-V3;
+#   ý nghĩa: tạo nền 33205 lớn minh họa base-rate fallacy. Chi tiết base-rate: docs/METHODOLOGY.md.
 $rng = [System.Random]::new($Seed)
 $ExtraBackups = $rng.Next(0, 3)               # 0..2 backup ad-hoc them (ví dụ backup log/phan vung) tuy seed
 Write-Host "[*] Mo phong backup CSDL benh an dem (33205 BACKUP_RESTORE), Seed=$Seed, +$ExtraBackups backup phu..." -ForegroundColor Cyan
@@ -32,7 +32,7 @@ Write-Host "[*] Mo phong backup CSDL benh an dem (33205 BACKUP_RESTORE), Seed=$S
 if (-not (Test-Path $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null }
 $SqlConn = "tcp:$TargetServer,1433"
 
-# 1. Neu bat su co: backup vao duong dan hong -> that bai (sinh 33205 BACKUP that bai + loi).
+# 1. Nếu bật sự cố: backup vào đường dẫn hỏng -> thất bại (sinh 33205 BACKUP thất bại + lỗi).
 if ($WithIncident) {
     $BadPath = "Z:\KhongTonTai\his_fail.bak"
     $qFail = "BACKUP DATABASE [$Database] TO DISK = N'$BadPath' WITH INIT;"
@@ -41,13 +41,13 @@ if ($WithIncident) {
     Start-Sleep -Seconds 2
 }
 
-# 2. Backup thanh cong vao duong dan dung (33205 BACKUP hop le).
+# 2. Backup thành công vào đường dẫn đúng (33205 BACKUP hợp lệ).
 $OutBak = Join-Path $BackupDir ("{0}_{1:yyyyMMdd_HHmmss}.bak" -f $Database, (Get-Date))
 $qOk = "BACKUP DATABASE [$Database] TO DISK = N'$OutBak' WITH INIT, STATS = 10;"
 sqlcmd -S $SqlConn -E -C -Q $qOk 2>$null | Out-Null
 Write-Host "   Backup thanh cong -> $OutBak (Event 33205 BACKUP hop le)." -ForegroundColor Green
 
-# 3. Backup phu ad-hoc (so luong tuy Seed) -> nen 33205 bien thien giua cac seed.
+# 3. Backup phụ ad-hoc (số lượng tùy Seed) -> nền 33205 biến thiên giữa các seed.
 for ($i = 1; $i -le $ExtraBackups; $i++) {
     Start-Sleep -Seconds $rng.Next(1, 5)
     $OutExtra = Join-Path $BackupDir ("{0}_adhoc{1}_{2:yyyyMMdd_HHmmss}.bak" -f $Database, $i, (Get-Date))

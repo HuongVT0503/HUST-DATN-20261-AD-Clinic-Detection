@@ -32,9 +32,7 @@ def main():
     if not os.path.exists(args.metrics):
         sys.exit(f"[!] Khong thay {args.metrics}. Chay calculate_confusion_matrix.py truoc.")
     df = pd.read_csv(args.metrics)
-    # Truc recall cua bieu do PR = phase_recall_lt_rate (so pha V1-evasive bat duoc / tong pha V1-evasive).
-    # Khong dung detection_rate muc ho kich ban (V1 bat 3 pha thuong -> 1.0 du bo lot moi pha evasive) va cung
-    # khong dung DR_LT_rate (chi 4 muc 0/3..3/3 -> cac phien ban de chong len x=1.0, che mat khac biet that).
+    # Truc recall = phase_recall_lt_rate (so pha lan tranh bat duoc / tong pha lan tranh). Ly do chon: docs/METHODOLOGY.md muc 2.
     for c in ("rule_version", "precision", "phase_recall_lt_rate", "FP"):
         if c not in df.columns:
             sys.exit(f"[!] {args.metrics} thieu cot '{c}'. Chay lai calculate_confusion_matrix.py ban moi.")
@@ -50,8 +48,7 @@ def main():
     os.makedirs(args.outdir, exist_ok=True)
 
     # --- Bieu do 1: Precision - phase-level recall (ban lan tranh) ---
-    # 4 phien ban (+ hang to hop neu co) la cac mo hinh do rieng -> scatter, khong noi duong:
-    # duong noi tren do thi khoa hoc ham y thu tu tuyen tinh / quy dao toi uu, sai ban chat "do rieng".
+    # Scatter, khong noi duong (ly do: docs/METHODOLOGY.md muc 2).
     df["y"] = df["precision"].fillna(0)   # 0 canh bao: Precision khong xac dinh -> diem rong o y=0
     fig, ax = plt.subplots(figsize=(7, 5.5))
     for (x, y), g in df.groupby(["phase_recall_lt_rate", "y"]):

@@ -1,23 +1,23 @@
-bang;muc;query
-nguon_log;DC01 Security;winlog.computer_name:DC01.clinic.local AND winlog.channel:Security
-nguon_log;DC01 Directory Service;winlog.computer_name:DC01.clinic.local AND winlog.channel:"Directory Service"
-nguon_log;DC01 Sysmon;winlog.computer_name:DC01.clinic.local AND winlog.channel:"Microsoft-Windows-Sysmon/Operational"
-nguon_log;SRV02 Application;winlog.computer_name:SRV02.clinic.local AND winlog.channel:Application
-nguon_log;SRV02 Security;winlog.computer_name:SRV02.clinic.local AND winlog.channel:Security
-nguon_log;SRV02 Sysmon;winlog.computer_name:SRV02.clinic.local AND winlog.channel:"Microsoft-Windows-Sysmon/Operational"
-nguon_log;WS01 Security;winlog.computer_name:WS01.clinic.local AND winlog.channel:Security
-nguon_log;WS01 Sysmon;winlog.computer_name:WS01.clinic.local AND winlog.channel:"Microsoft-Windows-Sysmon/Operational"
-nguon_log;WS01 PowerShell 4104;winlog.computer_name:WS01.clinic.local AND winlog.channel:"Microsoft-Windows-PowerShell/Operational"
-telemetry;SC1: 1644 có bộ lọc SPN từ WS01;event.code:1644 AND source.ip:172.31.10.30 AND winlog.event_data.SearchFilter_lc:*serviceprincipalname*
-telemetry;SC2: 4769 tới SVC_HIS_Database;event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database
-telemetry;SC2-2A: vé 0x17 tới SVC_LIS_Lab (tài khoản legacy chỉ RC4) từ tài khoản bị chiếm;event.code:4769 AND winlog.event_data.ServiceName:SVC_LIS_Lab AND winlog.event_data.TicketEncryptionType:0x17 AND winlog.event_data.TargetUserName:BS_BacSi001*
-telemetry;SC2-2B: vé 0x12 tới SVC_HIS_Database từ tài khoản bị chiếm (phải lọc TargetUserName, nếu không gộp cả vé hợp lệ của SVC_HIS_Sync);event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database AND winlog.event_data.TicketEncryptionType:0x12 AND winlog.event_data.TargetUserName:BS_BacSi001*
-telemetry;SC2-2D: 4769 sweep nhiều SPN từ tài khoản bị chiếm (lọc TargetUserName kẻ tấn công; không lọc theo IP WS01 vì SVC_Monitoring/SVC_HIS_Sync cũng chạy trên WS01);event.code:4769 AND winlog.event_data.ServiceName:(SVC_PACS_Imaging OR SVC_HIS_Database OR SVC_HIS_Report OR SVC_Backup_SQL) AND winlog.event_data.TargetUserName:BS_BacSi001*
-telemetry;SC2 nền: monitoring hợp lệ xin vé 2 SQL instance;event.code:4769 AND winlog.event_data.TargetUserName:SVC_Monitoring*
-telemetry;HIS: 4769 hợp lệ của SVC_HIS_Sync;event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database AND winlog.event_data.TargetUserName:SVC_HIS_Sync* AND source.ip:172.31.10.30
-telemetry;HIS: 33205 SELECT bệnh án của SVC_HIS_Sync;event.code:33205 AND winlog.event_data.action_id:SL AND winlog.event_data.object_name:HoSoBenhAn AND winlog.event_data.server_principal_name:*SVC_HIS_Sync*
-telemetry;HIS: 33205 tra cứu lẻ của SVC_HIS_Report (nền hợp lệ cho SC3-V4; cụm báo cáo có thể đẩy SC3-V3 FP);event.code:33205 AND winlog.event_data.action_id:SL AND winlog.event_data.object_name:HoSoBenhAn AND winlog.event_data.server_principal_name:*SVC_HIS_Report*
-telemetry;SC3: 33205 đổi server role;event.code:33205 AND winlog.event_data.statement_lc:*alter*server*role*
-telemetry;SC3: 33205 xóa bệnh án;event.code:33205 AND winlog.event_data.statement_lc:*delete*from*
-telemetry;SC3: 33205 tắt audit;event.code:33205 AND winlog.event_data.statement_lc:*state*off*
-telemetry;SC3: 15457 xp_cmdshell;event.code:15457 AND winlog.event_data.param1:*xp_cmdshell*
+bang;muc;giai_thich;query
+nguon_log;DC01 Security;;winlog.computer_name:DC01.clinic.local AND winlog.channel:Security
+nguon_log;DC01 Directory Service;;winlog.computer_name:DC01.clinic.local AND winlog.channel:"Directory Service"
+nguon_log;DC01 Sysmon;;winlog.computer_name:DC01.clinic.local AND winlog.channel:"Microsoft-Windows-Sysmon/Operational"
+nguon_log;SRV02 Application;;winlog.computer_name:SRV02.clinic.local AND winlog.channel:Application
+nguon_log;SRV02 Security;;winlog.computer_name:SRV02.clinic.local AND winlog.channel:Security
+nguon_log;SRV02 Sysmon;;winlog.computer_name:SRV02.clinic.local AND winlog.channel:"Microsoft-Windows-Sysmon/Operational"
+nguon_log;WS01 Security;;winlog.computer_name:WS01.clinic.local AND winlog.channel:Security
+nguon_log;WS01 Sysmon;;winlog.computer_name:WS01.clinic.local AND winlog.channel:"Microsoft-Windows-Sysmon/Operational"
+nguon_log;WS01 PowerShell 4104;;winlog.computer_name:WS01.clinic.local AND winlog.channel:"Microsoft-Windows-PowerShell/Operational"
+telemetry;SC1: 1644 có bộ lọc SPN từ WS01;;event.code:1644 AND source.ip:172.31.10.30 AND winlog.event_data.SearchFilter_lc:*serviceprincipalname*
+telemetry;SC2: 4769 tới SVC_HIS_Database;;event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database
+telemetry;SC2-2A: vé 0x17 tới SVC_LIS_Lab;chỉ tính tài khoản bị chiếm;event.code:4769 AND winlog.event_data.ServiceName:SVC_LIS_Lab AND winlog.event_data.TicketEncryptionType:0x17 AND winlog.event_data.TargetUserName:BS_BacSi001*
+telemetry;SC2-2B: vé 0x12 tới SVC_HIS_Database;lọc TargetUserName để không gộp vé hợp lệ của SVC_HIS_Sync;event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database AND winlog.event_data.TicketEncryptionType:0x12 AND winlog.event_data.TargetUserName:BS_BacSi001*
+telemetry;SC2-2D: 4769 sweep nhiều SPN;lọc TargetUserName vì SVC_Monitoring và SVC_HIS_Sync cũng chạy trên WS01;event.code:4769 AND winlog.event_data.ServiceName:(SVC_PACS_Imaging OR SVC_HIS_Database OR SVC_HIS_Report OR SVC_Backup_SQL) AND winlog.event_data.TargetUserName:BS_BacSi001*
+telemetry;SC2 nền: monitoring hợp lệ xin vé 2 SQL instance;;event.code:4769 AND winlog.event_data.TargetUserName:SVC_Monitoring*
+telemetry;HIS: 4769 hợp lệ của SVC_HIS_Sync;;event.code:4769 AND winlog.event_data.ServiceName:SVC_HIS_Database AND winlog.event_data.TargetUserName:SVC_HIS_Sync* AND source.ip:172.31.10.30
+telemetry;HIS: 33205 SELECT bệnh án của SVC_HIS_Sync;;event.code:33205 AND winlog.event_data.action_id:SL AND winlog.event_data.object_name:HoSoBenhAn AND winlog.event_data.server_principal_name:*SVC_HIS_Sync*
+telemetry;HIS: 33205 tra cứu lẻ của SVC_HIS_Report;gồm cụm báo cáo và P4C;event.code:33205 AND winlog.event_data.action_id:SL AND winlog.event_data.object_name:HoSoBenhAn AND winlog.event_data.server_principal_name:*SVC_HIS_Report*
+telemetry;SC3: 33205 thêm thành viên vào role;;event.code:33205 AND winlog.event_data.statement_lc:*role*member*
+telemetry;SC3: 33205 xóa bệnh án;;event.code:33205 AND winlog.event_data.statement_lc:*delete*from*
+telemetry;SC3: 33205 tắt audit;;event.code:33205 AND winlog.event_data.statement_lc:*state*off*
+telemetry;SC3: 15457 xp_cmdshell;;event.code:15457 AND winlog.event_data.param1:*xp_cmdshell*

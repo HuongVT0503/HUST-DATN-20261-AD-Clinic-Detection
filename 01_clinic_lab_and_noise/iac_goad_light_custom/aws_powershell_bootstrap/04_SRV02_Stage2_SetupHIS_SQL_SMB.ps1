@@ -41,10 +41,10 @@ powershell.exe -ExecutionPolicy Bypass -File $SmbScript
 #    Gói choco chỉ nhận /ConfigurationFile: (bỏ qua /INSTANCENAME...) -> phải dùng file .ini, không có thì nó cài mặc định instance SQLEXPRESS.
 New-Item -Path "C:\Tools" -ItemType Directory -Force | Out-Null
 $SqlIni = "C:\Tools\sql_default_instance.ini"
-# SAPWD dat manh de sa khong thanh backdoor "sa yeu"; khong kich ban/nhieu nao dung sa (tat ca Windows auth -E).
-# Luu y: khong viet comment trong here-string ben duoi. Noi dung here-string se ghi nguyen van ra file .ini;
-#        SQL Server config dung ';' lam dau comment, nen '#' (hoac bat ky chu thich nao) tren dong SAPWD se bi
-#        tinh la mot phan gia tri mat khau -> cai dat that bai.
+# SAPWD đặt mạnh để sa không thành backdoor "sa yếu"; không kịch bản/nhiễu nào dùng sa (tất cả Windows auth -E).
+# Lưu ý: không viết comment trong here-string bên dưới. Nội dung here-string sẽ ghi nguyên văn ra file .ini;
+#        SQL Server config dùng ';' làm dấu comment, nên '#' (hoặc bất kỳ chú thích nào) trên dòng SAPWD sẽ bị
+#        tính là một phần giá trị mật khẩu -> cài đặt thất bại.
 @"
 [OPTIONS]
 ACTION="Install"

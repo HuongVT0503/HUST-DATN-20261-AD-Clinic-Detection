@@ -2,16 +2,12 @@
 .SYNOPSIS
     attack_rc4_downgrade_0x17.ps1
     Kich ban 2A (DEFAULT / loud): Kerberoasting lay ve RC4-HMAC (0x17) nham vao tai khoan dich vu
-    Legacy chi ho tro RC4 (SVC_LIS_Lab, SPN HTTP/lis.clinic.local). Sinh Event ID 4769 voi
+    legacy chi ho tro RC4 (SVC_LIS_Lab, SPN HTTP/lis.clinic.local). Sinh Event ID 4769 voi
     TicketEncryptionType = 0x17 -> V1 (SC2-V1) bat.
 .NOTES
-    Lab co lap. MITRE: T1558.003. Chay trong ngu canh tai khoan da chiem (ví dụ BS_BacSi001 @ WS01).
+    Lab co lap. MITRE: T1558.003. Chay trong ngu canh tai khoan da chiem (vi du BS_BacSi001 @ WS01).
 
-    Vi sao khong dung Rubeus /tgtdeleg nua: log that (thu 15/12) cho thay /tgtdeleg nham mot tai khoan
-    da bat AES tra ve ve 0x12 (AES) chu khong phai 0x17 tren DC Windows Server 2022 -> V1 (loc 0x17) khong bat.
-    Thay vao do 2A nham tai khoan legacy chi RC4: KDC buoc cap ve RC4 (0x17) ngay ca khi xin bang .NET native
-    (KerberosRequestorSecurityToken), nen khong can tool ngoai. Day la cau hinh legacy co that o phong kham
-    (dich vu cu chua nang AES), dung rui ro ma CVE-2026-20833 va luat SC2-V1 nham toi.
+    Tai khoan dich chi co RC4 nen KDC cap ve 0x17 ke ca khi xin bang .NET native, khong can tool ngoai.
     Cau hinh RC4-only: Import-ClinicADUsers.ps1 muc 4.4. Chi tiet: README.md + docs/PROVENANCE_detection_rules.md.
 #>
 

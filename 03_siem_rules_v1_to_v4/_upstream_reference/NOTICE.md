@@ -14,8 +14,8 @@ Các file trong thư mục này thuộc về tác giả/nguồn gốc dưới đ
 - id: 496a0e47-0a33-4dca-b009-9e6ca3591f39
 - License: DRL 1.1
 
-## Nhanh setspn trong sc1_v1 (ngoai rule BloodHound goc)
-- Nhanh `setspn -Q` trong sc1_v1 KHONG thuoc rule BloodHound goc o tren; tham chieu rule SigmaHQ
+## Nhánh setspn trong sc1_v1 (ngoài rule BloodHound gốc)
+- Nhánh `setspn -Q` trong sc1_v1 không thuộc rule BloodHound gốc ở trên; tham chiếu rule SigmaHQ
   "Potential SPN Enumeration Via Setspn.EXE" (id b2b8de0a-a0b5-4a59-8070-6b0a95f18da8, DRL 1.1).
   https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_creation/proc_creation_win_setspn_spn_enumeration.yml
 
@@ -25,9 +25,9 @@ Các file trong thư mục này thuộc về tác giả/nguồn gốc dưới đ
 - id: d33aac9f-030c-4830-8701-0c2dd75bb6cb
 - License: Apache License 2.0
 
-## KHÔNG kèm trong repo (chỉ tham chiếu)
+## Không kèm trong repo (chỉ tham chiếu)
 - Elastic "Execution via MSSQL xp_cmdshell Stored Procedure"
   - https://www.elastic.co/guide/en/security/current/execution-via-mssql-xp-cmdshell-stored-procedure.html
   - License: Elastic License v2 — không được redistribute, chỉ dẫn link.
 
-- Luat EP-PS-4104 (PowerShell Script Block Logging): tu viet, dua tren SigmaHQ category `ps_script` va cac tu khoa phat hien recon/kerberoast pho bien (DRL-1.1). Khong sao chep nguyen van rule upstream nao.
+- Luật EP-PS-4104 (PowerShell Script Block Logging): tự viết, dựa trên SigmaHQ category `ps_script` và các từ khóa phát hiện recon/kerberoast phổ biến (DRL-1.1). Không sao chép nguyên văn rule upstream nào.

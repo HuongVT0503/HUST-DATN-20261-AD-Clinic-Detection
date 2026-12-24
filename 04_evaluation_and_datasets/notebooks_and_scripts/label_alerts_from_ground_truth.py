@@ -119,7 +119,9 @@ def apply_threshold(alerts, time_col, group_col, n, window, quiet=False, distinc
                 if distinct_col:
                     seen, trig = set(), j - 1
                     for k in range(i, j):
-                        seen.add(g.iloc[k][distinct_col])
+                        v = g.iloc[k][distinct_col]
+                        if pd.notna(v):              # nunique() o tren cung bo qua o trong
+                            seen.add(v)
                         if len(seen) >= n:
                             trig = k
                             break

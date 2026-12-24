@@ -30,8 +30,8 @@ Register-ScheduledTask -TaskName "ClinicLab_DoctorShiftChange_Noise" `
                        
 
 
-# Task sync phai chay tren may tram (WS01): ket noi WS01 -> SRV02 moi di Kerberos (sinh 4769 hop le).
-# Chay tren SRV02 la loopback -> NTLM/shared memory, khong co 4769.
+# Task sync phải chạy trên máy trạm (WS01): kết nối WS01 -> SRV02 mới đi Kerberos (sinh 4769 hợp lệ).
+# Chạy trên SRV02 là loopback -> NTLM/shared memory, không có 4769.
 if ($env:COMPUTERNAME -ne "WS01") {
     Write-Warning "Task HIS Sync phai dang ky tren WS01, khong phai $env:COMPUTERNAME. Bo qua task sync o may nay."
     return
@@ -55,10 +55,10 @@ Register-ScheduledTask -TaskName "ClinicLab_HIS_XML_BHYT_Sync_Noise" `
                        -Description "Mo phong dong bo XML BHYT QD130/4750 va truy van le HIS_ClinicDB" `
                        -Force | Out-Null
 
-# 3. Task monitoring health-check: client hop le (SVC_Monitoring) xin ve cho 2 SQL instance moi chu ky.
-#    -> baseline SC2-V3 co client da-SPN (2 SPN) hop le, de `--threshold auto` seed_1 ra N=3. (FP=0 tren nen seed_1 la hien nhien; tach bach chi o seed_2.)
-#    Luu y: pha nay xin :1433 nen cung sinh FP cho SC2-V4 - xem README scenario_02.
-#    Chay duoi SVC_Monitoring (khong phai SYSTEM) de TargetUserName = SVC_Monitoring. Can "Log on as a batch job" cho SVC_Monitoring tren WS01.
+# 3. Task monitoring health-check: client hợp lệ (SVC_Monitoring) xin vé cho 2 SQL instance mỗi chu kỳ.
+#    -> baseline SC2-V3 có client đa-SPN (2 SPN) hợp lệ, để `--threshold auto` seed_1 ra N=3. (FP=0 trên nền seed_1 là hiển nhiên; tách bạch chỉ ở seed_2.)
+#    Lưu ý: pha này xin :1433 nên cũng sinh FP cho SC2-V4 - xem README scenario_02.
+#    Chạy dưới SVC_Monitoring (không phải SYSTEM) để TargetUserName = SVC_Monitoring. Cần "Log on as a batch job" cho SVC_Monitoring trên WS01.
 $MonUser = "CLINIC\SVC_Monitoring"
 $MonPass = "Password123!"
 $ActionMon  = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$MonScript`" -Cycles 3"

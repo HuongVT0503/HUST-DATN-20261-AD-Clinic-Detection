@@ -11,8 +11,11 @@ research.splunk.com / elastic.co ngày 24/11/2026) kèm 2 điểm lệch.
 - GitHub: https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_creation/proc_creation_win_hktl_bloodhound_sharphound.yml
 - detection.fyi: https://detection.fyi/sigmahq/sigma/windows/process_creation/proc_creation_win_hktl_bloodhound_sharphound
 - MITRE: T1087.001/002, T1069.001/002, T1482, T1059.001
-- **Lệch:** rule gốc chỉ bắt chữ ký SharpHound (`Product`/`Company`/`Image`). Nhánh
-  `setspn -Q` trong `sc1_v1` kế thừa rule SigmaHQ "Potential SPN Enumeration Via Setspn.EXE" (id b2b8de0a-a0b5-4a59-8070-6b0a95f18da8, DRL-1.1), đồ án chỉ gộp hai rule vào một file; đã ghi trong `_upstream_reference/NOTICE.md`.
+- **Lệch:** rule gốc bắt SharpHound theo `Product`/`Description`/`Company`/`Image` (`selection_img`) và ba nhóm tham số dòng lệnh
+  (`selection_cli_1..3`). `sc1_v1` không giữ `selection_img`, chỉ khớp `CommandLine` với 4 chuỗi: `SharpHound`, `--CollectionMethods`,
+  `-c All`, `Invoke-BloodHound`. Bản này rộng hơn gốc ở phần tham số và mất khả năng nhận ra file đã đổi tên qua metadata.
+  Lab chạy `setspn`, không chạy SharpHound, nên khác biệt này không ảnh hưởng số đo.
+- Nhánh `setspn -Q` trong `sc1_v1` kế thừa rule SigmaHQ "Potential SPN Enumeration Via Setspn.EXE" (id b2b8de0a-a0b5-4a59-8070-6b0a95f18da8, DRL-1.1), đồ án chỉ gộp hai rule vào một file; đã ghi trong `_upstream_reference/NOTICE.md`.
 
 ### SC2-V1 (Kerberoasting RC4 0x17)
 - Nguồn: SigmaHQ `win_security_susp_rc4_kerberos.yml`, Florian Roth, 2017-02-06 (modified 2022-06-19).
@@ -61,7 +64,7 @@ Rule tự viết, dựa trên category `ps_script` của SigmaHQ và các từ k
 ### V4 (ngữ cảnh + pháp lý)
 - Whitelist ưu tiên neo vào danh tính do KDC/DC xác thực (4769 TargetUserName, 1644 tài khoản gọi LDAP), IP máy trạm HIS chỉ là điều kiện phụ; để giảm phụ thuộc vào nội dung câu lệnh (xem mục 5).
 - Funnel of Fidelity (SpecterOps, Jared Atkinson): khung "lọc từ luật lỏng -> high-fidelity".
-- Chốt chặn TT13: cấm xóa bệnh án đã ký số-> nhánh critical không whitelist cho ai
+- Chốt chặn TT13: bệnh án đã ký không được sửa hay xóa trái phép -> nhánh critical không whitelist cho ai
   (`docs/legal_compliance_2025_2026/Thong_Tu_13_2025_TT_BYT_BenhAnDienTu.md`).
 
 ## 3. Telemetry
@@ -71,7 +74,7 @@ Rule tự viết, dựa trên category `ps_script` của SigmaHQ và các từ k
 
 ## 4. Dependency ngoài (không nằm trong repo, người dựng lab tự tải)
 - SharpHound (BloodHound): https://github.com/SpecterOps/BloodHound: chỉ cần cho SC1 bản đầy đủ; SC1 tối thiểu dùng setspn native.
-- Rubeus (GhostPack): https://github.com/GhostPack/Rubeus: không còn dùng trong thiết kế hiện tại. Trước đây định dùng `/tgtdeleg` cho SC2-2A để ép vé RC4, nhưng log thật (thu 15/12) cho thấy trên DC Windows Server 2022, `/tgtdeleg` nhằm tài khoản đã bật AES trả về vé 0x12 (AES), không phải 0x17 (harmj0y "Kerberoasting Revisited" cũng ghi nhận hành vi này không nhất quán giữa các bản DC: https://specterops.io/blog/2019/02/20/kerberoasting-revisited/). Thay vào đó 2A nhằm tài khoản legacy chỉ-RC4 (SVC_LIS_Lab) và xin vé bằng .NET native → vé 0x17 ổn định, không cần tool ngoài. Mọi pha SC2 (2A/2B/2C/2D) nay đều dùng .NET native.
+- Rubeus (GhostPack): https://github.com/GhostPack/Rubeus: không dùng. Thử `/tgtdeleg` ngày 15/12 trên DC Windows Server 2022 với tài khoản đã bật AES thì nhận vé 0x12, không phải 0x17 (hành vi không nhất quán giữa các bản DC: https://specterops.io/blog/2019/02/20/kerberoasting-revisited/). Vì vậy 2A nhắm tài khoản chỉ có RC4 (`SVC_LIS_Lab`), và mọi pha SC2 xin vé bằng .NET native.
 - Atomic Red Team: https://github.com/redcanaryco/atomic-red-team: chỉ dùng làm mẫu lệnh tham chiếu (ánh xạ T-code của baseline), không phải công cụ chạy. Tấn công hiện thực bằng script native để kiểm soát ground-truth.
 - Leo thang SQL (SC3 P2, single-user mode): Microsoft Learn "Connect to SQL Server When System Administrators Are Locked Out".
 

@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Invoke-HISReportLookup_33205.ps1 - Nhiễu hợp lệ: dịch vụ báo cáo SVC_HIS_Report tra cứu từng hồ sơ bệnh án.
 
@@ -13,9 +13,9 @@
 #>
 param(
     [string]$TargetServer = "SRV02.clinic.local",
-    [int]$LookupCount     = 12,            # so tra cuu le moi lan chay; -BurstMode khong truyen thi dung 40
+    [int]$LookupCount     = 12,            # số tra cứu lẻ mỗi lần chạy; -BurstMode không truyền thì dùng 40
     [int]$RecordMax       = 150,           # BA2026_0001..BA2026_0150 (khop du lieu Init_HIS_EMR_Schema)
-    [int]$Seed            = 20225135,      # seed co dinh -> nhieu tai lap
+    [int]$Seed            = 20225135,      # seed cố định -> nhiễu tái lập
     [switch]$BurstMode                      # chu ky bao cao: don mot cum tra cuu le
 )
 
@@ -27,7 +27,7 @@ Write-Host "[*] SVC_HIS_Report tra cuu le ho so benh an (33205 SL hop le)$(if ($
 Write-Host "    -> Windows auth toi tcp:$TargetServer,1433 duoi danh tinh tien trinh (phai la CLINIC\SVC_HIS_Report)." -ForegroundColor Gray
 
 function Invoke-ReportLookup([string]$MaBenhAn) {
-    # Dung mau tra cuu mot ho so -> single_record_lookup = true -> SC3-V4 mien tru.
+    # Đúng mẫu tra cứu một hồ sơ -> single_record_lookup = true -> SC3-V4 miễn trừ.
     $q = "SET NOCOUNT ON; SELECT MaBenhAn, HoTen, ChanDoanICD10 FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE MaBenhAn = '$MaBenhAn';"
     $null = sqlcmd -S $SqlConn -E -C -b -Q $q 2>&1
     return ($LASTEXITCODE -eq 0)

@@ -3,6 +3,10 @@
 File này gom các lập luận phương pháp, quy ước đo và giới hạn thiết kế. Code, luật và các tài liệu khác chỉ nói ngắn
 rồi trỏ về đây. Số TP/FP/Precision/Recall để trống cho tới khi replay thật.
 
+**Phạm vi kết luận.** Đây là kiểm thử cơ chế có kiểm soát: các ca hợp lệ khó (`SVC_Monitoring`, `IT_Admin01`, cụm báo cáo 40 câu, truy
+vấn SPN của `SVC_HIS_Sync`) và các pha tấn công đều do tác giả đặt ra để thử từng cơ chế của luật. Kết quả cho biết luật phản ứng
+thế nào với các ca đó, không ước lượng tỷ lệ FP hay tỷ lệ phát hiện ở một phòng khám thật.
+
 ## 1. Đơn vị đo: alert-level cho cả V1–V4
 - Precision/Recall đo ở mức cảnh báo. V1/V2/V4 xuất từng sự kiện từ Kibana rồi gom thành cảnh báo bằng
   `label_alerts_from_ground_truth.py --collapse-window` (cùng nhóm tài khoản/IP, trong cửa sổ 5 phút chọn trước khi xem số).
@@ -13,6 +17,8 @@ rồi trỏ về đây. Số TP/FP/Precision/Recall để trống cho tới khi 
 - `calculate_confusion_matrix.py` xuất thêm số event-level (`TP_events`, `FP_events`, `precision_event`) cho V1/V2/V4, vì gom
   5 phút có thể che mức tăng FP của V2. V3 là luật đếm, không có số sự kiện thô tương ứng, nên các cột này để trống (NaN)
   ở V3 và ở mọi hàng tổ hợp có V3.
+- Khi so V2 với V4 phải báo cả hai mức. Gom cảnh báo có dùng nhãn cho V1/V2/V4 còn V3 thì không (mục 8), nên số alert-level của V3 và
+  của các phiên bản khác không hoàn toàn cùng cách tính.
 - SC3 chỉ tính log SQL (33205, 15457) ở cả V2, V3, V4 để so trên cùng nguồn log. Truy cập share `BenhAn$` (5140/5145) là log nền,
   không có luật nào giám sát, vì đồ án không có pha tấn công SMB.
 
@@ -53,10 +59,13 @@ rồi trỏ về đây. Số TP/FP/Precision/Recall để trống cho tới khi 
 - **`SVC_Monitoring` không nằm trong whitelist của SC2-V4.** Health-check chạm SPN được theo dõi nên sinh FP. FP này giữ lại có chủ
   đích để minh họa bước IT nhận ra FP hợp lệ rồi thêm danh tính vào whitelist (Playbook). Lớp EP-PS-4104 báo cáo riêng và không
   minh họa bước này, nên loại sẵn `SVC_Monitoring`.
-- **`SVC_HIS_Report` có trong whitelist của SC2-V4** (cùng `SVC_HIS_Sync`, chỉ từ WS01). Vé của tài khoản này phát sinh do nhiễu
-  của SC3, không liên quan phép đo SC2. Quyết định chốt trước khi chạy lab và giữ nguyên cho cả hai seed. Hệ quả: nếu kẻ tấn
+- **`SVC_HIS_Report` có trong whitelist của SC2-V4** (cùng `SVC_HIS_Sync`, chỉ từ WS01). Vé của tài khoản này sinh ra khi chạy
+  nhiễu cho SC3 nhưng vẫn nằm trong 4769 của SC2. Nếu không loại thì SC2-V4 có thêm FP. Loại `SVC_HIS_Report` mà giữ `SVC_Monitoring`
+  là lựa chọn thiết kế, chốt trước khi chạy lab và giữ nguyên cho cả hai seed, nên số FP của SC2-V4 phụ thuộc lựa chọn này. Hệ quả: nếu kẻ tấn
   công chiếm một trong hai tài khoản này rồi Kerberoast từ WS01 thì SC2-V4 bỏ lọt. Tài khoản khác xin vé tới `SVC_HIS_Report`
   vẫn bị bắt.
+
+- 2A, 2B và 2D cách nhau hơn 10 phút (guide §7.2, `Test-GroundTruth.ps1` kiểm lại) để cửa sổ của V3 không cộng SPN của nhiều pha.
 
 ## 6. SC1-V4: ca kiểm thử whitelist
 - Phần lớn mức giảm FP đến từ `selection_sensitive` (chỉ xét 1644 có servicePrincipalName, adminCount...). Whitelist
@@ -88,8 +97,16 @@ rồi trỏ về đây. Số TP/FP/Precision/Recall để trống cho tới khi 
   TP. Đây là giới hạn của cách gán nhãn theo thời gian.
 - **Gom cảnh báo có dùng nhãn (`collapse_to_alerts`):** script gán nhãn trước rồi mới gom theo `(label, matched_scenario, nhóm)`,
   trong khi SIEM thật không có nhãn. Hệ quả: (1) một dòng nhiễu kéo dài qua lúc tấn công có thể bị tách thành 2 FP; (2) hai pha
-  sát nhau (SC2-2A và 2B, SC3-P4 và P5) được đếm thành 2 cảnh báo, còn SIEM thật có thể gộp làm 1. Cách này chấm đúng từng pha
+  cách nhau dưới 5 phút (SC2-2B và 2C, SC3-P4 và P5) được đếm thành 2 cảnh báo, còn SIEM thật có thể gộp làm 1. Cách này chấm đúng từng pha
   nhưng số cảnh báo lệch với SIEM vận hành thật, vì vậy có thêm số event-level (mục 1).
+
+- **Đồng hồ:** ground truth ghi theo giờ WS01/SRV02, 4769 và 1644 ghi theo giờ DC01, trong khi gán nhãn chỉ nới 5 giây. Guide §6 kiểm độ
+  lệch trước khi soak.
+- **Ngưỡng LDAP 1644 = 1 chỉ dùng được trong lab.** DC thật phải nâng ngưỡng để không nghẽn, khi đó truy vấn nhỏ như pha 1B có thể không
+  sinh 1644 và SC1-V4 không thấy gì để bắt. Kết quả SC1-V4 chỉ đúng khi 1644 được ghi đủ.
+- **Phụ thuộc vào cách chuẩn hóa log:** V4 cần 3 ingest pipeline, bảng SID và mẫu câu lệnh theo lược đồ lab; V3 được mô phỏng bằng script
+  thay vì chạy trong SIEM. Truy vấn viết khác mẫu (`sp_executesql`, `[dbo].`, `TOP 1`) làm `single_record_lookup` = false, tức là
+  báo thừa chứ không bỏ lọt. Đội IT 2–3 người cần bản cài đặt đóng gói sẵn mới vận hành được.
 
 ## 9. Threat model của SC3
 - Ngoài phạm vi: trộm tệp XML qua share `BenhAn$` (T1039). Triển khai thật cần thêm luật cho 5140/5145.
@@ -101,6 +118,14 @@ rồi trỏ về đây. Số TP/FP/Precision/Recall để trống cho tới khi 
   `SVC_HIS_Report` khi câu lệnh đúng mẫu tra cứu một hồ sơ. Pipeline `clinic-classic-fields` so cả câu với mẫu
   `SELECT <cột> FROM HoSoBenhAn WHERE MaBenhAn = '<một mã>'` rồi ghi `single_record_lookup`. Câu có `>=`, `OR 1=1`, `LIKE`,
   `UNION` hay nhiều lệnh đều không khớp nên vẫn bị báo.
+- **SC3-V4 xét lệnh ghi như thế nào.** Nhánh UPDATE (cùng DROP/TRUNCATE) là chốt chặn tuân thủ (defensive hardening) chưa được kích hoạt
+  bởi kịch bản hay nhiễu trong lab, nên không đóng góp vào số TP/FP thực nghiệm. Nếu phần mềm HIS lưu chung hồ sơ nháp chưa ký và
+  hồ sơ đã ký trong cùng một bảng, Event 33205 không thể phân biệt trạng thái từng dòng — khi đó việc chặn sửa hồ sơ đã ký phải giải
+  quyết ở tầng CSDL: chặn bằng tách bảng nháp/chính thức hoặc `TRIGGER` chặn sửa khi `DaKySoTT13 = 1`;
+  phát hiện bằng SQL Ledger (bảng updatable lưu vết mọi thay đổi, bảng append-only chặn hẳn UPDATE/DELETE).
+  Không cố ép bằng regex trên SIEM.
+- **Đổi role:** luật bắt câu lệnh thêm thành viên vào role ở cả mức server và database. Cấp quyền trực tiếp bằng `GRANT` không nằm trong
+  nhóm audit đang bật.
 - **Điểm mù còn lại:** P4C lặp khoảng 80 câu tra cứu đúng mẫu dưới `SVC_HIS_Report`. V4 không báo, V3 bắt theo tần suất. Nếu lặp
   chậm dưới ngưỡng thì cả hai bỏ lọt.
 - **FP của V3 ở cụm báo cáo:** cụm 40 câu tra cứu hợp lệ của `SVC_HIS_Report` chạy sau mốc baseline (mục 4). Nếu vượt N thì V3 báo

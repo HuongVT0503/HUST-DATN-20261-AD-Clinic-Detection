@@ -20,7 +20,7 @@ output.elasticsearch:
 ```
 
 ## 2 — EXPORT/SHARE (văn bản công khai): `anonymize_sensitive_emr_logs.py`
-Dùng cho file văn bản công khai: CSV cảnh báo xuất từ Kibana, log mẫu cho phụ lục, hoặc bộ `.evtx` đã convert ra text/JSON để phát hành dataset. (không dùng cho `ground_truth_sql.log` — xem ghi chú cuối mục.)
+Dùng cho file văn bản công khai: CSV cảnh báo xuất từ Kibana, log mẫu cho phụ lục, hoặc bộ `.evtx` đã convert ra text/JSON để phát hành dataset.
 ```bash
 # Bắt buộc: đặt salt qua biến môi trường EMR_ANON_SALT trước khi chạy (script thoát ngay nếu chưa đặt).
 # Salt không hardcode vì salt công khai + CCCD không gian hẹp -> dễ brute-force. Dùng cùng một salt cho mọi file
@@ -28,7 +28,8 @@ Dùng cho file văn bản công khai: CSV cảnh báo xuất từ Kibana, log m�
 export EMR_ANON_SALT="chuoi-bi-mat-cua-ban"        # Windows PowerShell: $env:EMR_ANON_SALT="chuoi-bi-mat-cua-ban"
 python3 -I anonymize_sensitive_emr_logs.py -i alerts_export.csv -o alerts_export_public.csv
 ```
-> **Không ẩn danh `ground_truth_sql.log`:** script này không che được phần kết quả dạng bảng của câu `SELECT` trong log đó; chỉ phát hành `ground_truth_sql.csv`. Xem `METHODOLOGY.md` §7 và `README_DATASET_MANIFEST.md` §4.2.
+> **Không ẩn danh `ground_truth_sql.log`:** chỉ phát hành `ground_truth_sql.csv`. Lý do: `docs/METHODOLOGY.md` mục 7.
+
 Script này băm (SHA-256 + salt, giữ 10 ký tự để đối sánh tương quan), khác pipeline live (redact hẳn). Không đọc `.evtx` trực tiếp vì file ẩn danh dạng text/JSON nếu nạp lại bằng Filebeat sẽ mất ánh xạ ECS.
 
 ## Vì sao tách 2 làn

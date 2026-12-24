@@ -21,7 +21,7 @@ Công thức:
 
     Precision      = TP / (TP + FP)
     Detection Rate = số kịch bản phát hiện được / 3
-    Giam FP so voi V2 (%) = (FP_V2 - FP_Vi) / FP_V2 * 100
+    Giảm FP so với V2 (%) = (FP_V2 - FP_Vi) / FP_V2 * 100
 
 Không lấy số kịch bản làm TP trong Precision: tử số đếm kịch bản còn mẫu số đếm cảnh báo là trộn 2 đơn vị.
 

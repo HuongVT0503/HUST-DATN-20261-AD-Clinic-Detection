@@ -1,7 +1,7 @@
 # Ánh xạ Sigma (`.yml`) ↔ KQL (`elastic_kibana_saved_queries.ndjson`)
 
 File `.ndjson` này chứa 13 saved query: 12 query cho ma trận (3 kịch bản × 4 phiên bản) và 1 query endpoint 4104 báo cáo riêng. Mỗi query là bản dịch
-trực tiếp từ file Sigma tương ứng, sửa luật thì phải sửa cả 2 nơi. Import vao Kibana: **Stack Management -> Saved Objects -> Import**.
+trực tiếp từ file Sigma tương ứng, sửa luật thì phải sửa cả 2 nơi. Import vào Kibana: **Stack Management -> Saved Objects -> Import**.
 
 | Saved query (title) | Dịch từ file Sigma | Ghi chú |
 | --- | --- | --- |
@@ -21,10 +21,10 @@ trực tiếp từ file Sigma tương ứng, sửa luật thì phải sửa cả
 
 ## Về phiên bản V3 (ngưỡng / cửa sổ trượt)
 
-1 **saved query** của Kibana (bộ lọc Discover) **không tự đếm theo cửa sổ thời gian** được. Với V3, query trong `.ndjson` chỉ **lọc nền** (ví dụ mọi 1644, mọi 4769 0x17/0x12). Ngưỡng thật ra được áp theo 1 trong 2 cách:
+Saved query của Kibana (bộ lọc Discover) **không tự đếm theo cửa sổ thời gian** được. Với V3, query trong `.ndjson` chỉ **lọc nền** (ví dụ mọi 1644, mọi 4769 0x17/0x12). Ngưỡng thật ra được áp theo 1 trong 2 cách:
 
-1. **Elastic Threshold rule** (Security -> Rules -> Create -> Threshold): dùng chính KQL base làm query, đặt `Group by = source.ip` (hoặc `TargetUserName`), `Threshold = N`, `Window = T`.-> cách "chạy thật" tương đương Sigma Correlation.
-2. **Trong script đánh giá** (`04_evaluation_and_datasets/notebooks_and_scripts/`): đếm số sự kiện/cửa sổ khi gán nhãn.-> cho việc lập bảng TP/FP.
+1. **Elastic Threshold rule** (Security -> Rules -> Create -> Threshold): dùng chính KQL base làm query, đặt `Group by = source.ip` (hoặc `TargetUserName`), `Threshold = N`, `Window = T` -> cách "chạy thật" tương đương Sigma Correlation.
+2. **Trong script đánh giá** (`04_evaluation_and_datasets/notebooks_and_scripts/`): đếm số sự kiện/cửa sổ khi gán nhãn -> cho việc lập bảng TP/FP.
 
 Ngưỡng `N`, `T` trong file V3 là **placeholder** — phải tune từ baseline 7 ngày (xem `Clinic_IT_Morning_Review_Playbook.md`); ghi rõ số được chọn và lý do vào quyển.
 
@@ -41,7 +41,7 @@ Ngưỡng `N`, `T` trong file V3 là **placeholder** — phải tune từ baseli
     pipeline `clinic-classic-fields` gắn, vì wildcard KQL không kiểm được cả câu lệnh. Sigma và KQL dùng chung trường nên khớp nhau.
     Chưa chạy pipeline thì trường không tồn tại và mọi tra cứu của `SVC_HIS_Report` đều bị báo.
   - Điểm mù còn lại (P4C) và vai trò của V3: `docs/METHODOLOGY.md` mục 9.
-  - Nhánh thao túng (DELETE/DROP/TRUNCATE, `ALTER SERVER AUDIT ... STATE=OFF`, ALTER ROLE) không có ngoại lệ danh tính. Các từ khóa audit-off/role-change được tách token (xem luật), không dùng `*off*` trần (tránh khớp `offset`/`office`).
+  - Nhánh thao túng (UPDATE/DELETE/DROP/TRUNCATE, `ALTER SERVER AUDIT ... STATE=OFF`, thêm thành viên vào role) không có ngoại lệ danh tính. Các từ khóa audit-off/role-change được tách token (xem luật), không dùng `*off*` trần (tránh khớp `offset`/`office`).
 - Hoa thường: Sigma không phân biệt, còn wildcard KQL trên trường `keyword`/`wildcard` thì có.
   - Nội dung do người dùng gõ (bộ lọc LDAP, câu SQL, script) có thể viết hoa thường tùy ý, nên KQL dùng bản chữ thường
     `SearchFilter_lc`, `statement_lc`, `ScriptBlockText_lc` (tạo ở REPLAY_RUNBOOK mục 4.2).

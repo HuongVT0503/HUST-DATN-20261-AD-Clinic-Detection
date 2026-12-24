@@ -1,6 +1,6 @@
 # [SC2-V3] Kerberoast sweep: dem so SPN rieng biet moi client (TargetUserName) xin ve (4769) trong cua so truot.
 #   ServiceName = dich vu bi xin; HIS hop le = 1 SPN -> duoi nguong, khong bao oan.
-#   `gte` la placeholder: giu NGUYEN qua cac seed (hash luat on dinh), nguong thuc thi truyen qua `--threshold auto`.
+#   `gte` la placeholder: giu nguyen qua cac seed (hash luat on dinh), nguong thuc thi truyen qua `--threshold auto`.
 #   Vai tro V3 vs V1/V4, cach lay baseline N, quy trinh threshold: xem docs/METHODOLOGY.md muc 4 va 5; REPLAY_RUNBOOK muc 6.
 # Provenance: tham chieu id cua sc2_v2 (ke thua SigmaHQ 496a0e47-..., DRL-1.1); analogue Elastic "Kerberos Traffic from Unusual Process".
 title: "[SC2-V3] Kerberoast sweep: so SPN rieng biet moi client xin ve (value_count, nguong tu baseline)"
@@ -19,7 +19,7 @@ correlation:
     - TargetUserName
   timespan: 10m
   condition:
-    gte: 3             # placeholder - giu NGUYEN, khong sua giua cac seed. N thuc thi truyen qua `--threshold`. Vd nen chi co HIS (1 SPN) -> auto=2; co client hop le cham 2 dich vu -> auto=3.
+    gte: 3             # placeholder - giu nguyen, khong sua giua cac seed. N thuc thi truyen qua `--threshold`. Vd nen chi co HIS (1 SPN) -> auto=2; co client hop le cham 2 dich vu -> auto=3.
     field: ServiceName
 level: high
 tags:

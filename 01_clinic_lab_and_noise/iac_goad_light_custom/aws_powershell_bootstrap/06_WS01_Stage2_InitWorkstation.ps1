@@ -24,7 +24,7 @@ if (-not (Get-Command setspn.exe -ErrorAction SilentlyContinue)) {
     Install-WindowsFeature -Name RSAT-AD-Tools -IncludeAllSubFeature | Out-Null
 }
 if (-not (Get-Command setspn.exe -ErrorAction SilentlyContinue)) {
-    Write-Warning "Chua thay setspn.exe sau khi cai RSAT-AD-Tools. Kiem tra lai truoc khi chay Kich ban 1A."
+    Write-Warning "Chưa thấy setspn.exe sau khi cài RSAT-AD-Tools. Kiểm tra lại trước khi chạy Kịch bản 1A."
 }
 
 # 2. Cài Chocolatey + sqlcmd
@@ -49,7 +49,7 @@ if (-not (Get-Service Sysmon64 -ErrorAction SilentlyContinue)) {
     }
 }
 
-# 4. Bat PowerShell Script Block Logging (Event 4104) - telemetry endpoint cho recon ADSI/kerberoast chay in-process (bo tro SC1/SC2)
+# 4. Bật PowerShell Script Block Logging (Event 4104) - telemetry endpoint cho recon ADSI/kerberoast chạy in-process (bổ trợ SC1/SC2)
 $SBL = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging"
 New-Item -Path $SBL -Force | Out-Null
 New-ItemProperty -Path $SBL -Name "EnableScriptBlockLogging" -Value 1 -PropertyType DWord -Force | Out-Null

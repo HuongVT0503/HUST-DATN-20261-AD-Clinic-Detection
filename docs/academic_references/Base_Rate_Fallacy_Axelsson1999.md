@@ -31,18 +31,18 @@ Trong phòng khám ~200 nhân sự, lưu lượng hợp lệ B (bác sĩ đăng 
 Gọi:
 - P(I) là tỉ lệ nền của hành vi tấn công trong tổng log.
 - P(A|I) = Recall: xác suất sinh cảnh báo khi có tấn công.
-- P(A|khong I) = FPR: xác suất báo nhầm trên một sự kiện hợp lệ.
+- P(A|không I) = FPR: xác suất báo nhầm trên một sự kiện hợp lệ.
 
 Theo Bayes, độ chính xác của cảnh báo đẩy lên màn hình SOC chính là Precision:
 
     Precision = P(I | A)
-              = [ P(I) * P(A|I) ] / [ P(I) * P(A|I) + P(khong I) * P(A|khong I) ]
+              = [ P(I) * P(A|I) ] / [ P(I) * P(A|I) + P(không I) * P(A|không I) ]
               = TP / (TP + FP)
 
-Điểm mấu chốt: vì P(khong I) rất lớn, chỉ cần FPR nhỉnh lên một chút là FP sẽ nhiều hơn TP vô cùng nhiều, khiến Precision rất thấp. Đó là lý do nới luật để tăng Recall gần như luôn phải trả giá bằng Precision.
+Điểm mấu chốt: vì P(không I) rất lớn, chỉ cần FPR nhỉnh lên một chút là FP sẽ nhiều hơn TP vô cùng nhiều, khiến Precision rất thấp. Đó là lý do nới luật để tăng Recall gần như luôn phải trả giá bằng Precision.
 
 ## 4. Khung bảng kết quả (chưa có số, điền sau khi replay)
-Số thật sẽ đếm từ `04_evaluation_and_datasets/alerts_exported_csv/` sau khi replay .evtx qua từng phiên bản luật. Ở đây chỉ dựng sẵn khung và công thức.
+Số thật sẽ đếm từ `04_evaluation_and_datasets/seed_1/` và `seed_2/` sau khi replay .evtx qua từng phiên bản luật. Ở đây chỉ dựng sẵn khung và công thức.
 
 Ký hiệu dùng chung cho cả repo (chỗ nào cần nhắc thì trỏ về đây, không tự chế số):
 - N: tổng số sự kiện trong tập replay (đếm sau khi có .evtx).

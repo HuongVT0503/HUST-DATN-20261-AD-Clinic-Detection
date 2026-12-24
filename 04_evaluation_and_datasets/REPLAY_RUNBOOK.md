@@ -11,7 +11,7 @@
 **Phân loại PII và quy ước git cho thư mục này:**
 - `.evtx` (Event 33205) chỉ ghi **câu lệnh SQL**, không ghi kết quả truy vấn — đúng cơ chế SQL Server Audit.
 - `ground_truth_sql.log` / `ground_truth_variant.log` **có thể chứa giá trị literal** vì là đầu ra `sqlcmd` (`Tee-Object`) khi chạy `SELECT` trong `abuse_svc_his_read_delete_emr.sql` — tức chứa cả kết quả truy vấn.
-- Vì vậy: `.evtx`, `ground_truth*.csv/log` (raw dataset) **Không push git**, phát hành sau qua GitHub Release riêng.
+- Vì vậy: `.evtx`, `ground_truth*.csv/log` (raw dataset) **không push git**, phát hành sau qua GitHub Release riêng.
 - `alerts_exported_csv/*.csv` (đã qua pipeline ẩn danh mục 4.2), các file `*_labeled.csv`, `metrics_*.csv`, `figures/*.png` **push bình thường** — đây là kết quả phân tích.
 
 ## 1. Bật ELK
@@ -89,7 +89,7 @@ python3 -I -c "import json,sys;d=json.load(open(sys.argv[1]));[d.pop(k) for k in
 | curl -s -X PUT "localhost:9200/_ingest/pipeline/clinic-classic-fields" -H 'Content-Type: application/json' --data-binary @-
 curl -s -X POST "localhost:9200/winlogbeat-clinic-replay-*/_update_by_query?pipeline=clinic-classic-fields&conflicts=proceed&q=event.code:(1644%20OR%2033205)"
 curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:winlog.event_data.SearchFilter"   # = số 1644
-curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:winlog.event_data.action_id"      # <= số 33205 (không đòi bằng: sự kiện đổi role/tắt audit có thể thiếu action_id, xem guide §8.5)
+curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:winlog.event_data.action_id"      # = số 33205 (thấp hơn: có sự kiện tách trường lỗi, mở 1 document để xem)
 curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=winlog.event_data.single_record_lookup:true"  # > 0 (tra cứu lẻ của HIS và P4C)
 ```
 
@@ -114,7 +114,7 @@ curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=winlog.event_data.st
 ```
 Nếu cặp `*_lc` nào = 0 thì luật V4 / `EP-PS-4104` tương ứng sẽ ra 0 cảnh báo — kiểm lại 4.1/4.2 trước khi sang mục 5.
 
-**Bẫy `ignore_above` với `ScriptBlockText_lc` (bắt buộc kiểm cho EP-PS-4104):** `ScriptBlockText` của script tấn công SC1/SC2 dài ~1.600–2.500 ký tự. Nếu `ScriptBlockText_lc` bị ánh xạ là `keyword` với `ignore_above` mặc định (~1024) thì các giá trị dài **không được index** → `_exists_:ScriptBlockText_lc` sẽ **Nhỏ hơn** `_exists_:ScriptBlockText` (không phải chỉ khi = 0), và `EP-PS-4104` bỏ lọt. Kiểm mapping thực tế rồi sửa nếu cần:
+**Bẫy `ignore_above` với `ScriptBlockText_lc` (bắt buộc kiểm cho EP-PS-4104):** `ScriptBlockText` của script tấn công SC1/SC2 dài ~1.600–2.500 ký tự. Nếu `ScriptBlockText_lc` bị ánh xạ là `keyword` với `ignore_above` mặc định (~1024) thì các giá trị dài **không được index** → `_exists_:ScriptBlockText_lc` sẽ **nhỏ hơn** `_exists_:ScriptBlockText` (không phải chỉ khi = 0), và `EP-PS-4104` bỏ lọt. Kiểm mapping thực tế rồi sửa nếu cần:
 ```bash
 # So 2 số: ScriptBlockText vs ScriptBlockText_lc (phải bằng nhau; _lc nhỏ hơn = bị ignore_above cắt)
 curl -s "localhost:9200/winlogbeat-clinic-replay-*/_mapping/field/winlog.event_data.ScriptBlockText_lc?pretty" | grep -A3 ignore_above
@@ -205,10 +205,12 @@ for V in v1 v2 v4; do for S in 1 2 3; do
   # Cột gom nhóm theo kịch bản (nhiều cột cách nhau bởi dấu phẩy): SC2 theo TargetUserName (tránh trộn SVC_HIS_Sync
   # với tài khoản bị chiếm); SC1 V2/V4 theo SubjectUserName + source.ip (chỉ source.ip sẽ gộp 1644 hợp lệ của
   # SVC_HIS_Sync và IT_Admin cùng từ WS01 -> làm FP thấp hơn thật); SC3 theo server_principal_name (33205 không có
-  # source.ip); SC1-V1 Sysmon không có source.ip -> để trống (gom theo label+matched_scenario; script cảnh báo & bỏ cột thiếu).
+  # source.ip); SC1-V1 Sysmon không có source.ip -> để trống (gom theo label+matched_scenario).
+  # SC3-V1 là Sysmon trên SRV02, không có server_principal_name -> cũng để trống. 15457 cũng không có trường này nên ở
+  # SC3-V2/V4 các sự kiện 15457 rơi vào một nhóm rỗng, vẫn tách theo nhãn và pha.
   if   [ $S = 2 ]; then GRP="winlog.event_data.TargetUserName";
+  elif [ $S != 2 ] && [ $V = v1 ]; then GRP="";
   elif [ $S = 3 ]; then GRP="winlog.event_data.server_principal_name";
-  elif [ $S = 1 ] && [ $V = v1 ]; then GRP="";
   elif [ $S = 1 ]; then GRP="winlog.event_data.SubjectUserName,source.ip"; fi
   python3 -I label_alerts_from_ground_truth.py $IP --alerts $SEED/alerts_exported_csv/alerts_${V}_sc${S}.csv \
     --force-version ${V^^} --scenario SC${S} --match-scenario --pad 5s --ground-truth $GT \
@@ -224,8 +226,8 @@ python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/
   --out $SEED/ep_ps_4104_labeled.csv
 # Precision/Recall cho lớp EP-PS-4104 (báo cáo riêng, không trộn vào ma trận V1-V4).
 # --skip-phases SC2-2C: EP phủ cả SC1+SC2; seed_1 không chạy 2C nên loại khỏi mẫu số (seed_2 bỏ cờ này, như 6.4).
-# Khong truyen --by-scenario-out cho EP: ep_ps_4104_labeled.csv khong co cot 'scenario' (lop endpoint bao cao
-# nhu mot lop, phu ca SC1+SC2) -> script se bao bo qua. Chi lay bang tong hop + ma tran theo pha.
+# Không truyền --by-scenario-out cho EP: ep_ps_4104_labeled.csv không có cột 'scenario' (lớp endpoint báo cáo
+# như một lớp, phủ cả SC1+SC2) -> script sẽ báo bỏ qua. Chỉ lấy bảng tổng hợp + ma trận theo pha.
 python3 -I calculate_confusion_matrix.py --labeled $SEED/ep_ps_4104_labeled.csv \
   --scenario-list SC1 SC2 --versions EP --skip-phases SC2-2C --out $SEED/metrics_ep_ps_4104.csv \
   --by-phase-out $SEED/ep_by_phase.csv

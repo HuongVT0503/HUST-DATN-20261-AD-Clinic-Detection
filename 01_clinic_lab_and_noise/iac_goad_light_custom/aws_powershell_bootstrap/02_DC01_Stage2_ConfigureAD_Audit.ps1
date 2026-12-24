@@ -2,7 +2,7 @@
 .SYNOPSIS
     02_DC01_Stage2_ConfigureAD_Audit.ps1
     Chạy trên DC01 sau khi đã reboot và đăng nhập lại bằng CLINIC\Administrator.
-    - Nạp 6 OU, 5 Group, 205 định danh + 2 service account (gọi Import-ClinicADUsers.ps1).
+    - Nạp 6 OU, 5 Group, 205 định danh gồm 7 tài khoản dịch vụ (gọi Import-ClinicADUsers.ps1).
     - Bật telemetry phía phòng thủ: Registry 1644, auditpol 4769/4624/4625, nới .evtx.
     - Cài Sysmon trên DC01.
 .NOTES
@@ -31,15 +31,15 @@ auditpol /set /subcategory:"Kerberos Service Ticket Operations" /success:enable 
 auditpol /set /subcategory:"Kerberos Authentication Service" /success:enable /failure:enable | Out-Null
 auditpol /set /subcategory:"Logon" /success:enable /failure:enable | Out-Null
 auditpol /set /subcategory:"Logoff" /success:enable | Out-Null
-# User Account Management: cho Event 4740 (khoa tai khoan) va 4724 (reset mat khau) cua nhieu su co + IT admin.
+# User Account Management: cho Event 4740 (khóa tài khoản) và 4724 (reset mật khẩu) của nhiễu sự cố + IT admin.
 auditpol /set /subcategory:"User Account Management" /success:enable /failure:enable | Out-Null
 wevtutil sl Security /ms:536870912
 wevtutil sl "Directory Service" /ms:536870912
 
-# 3b. Dat nguong khoa tai khoan de nhieu su co (Invoke-DoctorShiftChange -IncidentLockout) sinh duoc Event 4740.
-#     Khong dat: go sai lien tiep chi ra 4625 lap lai, khong co 4740. Nguong 5 an toan:
-#     giao ca chi go sai 1 lan roi dung ngay nen khong tu khoa; chi su co >5 lan lien tiep moi khoa.
-#     4740 la nhieu nen (khong dung luat SC1/SC2/SC3), dat nguong de du lieu co ca su kien khoa tai khoan.
+# 3b. Đặt ngưỡng khóa tài khoản để nhiễu sự cố (Invoke-DoctorShiftChange -IncidentLockout) sinh được Event 4740.
+#     Không đặt: gõ sai liên tiếp chỉ ra 4625 lặp lại, không có 4740. Ngưỡng 5 an toàn:
+#     giao ca chỉ gõ sai 1 lần rồi dừng ngay nên không tự khóa; chỉ sự cố >5 lần liên tiếp mới khóa.
+#     4740 là nhiễu nền (không đụng luật SC1/SC2/SC3), đặt ngưỡng để dữ liệu có cả sự kiện khóa tài khoản.
 Set-ADDefaultDomainPasswordPolicy -Identity clinic.local `
     -LockoutThreshold 5 `
     -LockoutDuration (New-TimeSpan -Minutes 30) `
