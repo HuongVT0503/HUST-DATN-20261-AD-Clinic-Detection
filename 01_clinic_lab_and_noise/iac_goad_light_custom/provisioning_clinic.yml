@@ -84,9 +84,7 @@
     - name: "Bật Registry NTDS Field Engineering = 5 (Event ID 1644) và hạ ngưỡng bắt truy vấn ADSI xuống 1"
       ansible.windows.win_shell: |
         reg import "{{ repo_guest_path }}\02_telemetry_and_scenarios\telemetry_configs\Enable-LDAP-1644-Diagnostics.reg"
-        Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Diagnostics" -Name "15 Field Engineering" -Value 5 -Type DWord
-        New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters" -Name "Expensive Search Results Threshold" -Value 1 -PropertyType DWord -Force
-        New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters" -Name "Inefficient Search Results Threshold" -Value 1 -PropertyType DWord -Force
+        if ($LASTEXITCODE -ne 0) { throw "Khong nap duoc file .reg, DC01 se khong ghi Event 1644." }
 
     - name: "Kích hoạt Advanced Audit Policy trên DC01 (Event ID 4769, 4624, 4625) và mở rộng dung lượng .evtx"
       ansible.windows.win_shell: |

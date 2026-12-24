@@ -5,7 +5,7 @@
 .DESCRIPTION
     Chay sau khi nhieu nen da xong tren ca WS01 va SRV02, truoc khi tan cong:
       1. ghi dong BASELINE,MARK vao C:\ground_truth.csv (nguong V3 chi tinh tren su kien truoc moc nay)
-      2. chi khi co -Drift: cho, chay cum tra cuu le duoi CLINIC\SVC_HIS_Report (dot bien hop le chua co trong baseline).
+      2. chi khi co -Drift: cho, chay cum tra cuu le duoi CLINIC\SVC_HIS_Report (ca kiem thu vuot nguong co chu dich).
       3. cho truoc khi tan cong.
     seed_1 (hieu chinh) khong chay cum; seed_2 (kiem chung) chay cum. Ly do: docs/METHODOLOGY.md muc 4 va 9.
 

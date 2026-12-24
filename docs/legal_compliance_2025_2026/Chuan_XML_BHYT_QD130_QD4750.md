@@ -44,7 +44,7 @@ Script `Invoke-HISXmlSync_QD130_QD4750.ps1` thể hiện chu kỳ cổng tự đ
 
 Luật V4 tách hai nhóm:
 
-1. Whitelist theo ngữ cảnh chặt cho thao tác đọc (SELECT, 4769): với 4769, chỉ loại trừ `SVC_HIS_Sync` và `SVC_HIS_Report` khi xin vé từ máy chạy HIS client (`WS01`). Với SELECT trên bệnh án, loại trừ `SVC_HIS_Sync` và `SVC_HIS_Report` khi tra cứu đúng một hồ sơ. Các trường hợp khác đều bị cảnh báo.
+1. Whitelist theo ngữ cảnh chặt cho thao tác đọc (SELECT, 4769): với 4769, chỉ loại trừ `SVC_HIS_Sync` và `SVC_HIS_Report` khi xin vé tới `SVC_HIS_Database` từ máy chạy HIS client (`WS01`). Với SELECT trên bệnh án, loại trừ `SVC_HIS_Sync` và `SVC_HIS_Report` khi tra cứu đúng một hồ sơ. Các trường hợp khác đều bị cảnh báo.
 2. Không miễn trừ cho thao tác phá hủy và vô hiệu hóa phòng thủ: nghiệp vụ XML theo 130 và 4750 là chỉ đọc và trích xuất, không bao giờ DELETE/DROP/TRUNCATE bệnh án, không bật `xp_cmdshell` (15457), không sửa hay tắt Audit (33205). Vì vậy nhánh giám sát toàn vẹn bệnh án không whitelist cho ai cả; kể cả kẻ tấn công dùng chính `SVC_HIS_Sync` để xóa bệnh án hay tắt Audit thì vẫn bị bắt.
 
 Lưu ý: các con số tỷ lệ giảm cảnh báo sẽ điền sau khi replay.

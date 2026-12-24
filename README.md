@@ -26,8 +26,8 @@
 
 Các phòng khám này có vấn đề bảo mật sau:
 * **Nhân sự CNTT quá ít:** Thường chỉ có 2–3 nhân viên IT kiêm nhiệm, làm việc theo giờ hành chính, không có đội ngũ trực giám sát an ninh mạng (SOC) 24/7.
-* **Không phát hiện tấn công lẩn tránh (Evasion):** Các bộ luật giám sát mặc định (Out-of-the-Box) thường chỉ phát hiện tấn công dựa trên các chữ ký công cụ tĩnh. Kẻ tấn công dễ lẩn tránh việc bị phát hiện bằng cách làm chậm tốc độ dò quét, xin vé Kerberos mã hóa AES256 (0x12) thay cho RC4 (0x17) mà luật mặc định tìm, hoặc lạm dụng chính các công cụ quản trị hợp lệ để đọc/sửa/xóa bệnh án.
-* **Quá tải cảnh báo giả (Alert Fatigue):** Khi nhân sự IT nới lỏng điều kiện bắt của luật giám sát để phát hiện các hành vi lẩn tránh nói trên một cách thô sơ, hệ thống sẽ bắt nhầm các hoạt động hợp lệ (phần mềm HIS tự động xin vé Kerberos, truy vấn LDAP và đọc bệnh án để xuất tệp XML bảo hiểm y tế, giám sát SQL định kỳ, IT rà soát tài khoản...). Chính những nhân sự IT đó sẽ phải xử lí rất nhiều cảnh báo giả, làm giảm khả năng rà soát, có thể dẫn đến bỏ sót các cuộc tấn công thật sự.
+* **Không phát hiện tấn công lẩn tránh (Evasion):** Các bộ luật giám sát mặc định (Out-of-the-Box) thường chỉ phát hiện tấn công dựa trên các chữ ký công cụ tĩnh và không đọc log CSDL. Kẻ tấn công dễ lẩn tránh việc bị phát hiện bằng cách làm chậm tốc độ dò quét, xin vé Kerberos mã hóa AES256 (0x12) thay cho RC4 (0x17) mà luật mặc định tìm, hoặc lạm dụng chính các công cụ quản trị hợp lệ để đọc/sửa/xóa bệnh án.
+* **Quá tải cảnh báo giả (Alert Fatigue):** Khi nhân sự IT nới lỏng điều kiện bắt của luật giám sát để phát hiện các hành vi lẩn tránh nói trên một cách thô sơ, hệ thống sẽ bắt nhầm các hoạt động hợp lệ (phần mềm HIS tự động xin vé Kerberos, truy vấn LDAP và đọc bệnh án để xuất tệp XML bảo hiểm y tế, giám sát SQL định kỳ, IT rà soát tài khoản...). Chính những nhân sự IT đó sẽ phải xử lý rất nhiều cảnh báo giả, làm giảm khả năng rà soát, có thể dẫn đến bỏ sót các cuộc tấn công thật sự.
 
 ### 2. Giải pháp của Đồ án
 Đồ án thiết kế và kiểm chứng có kiểm soát (proof-of-concept) các cơ chế luật phát hiện. Câu hỏi chính là đánh đổi giữa **khả năng phát hiện tấn công lẩn tránh (Detection Rate)** và **độ chính xác của cảnh báo (Precision)**.
@@ -89,7 +89,7 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 +======================================================================================+
 |                                                                                      |
 |  [ ELK Stack Offline (WSL2 Docker) ]            [ Đo lường & viết tài liệu hướng dẫn vận hành ]     |
-|  • V1 (Mặc định) : Bỏ lọt lẩn tránh      ====>  + Tính Confusion Matrix (TP, FP, FN) |
+|  • V1 (Mặc định) : Chỉ bắt chữ ký        ====>  + Tính Confusion Matrix (TP, FP, FN) |
 |  • V2 (Nới lỏng) : FP tăng mạnh                 + Vẽ scatter Precision-Recall        |
 |  • V3 (Threshold): Lọc cửa sổ trượt             + Phân tích từng FP của V2/V4        |
 |  • V4 (Ngữ cảnh) : Whitelist HIS + TT13         + Playbook rà soát 30 phút đầu giờ   |
@@ -154,39 +154,19 @@ HUST-DATN-20261-AD-Clinic-Detection/
 
 ---
 
-## Checklist
+## Trạng thái
 
-### Tổng hợp căn cứ pháp lý
-- [x] Tổng hợp văn bản căn cứ pháp lý (`Luật BVDLCN 91/2025/QH15`, `Nghị định 356/2025/NĐ-CP`, `Thông tư 13/2025/TT-BYT`, `QĐ 130 & 4750/QĐ-BYT`) vào thư mục `docs/legal_compliance_2025_2026/`.
+| Phần | Nội dung | Trạng thái |
+| --- | --- | --- |
+| Pháp lý | Tóm tắt Luật 91/2025, NĐ 356/2025, TT 13/2025, QĐ 130 và 4750 (`docs/legal_compliance_2025_2026/`) | Xong |
+| 1. Lab và nhiễu nền | Script dựng 3 máy, 205 định danh, CSDL bệnh án, SQL Audit, bộ sinh nhiễu, script khử nhận dạng | Xong phần code |
+| 2. Kịch bản và telemetry | 3 kịch bản (bảng ký hiệu ở cuối file), cấu hình Sysmon, LDAP 1644, Winlogbeat replay | Xong phần code |
+| 3A. Luật | 12 luật V1–V4, 1 luật endpoint 4104, saved query KQL, Playbook | Xong phần code |
+| Thu log và replay | Chạy lab hai seed, nạp `.evtx` vào ELK | Chưa làm |
+| 3B. Kết quả | Bảng TP/FP, Precision, Detection Rate và biểu đồ | Script xong, chưa có số |
+| Demo | Luồng demo 15 phút trên Kibana | Chưa làm |
 
-### Tạo danh mục 205 định danh y tế & lược đồ CSDL bệnh án (Phần 1A)
-- [x]  `Import-ClinicADUsers.ps1` sinh `clinic_200_staff_identities.csv` (6 OU: BacSi, YTa, LeTan, IT_Admin, ServiceAccounts, ClinicComputers; 7 tài khoản dịch vụ gồm `SVC_HIS_Database`, `SVC_HIS_Sync`, `SVC_Monitoring`, `SVC_PACS_Imaging`, `SVC_LIS_Lab`, `SVC_HIS_Report`, `SVC_Backup_SQL`). *CSV sinh cục bộ, nằm trong `.gitignore` — không commit.*
-- [x] `Init_HIS_EMR_Schema.sql` khởi tạo bảng hồ sơ bệnh án điện tử giả lập; `Configure_SQL_Server_Audit_33205.sql` để ghi vết các thao tác `SELECT`, `UPDATE`, `DELETE` vào Windows Application Log.
-
-### Tạo bộ script sinh nhiễu nghiệp vụ phòng khám (Phần 1B)
-- [x] `Invoke-DoctorShiftChange_4624_4625.ps1` mô phỏng y bác sĩ đăng nhập/đăng xuất theo 3 ca giao ca (Sáng/Chiều/Đêm) kèm tỷ lệ 5% gõ sai mật khẩu.
-- [x] `Invoke-HISXmlSync_QD130_QD4750.ps1` mô phỏng tài khoản dịch vụ truy vấn CSDL (tra cứu lẻ liên tiếp cách nhau <2.5s + đồng bộ incremental cuối ngày) và trích xuất tệp XML BHYT qua SMB Share `\\SRV02\BenhAn$`.
-- [x] `Invoke-MonitoringHealthCheck_4769.ps1` (SVC_Monitoring), `Invoke-ITAdminActivity_1644_4724.ps1` (IT_Admin, FP có chủ đích cho SC1-V4), `Invoke-SRV02BackupNoise_33205.ps1`, `Invoke-HISReportLookup_33205.ps1` (SVC_HIS_Report tra cứu lẻ) — nhiễu nền hợp lệ; điều phối bởi `Invoke-ClinicNoiseSoak.ps1`. `Invoke-ReportBurstCluster.ps1` ghi mốc baseline; ở seed_2 chạy thêm cụm báo cáo 40 câu (đột biến hợp lệ chưa có trong baseline, ca thử FP của SC3-V3).
-- [x] `anonymize_sensitive_emr_logs.py` băm/giả danh hóa trường nhạy cảm trong file log/dataset dạng văn bản trước khi công khai. Chi tiết và giới hạn: `docs/METHODOLOGY.md` §7, `REPLAY_RUNBOOK.md` §4.2.
-
-### 3 kịch bản tấn công lẩn tránh & cấu hình Telemetry (Phần 2)
-- [x] Cấu hình `Enable-LDAP-1644-Diagnostics.reg` trên Domain Controller và `sysmon_clinic_config.xml` trên cả 3 máy (DC01, SRV02, WS01).
-- [x] Kịch bản 1 (Dò quét AD/SPN qua ADSI): 1A (loud, V1 bắt), 1B (low-and-slow, dưới ngưỡng V3), **1C (burst ~80 truy vấn <1 phút, vượt ngưỡng V3)**.
-- [x] Kịch bản 2 (Kerberoasting): 2A (RC4 `0x17` tài khoản legacy chỉ-RC4), 2B (`0x12` AES tới SVC_HIS_Database), 2C (low-and-slow 1 vé), **2D (sweep nhiều SPN)**.
-- [x] Kịch bản 3 (Lạm dụng tài khoản dịch vụ HIS đọc/xóa trái phép bảng bệnh án, `xp_cmdshell` → Event `15457`, tắt SQL Audit → `33205`): gồm **P4C (trích xuất lặp ~80 hồ sơ, né V4 nhưng vượt ngưỡng SC3-V3)**.
-
-### Thiết lập SIEM Offline (WSL2 Docker) & viết bộ luật Sigma V1 – V4 (Phần 3A)
-- [x] Cấu hình `docker-compose.yml` cho Elastic Stack Single-node trên WSL2 với giới hạn bộ nhớ `ES_JAVA_OPTS="-Xms1536m -Xmx1536m"`  (laptop 8GB RAM.)
-- [x] 4 phiên bản luật Sigma (`.yml`) và truy vấn KQL cho cả 3 kịch bản từ `v1_default_ootb` đến `v4_contextual_clinic_tuned`. Luật kế thừa và giấy phép: `CREDITS.md`, `LICENSE`.
-- [ ] Nạp thử nghiệm `.evtx` vào Kibana qua `winlogbeat_evtx_replay.yml`.
-
-### Tự động hóa đo lường & vẽ biểu đồ (Phần 3B)
-- [x] Hoàn thiện `calculate_confusion_matrix.py` tự động đọc các file đã gán nhãn trong `seed_1/`, `seed_2/` và xuất bảng thống kê TP, FP, Precision, Detection Rate.
-- [ ] Chạy script `plot_precision_recall_tradeoff.py` (dùng `matplotlib`) để xuất biểu đồ so sánh sự sụt giảm cảnh báo giả từ V2 xuống V4 lưu vào `$SEED/figures/` của từng seed.
-- [x] `Clinic_IT_Morning_Review_Playbook.md` hướng dẫn quy trình tinh chỉnh luật, kiểm tra cảnh báo cho nhân viên IT phòng khám.
-
-### Demo
-- [ ] Chạy thử luồng demo 15 phút trên VS Code & trình duyệt (Kibana Dashboard + biểu đồ xuất từ script Python).
+`clinic_200_staff_identities.csv` do `Import-ClinicADUsers.ps1` sinh tại chỗ và nằm trong `.gitignore`.
 
 ---
 
@@ -223,13 +203,16 @@ Quy trình thực nghiệm tách pha thu thập dữ liệu và pha phân tích:
 2. **Chính phủ (2025)**, *Nghị định số 356/2025/NĐ-CP quy định chi tiết một số điều và biện pháp thi hành Luật Bảo vệ dữ liệu cá nhân*, ban hành ngày 31/12/2025.
 3. **Bộ Y tế (2025)**, *Thông tư số 13/2025/TT-BYT hướng dẫn triển khai hồ sơ bệnh án điện tử*, ban hành ngày 06/06/2025 (Quy định lộ trình hoàn thành triển khai bệnh án điện tử trước ngày 31/12/2026).
 4. **Bộ Y tế (2023)**, *Quyết định số 130/QĐ-BYT và Quyết định số 4750/QĐ-BYT quy định chuẩn và định dạng dữ liệu đầu ra (XML) phục vụ quản lý, giám định và thanh toán chi phí khám chữa bệnh BHYT*.
-5. **Axelsson, S. (2000)**, *"The Base-Rate Fallacy and the Difficulty of Intrusion Detection"*, ACM Transactions on Information and System Security (TISSEC), vol. 3, no. 3, pp. 186–205, 2000 (bản hội nghị: ACM CCS 1999).
-6. **SigmaHQ**, *Sigma Specification*. https://github.com/SigmaHQ/sigma-specification
-7. **Orange Cyberdefense**, *Game of Active Directory (GOAD)*. https://github.com/Orange-Cyberdefense/GOAD
-8. **Updyke, D. et al. (2018)**, *"GHOSTS in the Machine: A Framework for Cyber-Warfare Exercise NPC Simulation"*, Technical Report CMU/SEI-2018-TR-005, Software Engineering Institute, Carnegie Mellon University. DOI 10.1184/R1/12363029.v1 (cơ sở phương pháp luận cho bộ sinh nhiễu).
-9. **Riddle, A., Westfall, K., Bates, A. (2024)**, *"ATLASv2: ATLAS Attack Engagements, Version 2"*, arXiv:2401.01341 (dataset benign + attack gán nhãn theo thời gian).
-10. **Ferriyan, A. et al. (2021)**, *"Generating Network Intrusion Detection Dataset Based on Real and Encrypted Synthetic Attack Traffic"*, Applied Sciences, 11(17), 7868. DOI 10.3390/app11177868.
-11. **CISA (2020)**, *#StopRansomware: Healthcare and Public Health (HPH) Sector* (Advisory AA20-302A). https://www.cisa.gov/stopransomware/healthcare-and-public-health-sector
+5. **Bộ Y tế (2024, 2026)**, *Quyết định số 3176/QĐ-BYT* ngày 29/10/2024 (sửa đổi Quyết định 4750) và *Quyết định số 1931/QĐ-BYT* ngày 29/06/2026 (sửa đổi Quyết định 3176).
+6. **Bộ Y tế (2025)**, *Thông tư số 33/2025/TT-BYT quy định thời hạn lưu trữ hồ sơ, tài liệu ngành y tế*, ngày 01/07/2025.
+7. **Chính phủ (2026)**, *Nghị định số 330/2026/NĐ-CP quy định xử phạt vi phạm hành chính trong lĩnh vực an ninh mạng và bảo vệ dữ liệu cá nhân*, ngày 19/08/2026.
+8. **Axelsson, S. (2000)**, *"The Base-Rate Fallacy and the Difficulty of Intrusion Detection"*, ACM Transactions on Information and System Security (TISSEC), vol. 3, no. 3, pp. 186–205, 2000 (bản hội nghị: ACM CCS 1999).
+9. **SigmaHQ**, *Sigma Specification*. https://github.com/SigmaHQ/sigma-specification
+10. **Orange Cyberdefense**, *Game of Active Directory (GOAD)*. https://github.com/Orange-Cyberdefense/GOAD
+11. **Updyke, D. et al. (2018)**, *"GHOSTS in the Machine: A Framework for Cyber-Warfare Exercise NPC Simulation"*, Technical Report CMU/SEI-2018-TR-005, Software Engineering Institute, Carnegie Mellon University. DOI 10.1184/R1/12363029.v1 (cơ sở phương pháp luận cho bộ sinh nhiễu).
+12. **Riddle, A., Westfall, K., Bates, A. (2024)**, *"ATLASv2: ATLAS Attack Engagements, Version 2"*, arXiv:2401.01341 (dataset benign + attack gán nhãn theo thời gian).
+13. **Ferriyan, A. et al. (2021)**, *"Generating Network Intrusion Detection Dataset Based on Real and Encrypted Synthetic Attack Traffic"*, Applied Sciences, 11(17), 7868. DOI 10.3390/app11177868.
+14. **CISA (2020)**, *#StopRansomware: Healthcare and Public Health (HPH) Sector* (Advisory AA20-302A). https://www.cisa.gov/stopransomware/healthcare-and-public-health-sector
 
 ## Thuật ngữ viết tắt nội bộ
 
@@ -237,13 +220,15 @@ Bảng đối chiếu các ký hiệu dùng trong repo.
 
 | Ký hiệu | Nghĩa |
 | --- | --- |
-| **DR_T / DR_LT** | Detection Rate cho bản thường / bản lẩn tránh (định nghĩa ở `calculate_confusion_matrix.py`). |
+| **DR_T / DR_LT** | Detection Rate cho pha thường / pha ngoài V1 (định nghĩa ở `calculate_confusion_matrix.py`). |
 | **SCx / Px / Vx** | Kịch bản x / pha x / phiên bản luật x (V1 mặc định → V4 ngữ cảnh). |
 | **V1 / V2 / V3 / V4** | Luật mặc định (OOTB) / nới lỏng / ngưỡng cửa sổ trượt / ngữ cảnh phòng khám. |
 | **OOTB** | Out-of-the-Box: luật có sẵn, chưa tinh chỉnh. |
 | **EP-PS-4104** | Lớp endpoint bổ trợ, luật trên PowerShell Script Block Logging (Event 4104). |
-| **1A–1C, 2A–2D, P2–P5, P4C** | Các pha của SC1, SC2, SC3; P4C là pha đọc lặp từng hồ sơ dưới `SVC_HIS_Report`. |
-| **pha vượt luật V1** | Pha tấn công mà V1 không bắt (trong code ghi là "lẩn tránh", `phase_recall_lt_rate`). |
+| **1A / 1B / 1C** | Dò SPN: `setspn` mặc định / ADSI chậm dưới ngưỡng V3 / ADSI dồn dập khoảng 80 truy vấn. |
+| **2A / 2B / 2C / 2D** | Kerberoast: RC4 `0x17` tới tài khoản legacy / AES `0x12` / một vé AES (chỉ seed_2) / quét nhiều SPN. |
+| **P2 / P3 / P4C / P4 / P5** | SQL: leo quyền sysadmin / `xp_cmdshell` / đọc lặp từng hồ sơ dưới `SVC_HIS_Report` / đọc và xóa bệnh án / tắt audit. |
+| **pha ngoài V1** | Pha nằm ngoài phạm vi bắt của V1, gồm ba cơ chế: lẩn tránh chữ ký của V1, V1 thiếu log CSDL, lẩn tránh whitelist của V4 (`docs/METHODOLOGY.md` mục 3; cột `phase_recall_lt_rate`). |
 | **EMR / HIS** | Bệnh án điện tử / phần mềm quản lý phòng khám dùng CSDL bệnh án. |
 | **SPN / TGS** | Service Principal Name / vé dịch vụ Kerberos (Event 4769). |
 | **ADSI** | Active Directory Service Interfaces, dùng truy vấn LDAP từ PowerShell. |

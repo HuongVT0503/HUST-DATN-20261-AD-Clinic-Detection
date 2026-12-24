@@ -26,8 +26,10 @@ detection:
   filter_dc_linklocal:
     IpAddress|startswith: 'fe80:'
   filter_no_source:
-    IpAddress: null             # 'Internal' hoac rong: khong co nguon de gom nhom
-  condition: selection and not filter_dc and not filter_dc_loopback and not filter_dc_linklocal and not filter_no_source
+    IpAddress: null             # khong co nguon de gom nhom
+  filter_internal:
+    IpAddress: 'Internal'       # DC tu goi; pipeline giu nguyen chuoi nay o IpAddress, con source.ip de trong
+  condition: selection and not filter_dc and not filter_dc_loopback and not filter_dc_linklocal and not filter_no_source and not filter_internal
 level: informational
 ---
 title: "[SC1-V3] Do quet LDAP qua nguong tan suat 1644 (placeholder 50/phut/nguon)"

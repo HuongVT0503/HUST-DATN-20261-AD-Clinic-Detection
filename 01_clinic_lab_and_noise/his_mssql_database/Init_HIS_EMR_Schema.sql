@@ -132,15 +132,15 @@ DENY DELETE ON [dbo].[HoSoBenhAn] TO [CLINIC\SVC_HIS_Database];
 GO
 
 -- 4b. SVC_HIS_Sync (Windows login): chỉ đọc.
-IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'CLINIC_SVC_HIS_Sync')
-    CREATE USER [CLINIC_SVC_HIS_Sync] FOR LOGIN [CLINIC\SVC_HIS_Sync];
-ALTER ROLE [db_datareader] ADD MEMBER [CLINIC_SVC_HIS_Sync];
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'CLINIC\SVC_HIS_Sync')
+    CREATE USER [CLINIC\SVC_HIS_Sync] FOR LOGIN [CLINIC\SVC_HIS_Sync];
+ALTER ROLE [db_datareader] ADD MEMBER [CLINIC\SVC_HIS_Sync];
 GO
 
 -- 4c. SVC_HIS_Report (Windows login): chỉ đọc. SC3-V4 miễn trừ khi tra cứu một hồ sơ, đọc rộng vẫn bị báo.
-IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'CLINIC_SVC_HIS_Report')
-    CREATE USER [CLINIC_SVC_HIS_Report] FOR LOGIN [CLINIC\SVC_HIS_Report];
-ALTER ROLE [db_datareader] ADD MEMBER [CLINIC_SVC_HIS_Report];
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'CLINIC\SVC_HIS_Report')
+    CREATE USER [CLINIC\SVC_HIS_Report] FOR LOGIN [CLINIC\SVC_HIS_Report];
+ALTER ROLE [db_datareader] ADD MEMBER [CLINIC\SVC_HIS_Report];
 GO
 
 PRINT N'[+] Da cap quyen toi thieu: SVC_HIS_Database (doc/ghi, cam xoa benh an da ky), SVC_HIS_Sync (chi doc), SVC_HIS_Report (chi doc, tra cuu le).';

@@ -53,7 +53,7 @@ Nguồn: Microsoft Learn "Connect to SQL Server When System Administrators Are L
 Ghi chú phạm vi: `SVC_HIS_Database` không được cấp sẵn sysadmin, chỉ có quyền ở mức database để HIS chạy, nên kẻ tấn công phải leo quyền
 như trên. Nếu cấp dư sẵn sysadmin thì sẽ không có mốc đổi role để đo.
 
-## 4. Chốt chặn trong luật V4
+## 4. Yêu cầu của Thông tư 13 trong luật V4
 
 Yêu cầu của Thông tư 13/2025 được đưa vào luật `sc3_v4_his_emr_tampering_critical_tt13.yml`:
 
@@ -61,8 +61,8 @@ Yêu cầu của Thông tư 13/2025 được đưa vào luật `sc3_v4_his_emr_t
 | --- | --- | --- | --- |
 | HIS đọc ghi bệnh án định kỳ và đồng bộ XML BHYT | Hợp pháp (đúng tài khoản dịch vụ của phần mềm HIS) | Event ID 33205 action SELECT từ `SVC_HIS_Sync` (chỉ có `db_datareader`; luật không có nhánh giám sát INSERT) (HIS client ở máy trạm `WS01`) | Loại trừ theo ngữ cảnh để giảm cảnh báo giả |
 | SELECT bảng `HoSoBenhAn` ngoài hai trường hợp hợp lệ của HIS | Vi phạm phân quyền truy cập bệnh án | 33205 action SELECT. Người rà soát đối chiếu thủ công với 4769 (vé TGS tới `SVC_HIS_Database`) theo Playbook, không có luật tương quan tự động | Cảnh báo, chỉ miễn trừ `SVC_HIS_Sync` và `SVC_HIS_Report` khi tra cứu một hồ sơ |
-| UPDATE, DELETE, DROP, TRUNCATE trên bảng `HoSoBenhAn` | Bệnh án đã ký không được sửa hay xóa trái phép. 33205 không cho biết hồ sơ đã ký hay chưa nên báo mọi lệnh | 33205 action UPDATE, DELETE hoặc statement có DROP/TRUNCATE và tên bảng | Không whitelist cho bất kỳ ai kể cả `SVC_HIS_Sync` hay `sa`, bắn CRITICAL. Giới hạn của nhánh UPDATE và ranh giới với tầng CSDL: `docs/METHODOLOGY.md` mục 9 |
-| Tắt Audit (ALTER SERVER AUDIT STATE OFF) hoặc bật `xp_cmdshell` | Cấm tuyệt đối (phá hủy lưu vết) | 33205 action đổi trạng thái Audit, và 15457 có `xp_cmdshell` (luật không xét chiều đổi, tắt `xp_cmdshell` cũng báo) | Chốt chặn, bắn CRITICAL tức thì |
+| UPDATE, DELETE, DROP, TRUNCATE trên bảng `HoSoBenhAn` | Bệnh án đã ký không được sửa hay xóa trái phép. 33205 không cho biết hồ sơ đã ký hay chưa nên báo mọi lệnh | 33205 có `object_name` = `HoSoBenhAn` và `action_id` là `UP` (UPDATE), `DL` (DELETE, TRUNCATE) hoặc `DR` (DROP) | Không whitelist cho bất kỳ ai kể cả `SVC_HIS_Sync` hay `sa`, mức critical. Giới hạn của nhánh UPDATE và ranh giới với tầng CSDL: `docs/METHODOLOGY.md` mục 9 |
+| Sửa, tắt, xóa Audit hoặc bật `xp_cmdshell` | Cấm tuyệt đối (phá hủy lưu vết) | 33205 có `action_id` `AL`/`DR` và `class_type` `A`/`SA`/`DA`, và 15457 có `xp_cmdshell` (luật không xét chiều đổi, tắt `xp_cmdshell` cũng báo) | Không whitelist, mức critical |
 
 Lưu ý: tỷ lệ giảm cảnh báo giả ở hàng whitelist sẽ điền sau replay.
 

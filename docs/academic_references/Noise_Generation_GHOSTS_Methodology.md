@@ -44,10 +44,10 @@ Source cho quy trình "trộn nhiễu hợp lệ + tấn công rồi gán nhãn 
   Khi tiếp đón, cơ sở KCB phải tra cứu thẻ BHYT trên Cổng giám định BHYT. (Công văn 3646/BYT-BH 2024, 3549/BYT-BH 2024). Từ 26/6/2025 có thí điểm ký số gói XML và đồng bộ theo thời gian thực.
 - Rủi ro ransomware lây qua AD và tài khoản dùng chung trong ngành y tế: CISA AA20-302A.
 
-**Là giả định mô hình hóa của tôi (không có văn bản nguồn):**
+**Là giả định mô hình hóa của tác giả (không có văn bản nguồn):**
 - Giờ giao ca cụ thể 7h/12h/17h.
-- Chu kỳ đồng bộ "mỗi 5 phút" (quy định chỉ bắt buộc gửi, không quy định 5 phút; tôi chọn cho lab chạy nhanh).
-- Máy trạm quầy tiếp đón/cấp cứu dùng chung giữa các ca (hợp lý về vận hành nhưng tôi không có nguồn VN cụ thể).
+- Chu kỳ đồng bộ "mỗi 5 phút" (quy định chỉ bắt buộc gửi, không quy định 5 phút; tác giả chọn cho lab chạy nhanh).
+- Máy trạm quầy tiếp đón/cấp cứu dùng chung giữa các ca (hợp lý về vận hành nhưng không có nguồn VN cụ thể).
 
 ## 5. Map nguồn vào từng script
 

@@ -70,33 +70,18 @@
     },
     {
       "lowercase": {
-        "field": "winlog.event_data.statement",
-        "target_field": "winlog.event_data.statement_lc",
-        "ignore_missing": true,
-        "description": "Ban chu thuong cho luat V4: wildcard KQL phan biet hoa thuong con SQL/LDAP thi khong. Dat cuoi de sao chep noi dung da che."
-      }
-    },
-    {
-      "lowercase": {
         "field": "winlog.event_data.SearchFilter",
         "target_field": "winlog.event_data.SearchFilter_lc",
-        "ignore_missing": true
-      }
-    },
-    {
-      "set": {
-        "field": "winlog.event_data.ScriptBlockText",
-        "copy_from": "powershell.file.script_block_text",
-        "if": "ctx.winlog?.event_data?.ScriptBlockText == null && ctx.powershell?.file?.script_block_text != null",
-        "description": "Winlogbeat 8.12.2 (routing pipeline, kenh PowerShell/Operational) doi ten winlog.event_data.ScriptBlockText -> powershell.file.script_block_text. Bu lai truong goc de buoc lowercase ben duoi tao duoc ScriptBlockText_lc, neu khong EP-PS-4104 ra 0 hit."
+        "ignore_missing": true,
+        "description": "Ban chu thuong cho SC1-V4: wildcard KQL phan biet hoa thuong con LDAP thi khong. Dat sau buoc che."
       }
     },
     {
       "lowercase": {
-        "field": "winlog.event_data.ScriptBlockText",
+        "field": "powershell.file.script_block_text",
         "target_field": "winlog.event_data.ScriptBlockText_lc",
         "ignore_missing": true,
-        "description": "Ban chu thuong cho luat EP-PS-4104: wildcard KQL phan biet hoa thuong -> khop du attacker go [AdsiSearcher] hay [adsisearcher]."
+        "description": "Ban chu thuong cho EP-PS-4104. Winlogbeat 8.12.2 doi ten winlog.event_data.ScriptBlockText -> powershell.file.script_block_text nen doc tu truong nay."
       }
     }
   ],

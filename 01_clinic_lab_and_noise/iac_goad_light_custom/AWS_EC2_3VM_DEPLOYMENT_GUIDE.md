@@ -216,6 +216,7 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise
 ```
 - Trên WS01 driver chạy phần đồng bộ HIS bằng `Start-Process -Credential CLINIC\SVC_HIS_Sync`; output ghi ở `C:\Users\Public\his_sync_*.log`. Log rỗng hoặc báo lỗi đăng nhập -> kiểm tra mật khẩu `SVC_HIS_Sync` và kiểm tra §4.1(f).
 - Trên WS01 driver cũng chạy phần monitoring health-check bằng `Start-Process -Credential CLINIC\SVC_Monitoring` (xin vé cho 2 SQL instance mỗi chu kỳ); output ở `C:\Users\Public\sql_monitoring_healthcheck.log`. Đây là **nền hợp lệ đa-SPN** cho SC2-V3: nhờ có 1 client hợp lệ xin vé 2 SPN, ngưỡng `auto` của SC2-V3 ra 3 có căn cứ và FP là mẫu âm thật. Không ghi ground truth. `-SkipMonitoring` nếu chưa tạo `SVC_Monitoring`.
+- Driver không chạy thay bằng tài khoản khác. Cuối lần chạy có dòng `[LOI] Cac buoc khong chay duoc: ...` thì sửa (thường là sai mật khẩu hoặc thiếu quyền log on) rồi soak lại từ đầu, chưa ghi mốc ở §6.1.
 - Kiểm tra ngay sau khi soak xong, trước khi tấn công: SRV02 phải có 33205 SELECT của HIS (§8.4). Bằng 0 -> truy vấn HIS lỗi, xem `his_sync_*.log`; thiếu phần này thì baseline của SC3 sai.
 - Kiểm phần reset mật khẩu: cuối `C:\Users\Public\it_admin_activity.log` phải ghi `Reset thanh cong 2/2`, và trên DC01 lệnh `(Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4724}).Count` phải từ 2 trở lên. 4724 là log nền, thiếu thì không ảnh hưởng số TP/FP.
 - **Thứ tự bắt buộc:** soak xong trên cả WS01 lẫn SRV02 → §6.1 → §7. Ngưỡng V3 chỉ tính trên sự kiện trước mốc `BASELINE,MARK` ghi ở §6.1, nên ghi mốc khi SRV02 chưa soak xong sẽ làm sai baseline SC3.
@@ -231,7 +232,7 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise
 Get-Content C:\ground_truth.csv                   # phải có 1 dòng ...,BASELINE,MARK
 ```
 - Script ghi mốc `BASELINE,MARK` vào `C:\ground_truth.csv` rồi chờ 75 giây. Với `-Drift` (chỉ seed_2) script chạy thêm 40 tra cứu lẻ hợp lệ dưới `SVC_HIS_Report` rồi chờ 75 giây nữa.
-- Cụm chỉ có ở seed_2 vì đây là đột biến hợp lệ chưa có trong giai đoạn baseline dùng để hiệu chỉnh. Giữ cỡ 40, không chỉnh sau khi xem kết quả. Lý do: `docs/METHODOLOGY.md` mục 4 và 9.
+- Cụm chỉ có ở seed_2 vì đây là ca kiểm thử vượt ngưỡng có chủ đích, dùng nghiệp vụ hợp lệ chưa có trong baseline. Giữ cỡ 40, không chỉnh sau khi xem kết quả. Lý do: `docs/METHODOLOGY.md` mục 4 và 9.
 - Log của cụm: `C:\Users\Public\his_report_burst.log`; dòng cuối phải là `Xong 40/40 ... trong <số> giay` và số giây phải dưới 60 (cửa sổ của SC3-V3 là 1 phút). `SVC_HIS_Report` cần đăng nhập được WS01 và có login SQL (`Init_HIS_EMR_Schema.sql` mục 1c/4c).
 
 ---
@@ -332,7 +333,8 @@ Ground truth: `C:\ground_truth.csv` (WS01, SC1/SC2) + `C:\ground_truth_sql.log` 
 Kiểm mốc ngay sau khi tấn công xong, trước khi xuất log (script chỉ đọc file):
 ```powershell
 cd ...\02_telemetry_and_scenarios
-.\Test-GroundTruth.ps1 -Path C:\ground_truth.csv        # WS01
+.\Test-GroundTruth.ps1 -Path C:\ground_truth.csv        # WS01, seed_1 (không có 2C)
+.\Test-GroundTruth.ps1 -Path C:\ground_truth.csv -Expected SC1-1A,SC1-1B,SC1-1C,SC2-2A,SC2-2B,SC2-2C,SC2-2D   # WS01, seed_2: thiếu -Expected thì mất mốc 2C vẫn ra [OK]
 .\Test-GroundTruth.ps1 -Path C:\ground_truth_sql.log    # SRV02
 ```
 Ra `[LOI]` (thiếu pha, END <= START, 2 pha cách nhau < 1 giây) thì chưa Stop máy: làm §7.4 rồi thu lại. `[CANH BAO]` thì xem lại, không bắt buộc thu lại (pha P5 thường chỉ dài vài ms).

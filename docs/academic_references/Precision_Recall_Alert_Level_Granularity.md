@@ -9,12 +9,12 @@ Khi đánh giá trên một tập log lớn (tổng số sự kiện thật sẽ
 - Event-level: đếm từng dòng log khớp điều kiện.
 - Alert-level (gộp nhóm): đếm số cảnh báo đẩy lên dashboard sau khi SIEM đã gom nhóm sự kiện theo cửa sổ thời gian (event aggregation).
 
-Trong đồ án này tôi chuẩn hóa theo alert-level cho cả V1 đến V4, vì đây là con số mà nhân sự IT phòng khám thật sự phải xử lý mỗi sáng. Đây là lựa chọn có chủ đích, không phải mặc định: TP, FP đếm theo số lượng cảnh báo (alerts), còn tỉ lệ phát hiện đếm theo kịch bản.
+Đồ án chuẩn hóa theo alert-level cho cả V1 đến V4, vì đây là con số mà nhân sự IT phòng khám thật sự phải xử lý mỗi sáng. Đây là lựa chọn có chủ đích, không phải mặc định: TP, FP đếm theo số lượng cảnh báo (alerts), còn tỉ lệ phát hiện đếm theo kịch bản.
 
 ## 2. Hai chỉ số và công thức
 
 - Mức cảnh báo: TP = số cảnh báo đúng, FP = số cảnh báo nhầm sinh ra từ lưu lượng nghiệp vụ hợp lệ.
-- Mức kịch bản: Detection Rate (DR) = số kịch bản có ít nhất 1 cảnh báo đúng / tổng số kịch bản (3). Tách DR_T (bản thường) và DR_LT (bản lẩn tránh).
+- Mức kịch bản: Detection Rate (DR) = số kịch bản có ít nhất 1 cảnh báo đúng / tổng số kịch bản (3). Tách DR_T (bản thường) và DR_LT (pha ngoài phạm vi bắt của V1).
 - TN: số sự kiện hợp lệ được bỏ qua chính xác.
 
 Công thức:
@@ -25,7 +25,7 @@ Công thức:
 
 Không lấy số kịch bản làm TP trong Precision: tử số đếm kịch bản còn mẫu số đếm cảnh báo là trộn 2 đơn vị.
 
-Bổ sung khi chấm: trục X của biểu đồ là `phase_recall_lt_rate` (tỷ lệ pha lẩn tránh bắt được) thay cho DR mức kịch bản, và có thêm
+Bổ sung khi chấm: trục X của biểu đồ là `phase_recall_lt_rate` (tỷ lệ pha ngoài phạm vi bắt của V1 mà luật bắt được) thay cho DR mức kịch bản, và có thêm
 số event-level (`precision_event`) cho V1/V2/V4. Quy ước chi tiết, cách gom có dùng nhãn và giới hạn: `docs/METHODOLOGY.md` mục 1, 2, 8.
 
 TN được định nghĩa cho đủ 4 ô của ma trận nhầm lẫn, nhưng không đưa vào công thức Precision/Detection Rate. Lý do nằm ở nghịch lý Base-Rate (xem file Base_Rate_Fallacy): TN trong SOC là con số khổng lồ, nếu đưa vào các độ đo như Accuracy sẽ làm sai lệch hoàn toàn bức tranh, nên vận hành SOC chỉ dùng TP, FP, FN.

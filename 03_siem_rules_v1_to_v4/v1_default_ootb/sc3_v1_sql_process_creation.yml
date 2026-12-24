@@ -18,7 +18,6 @@ logsource:
   product: windows
 detection:
   selection:
-    EventID: 1
     ParentImage|endswith: '\sqlservr.exe'
     Image|endswith:
       - '\cmd.exe'

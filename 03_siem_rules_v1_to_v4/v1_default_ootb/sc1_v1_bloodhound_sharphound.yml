@@ -16,11 +16,9 @@ logsource:
   product: windows
 detection:
   selection_setspn:
-    EventID: 1
     Image|endswith: '\setspn.exe'
     CommandLine|contains: '-Q'      # bat ca khi co -T clinic.local chen giua
   selection_sharphound:
-    EventID: 1
     CommandLine|contains:
       - 'SharpHound'
       - '--CollectionMethods'

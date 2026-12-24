@@ -22,9 +22,7 @@ powershell.exe -ExecutionPolicy Bypass -File $ImportScript
 #    Nguồn registry key: Microsoft - How to find expensive/inefficient LDAP queries (xem keep.md)
 $RegFile = Join-Path $RepoRoot "02_telemetry_and_scenarios\telemetry_configs\Enable-LDAP-1644-Diagnostics.reg"
 reg import $RegFile
-Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Diagnostics" -Name "15 Field Engineering" -Value 5 -Type DWord
-New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters" -Name "Expensive Search Results Threshold" -Value 1 -PropertyType DWord -Force | Out-Null
-New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters" -Name "Inefficient Search Results Threshold" -Value 1 -PropertyType DWord -Force | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "Khong nap duoc $RegFile, DC01 se khong ghi Event 1644." }
 
 # 3. Bật Advanced Audit Policy cho Kerberos (4769) và Logon/Logoff (4624/4625) + nới dung lượng .evtx lên 512MB
 auditpol /set /subcategory:"Kerberos Service Ticket Operations" /success:enable /failure:enable | Out-Null

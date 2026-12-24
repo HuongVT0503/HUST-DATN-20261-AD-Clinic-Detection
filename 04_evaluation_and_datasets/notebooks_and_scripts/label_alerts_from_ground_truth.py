@@ -39,6 +39,7 @@ Luu y (V3 --threshold auto / --sweep): baseline la cac su kien truoc dong BASELI
 """
 import argparse
 import ipaddress
+import os
 import sys
 import pandas as pd
 
@@ -105,8 +106,7 @@ def apply_threshold(alerts, time_col, group_col, n, window, quiet=False, distinc
     """V3 Sigma Correlation -> canh bao.
     event_count (distinct_col=None): dem so su kien trong [t0, t0+window].
     value_count  (distinct_col set): dem so gia tri rieng biet cua distinct_col trong cua so (vd so SPN/ServiceName rieng biet 1 client xin -> kerberoast sweep).
-    Moi nhom: lay su kien som nhat chua dung t0, dem trong [t0, t0+window]; >= n -> 1 canh bao, nhay qua het cua so; < n -> bo t0, xet tiep.
-    Moc thoi gian canh bao = su kien lam nguong cham n (khong phai t0 dau cua so), de --match-scenario gan dung pha (vd sweep 2D) thay vi gan nham pha som nhat trong cung cua so."""
+    >= n -> 1 canh bao tai su kien lam nguong cham n, roi nhay qua het cua so (REPLAY_RUNBOOK phu luc B)."""
     if group_col and group_col not in alerts.columns:
         sys.exit(f"[!] Khong co cot '{group_col}' de gom nhom. Xem ten cot trong CSV.")
     if distinct_col and distinct_col not in alerts.columns:
@@ -187,6 +187,28 @@ def collapse_to_alerts(alerts, time_col, group_col, window, quiet=False):
         print(f"[+] Gom alert-level: {len(df)} su kien -> {len(out)} canh bao "
               f"(cua so {window}, nhom theo {'+'.join(key_cols) if key_cols else 'tat ca'}).")
     return out
+
+
+def count_unlabeled_collapse(alerts, time_col, group_col, window):
+    """Doi chung cho collapse_to_alerts: gom theo (group_col, cua so) nhu SIEM, khong dung nhan. Cua so co it nhat 1 su kien
+    tan cong -> TP, con lai FP. Tra ve (TP, FP). Xem docs/METHODOLOGY.md muc 8."""
+    gcols = [c.strip() for c in str(group_col).split(",") if c.strip() in alerts.columns] if group_col else []
+    w = pd.Timedelta(window)
+    df = alerts.dropna(subset=[time_col]).sort_values(time_col)
+    tp, fp = 0, int(alerts[time_col].isna().sum())
+    for _, g in (df.groupby(gcols, dropna=False) if gcols else [("ALL", df)]):
+        ts, lab = g[time_col].tolist(), g["label"].tolist()
+        i = 0
+        while i < len(ts):
+            j = i
+            while j < len(ts) and ts[j] <= ts[i] + w:
+                j += 1
+            if "TP" in lab[i:j]:
+                tp += 1
+            else:
+                fp += 1
+            i = j
+    return tp, fp
 
 
 def baseline_cut(gt_files):
@@ -330,6 +352,8 @@ def main():
                          "(label,matched_scenario). Chon dung kich ban (truong "
                          "33205/1644 khong co source.ip se bao loi): SC1 'source.ip' (hoac 'winlog.event_data.SubjectUserName,source.ip'); "
                          "SC2 'winlog.event_data.TargetUserName'; SC3 'winlog.event_data.server_principal_name'; 4104 'winlog.user.name'.")
+    ap.add_argument("--collapse-check", default=None,
+                    help="CSV de ghi noi them 1 dong TP/FP theo hai cach gom (co nhan / khong nhan) cua file nay. Dung voi --collapse-window.")
     args = ap.parse_args()
 
     if not args.sweep and not args.out:
@@ -382,7 +406,14 @@ def main():
     # Gan nhan truoc, gom sau (docs/METHODOLOGY.md muc 8). V3 da o muc canh bao nen khong gom.
     alerts = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
     if args.collapse_window and not args.threshold:
-        alerts = collapse_to_alerts(alerts, args.time_col, args.collapse_group, args.collapse_window)
+        raw = alerts
+        alerts = collapse_to_alerts(raw, args.time_col, args.collapse_group, args.collapse_window)
+        if args.collapse_check:
+            tp_u, fp_u = count_unlabeled_collapse(raw, args.time_col, args.collapse_group, args.collapse_window)
+            row = pd.DataFrame([{"rule_version": args.force_version, "scenario": args.scenario,
+                                 "TP": int((alerts["label"] == "TP").sum()), "FP": int((alerts["label"] == "FP").sum()),
+                                 "TP_khong_nhan": tp_u, "FP_khong_nhan": fp_u}])
+            row.to_csv(args.collapse_check, mode="a", index=False, header=not os.path.exists(args.collapse_check))
     alerts.to_csv(args.out, index=False)
 
     n_tp = int((alerts["label"] == "TP").sum()); n_fp = int((alerts["label"] == "FP").sum())

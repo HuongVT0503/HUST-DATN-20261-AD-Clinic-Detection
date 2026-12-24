@@ -85,14 +85,6 @@
     },
     {
       "lowercase": {
-        "field": "winlog.event_data.statement",
-        "target_field": "winlog.event_data.statement_lc",
-        "ignore_missing": true,
-        "description": "Ban chu thuong cho luat V4 (SC1/SC3). Dat sau buoc che de ban _lc cung da duoc che."
-      }
-    },
-    {
-      "lowercase": {
         "field": "winlog.event_data.SearchFilter",
         "target_field": "winlog.event_data.SearchFilter_lc",
         "ignore_missing": true,

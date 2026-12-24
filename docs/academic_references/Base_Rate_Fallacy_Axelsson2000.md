@@ -1,8 +1,7 @@
 # Base-Rate Fallacy và bài toán báo động giả trong phát hiện xâm nhập
 
 > Phần nền lý thuyết cho lập luận "tại sao phải tinh chỉnh luật cho chặt thay vì cứ nới rộng để bắt cho hết".
-> File này là nơi duy nhất giữ ký hiệu minh họa (TP/FP/FN dạng placeholder, chưa phải số thật). Các file khác khi cần nhắc tới thì trỏ về đây, không chép lại, tránh lặp ở nhiều chỗ.
-> Số thật sẽ thay vào sau khi chạy replay và đếm TP/FP/FN.
+> Bảng ở mục 4 mới là khung, số điền sau khi replay và đếm TP/FP/FN.
 
 ## 1. Nguồn gốc và cách trích dẫn
 
@@ -11,7 +10,7 @@ Có hai bản của cùng một công trình, hay bị trích nhầm năm:
 - Bản hội nghị (1999): S. Axelsson, "The Base-Rate Fallacy and its Implications for the Difficulty of Intrusion Detection", Proc. 6th ACM Conf. on Computer and Communications Security (CCS '99), 1999, pp. 1-7.
 - Bản tạp chí mở rộng (2000): S. Axelsson, "The Base-Rate Fallacy and the Difficulty of Intrusion Detection", ACM Transactions on Information and System Security (TISSEC), vol. 3, no. 3, 2000, pp. 186-205. DOI: 10.1145/357830.357849.
 
-Trong quyển nên cite bản TISSEC 2000 vì nó đầy đủ và có DOI.
+Đồ án trích bản TISSEC 2000 vì nó đầy đủ và có DOI.
 
 Link đọc:
 - Bản tạp chí: https://doi.org/10.1145/357830.357849
@@ -48,13 +47,13 @@ Ký hiệu khớp với cột của `calculate_confusion_matrix.py` (không tự
 - N: tổng số sự kiện của các kênh có luật đọc (mẫu số base-rate, `docs/METHODOLOGY.md` mục 1).
 - TP, FP: số cảnh báo đúng / nhầm ở mức alert-level; `TP_events`, `FP_events`: mức sự kiện (chỉ V1/V2/V4).
 - precision = TP / (TP + FP).
-- `DR_T`, `DR_LT`: Detection Rate theo kịch bản cho bản thường / bản lẩn tránh.
-- `phase_recall_lt_rate`: số pha vượt luật V1 bắt được / tổng pha vượt luật V1 có chạy (trục X của biểu đồ).
+- `DR_T`, `DR_LT`: Detection Rate theo kịch bản cho pha thường / pha ngoài V1 (`docs/METHODOLOGY.md` mục 3).
+- `phase_recall_lt_rate`: số pha ngoài V1 bắt được / tổng pha ngoài V1 có chạy (trục X của biểu đồ).
 - GiamFP = (FP_V2 - FP_Vi) / FP_V2 * 100%: phần trăm FP giảm so với V2.
 
 | Phiên bản | TP | FP | FP_events | precision | DR_T / DR_LT | phase_recall_lt_rate | Kỳ vọng định tính |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| V1 mặc định | | | | | | | Bắt bản thường, bỏ lọt pha vượt luật V1 |
+| V1 mặc định | | | | | | | Bắt bản thường, bỏ lọt pha ngoài V1 |
 | V2 nới lỏng | | | | | | | DR cao, FP cao nhất (nhiều cảnh báo nhất) |
 | V3 ngưỡng   | | | (không có) | | | | FP giảm nhờ ngưỡng / cửa sổ trượt |
 | V4 ngữ cảnh | | | | | | | FP thấp nhờ whitelist, mẫu số nhỏ |
@@ -64,5 +63,5 @@ Giả thuyết cần kiểm chứng bằng số thật: nới luật để tăng
 
 ## 5. Đọc thêm
 
-- Axelsson, TISSEC 2000 (bản gốc, bắt buộc có trong lit review).
+- Axelsson, TISSEC 2000.
 - R. Sommer and V. Paxson, "Outside the Closed World: On Using Machine Learning for Network Intrusion Detection", IEEE S&P 2010. DOI: 10.1109/SP.2010.25. Link: https://www.icir.org/robin/papers/oakland10-ml.pdf

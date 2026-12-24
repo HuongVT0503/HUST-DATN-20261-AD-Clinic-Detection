@@ -1,7 +1,8 @@
 # Ánh xạ Sigma (`.yml`) ↔ KQL (`elastic_kibana_saved_queries.ndjson`)
 
 File `.ndjson` này chứa 13 saved query: 12 query cho ma trận (3 kịch bản × 4 phiên bản) và 1 query endpoint 4104 báo cáo riêng. Mỗi query là bản dịch
-trực tiếp từ file Sigma tương ứng, sửa luật thì phải sửa cả 2 nơi. Import vào Kibana: **Stack Management -> Saved Objects -> Import**.
+thủ công từ file Sigma tương ứng cho lược đồ Winlogbeat 8.12.2 của lab, không biên dịch bằng `sigma-cli`/pySigma. File Sigma đóng vai trò đặc tả chuẩn hóa để
+đọc và đối chiếu; `id` là UUID đúng cú pháp nhưng đặt tay theo mã kịch bản, không sinh ngẫu nhiên. Sửa luật thì phải sửa cả 2 nơi. Import vào Kibana: **Stack Management -> Saved Objects -> Import**.
 
 | Saved query (title) | Dịch từ file Sigma | Ghi chú |
 | --- | --- | --- |
@@ -37,6 +38,8 @@ Ngưỡng `N`, `T` trong file V3 là **placeholder** — phải tune từ baseli
 ## Chỗ KQL viết khác Sigma
 - SC1_V1: `-c All` có khoảng trắng nên KQL so theo `process.args` (`-c` và `All` đều có mặt) thay vì chuỗi `process.command_line`.
   Bản KQL không kiểm hai tham số đứng liền nhau nên rộng hơn Sigma một chút (vd `-c Session ... All` cũng khớp).
+- SC1_V1, SC3_V1: Sigma chỉ khai `category: process_creation`, KQL ghi rõ `event.code: "1"` (Sysmon) vì lab không thu 4688.
+- SC1_V3: Sigma loại thêm `null` và `'Internal'`; KQL chỉ cần `source.ip: *` vì hai giá trị này không đổi được sang kiểu IP.
 - SC1_V3: Sigma dùng `IpAddress|cidr: '127.0.0.0/8'` và `startswith: 'fe80:'`, KQL dùng dải `127.0.0.0/8`, `fe80::/10` trên `source.ip`; cùng phạm vi.
 - SC3_V4: tên bảng so chính xác (`object_name: "HoSoBenhAn"`, như SC3_V3); `endswith` của Sigma viết thành wildcard đầu
   (`server_principal_name: *SVC_HIS_Sync`).

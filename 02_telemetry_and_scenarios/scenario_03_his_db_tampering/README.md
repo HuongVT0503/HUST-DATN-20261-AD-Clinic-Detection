@@ -18,7 +18,7 @@ MITRE ATT&CK (chuỗi xuyên tầng): T1558.003 (P1) -> T1078/T1098 (P2) -> T105
 | P2 | OS -> DB | Từ quyền local admin trên SRV02, leo lên SQL `sysadmin` | 33205 role-change |
 | P3 | DB | Bật `xp_cmdshell` qua `sp_configure` | 15457 + Sysmon 1 (sqlservr.exe -> cmd) |
 | P4 | DB | Đọc hàng loạt + xóa bệnh án đã ký số (vượt DENY DELETE) | 33205 SELECT/DELETE |
-| P4C | DB | (Biến thể lẩn tránh) Đọc lặp ~80 hồ sơ dưới `SVC_HIS_Report` bị chiếm | cụm 33205 SL (SC3-V3 bắt, SC3-V4 miễn trừ) |
+| P4C | DB | (Lẩn tránh whitelist của SC3-V4) Đọc lặp ~80 hồ sơ dưới `SVC_HIS_Report` bị chiếm | cụm 33205 SL (SC3-V3 bắt, SC3-V4 miễn trừ) |
 | P5 | DB | Tắt SQL Server Audit để xóa dấu vết | 33205 `AL` trên server audit |
 
 Thứ tự: P2 -> P3 -> P4C -> P4 (đọc/xóa) -> P5 (tắt audit sau cùng).

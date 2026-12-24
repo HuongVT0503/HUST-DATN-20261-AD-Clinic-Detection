@@ -5,22 +5,8 @@ calculate_confusion_matrix.py
 
 Tu cac file canh bao da gan nhan (output cua label_alerts_from_ground_truth.py), tinh chi so cho V1-V4.
 
-Dinh nghia (2 muc, khong tron lan):
-  - Muc canh bao (alert-level): TP, FP dem theo tung canh bao (sau gom 5min).  Precision = TP / (TP + FP).
-  - Muc su kien (event-level): TP_events, FP_events = tong cot n_events; precision_event = TP_ev/(TP_ev+FP_ev).
-      Bao song song voi muc canh bao; V3 va hang to hop co V3 de NaN (docs/METHODOLOGY.md muc 1).
-  - Muc kich ban : Detection Rate (DR) = so kich ban co >=1 canh bao TP / tong so kich ban.
-      DR_T  = DR tinh rieng ban thuong        (pha SC1-1A, SC2-2A, SC3-P3)
-      DR_LT = DR tinh rieng cac pha lan tranh (vuot luat mac dinh V1; xem ghi chu BAN_LAN_TRANH ben duoi)
-  - phase_recall_lt_rate = so pha lan tranh bat duoc / tong pha lan tranh co chay -> truc X bieu do PR
-      (min hon DR_LT chi 4 muc 0/3..3/3, va khong lan 3 pha thuong nhu phase_recall tong).
-  - phase_recall_rate = so pha tan cong (ca thuong + evasive) bat duoc / tong pha -> chi tham khao.
-  - TN khong dua vao cong thuc (xem docs/academic_references/Base_Rate_Fallacy_Axelsson2000.md).
-
-Luu y: truc X bieu do PR la phase_recall_lt_rate, khong phai detection_rate (docs/METHODOLOGY.md muc 2).
-  --skip-phases: pha khong chay lan nay (vd seed_1 khong chay SC2-2C) -> loai khoi mau so, khong tinh "bo lot".
-  --known-fp-accounts: them FP_known va precision_excl_known (Precision sau khi bo FP cua tai khoan hop le da biet).
-  --combine V3 V4: them 1 hang danh gia to hop chay song song; TP loai trung lap theo pha, FP giu hop (xem --combine).
+Precision = TP/(TP+FP) dem theo canh bao; Detection Rate dem theo kich ban; phase_recall_lt dem theo pha ngoai pham vi bat cua V1
+(truc X cua bieu do). Dinh nghia va quy uoc: docs/METHODOLOGY.md muc 1, 2, 3, 5.
 
 Dau vao:  --labeled  cac CSV co cot rule_version, label, matched_scenario.
 Dau ra:   --out      metrics_summary.csv (plot_precision_recall_tradeoff.py doc file nay).
@@ -38,12 +24,15 @@ def fam(x):
     return str(x).split("-")[0].strip().upper()
 
 
-# BAN_LAN_TRANH = "pha lan tranh" = vuot qua luat mac dinh V1 (khong nhat thiet stealth). Dinh nghia: docs/METHODOLOGY.md muc 3.
+# NGOAI_V1 = cac pha ngoai pham vi bat cua V1, gom 3 co che (docs/METHODOLOGY.md muc 3).
 BAN_THUONG = {"SC1-1A", "SC2-2A", "SC3-P3"}
-BAN_LAN_TRANH = {"SC1-1B", "SC1-1C", "SC2-2B", "SC2-2C", "SC2-2D", "SC3-P2", "SC3-P4", "SC3-P4C", "SC3-P5"}
+NE_CHU_KY = {"SC1-1B", "SC1-1C", "SC2-2B", "SC2-2C", "SC2-2D"}      # lan tranh chu ky cua V1
+THIEU_NGUON_LOG = {"SC3-P2", "SC3-P4", "SC3-P5"}                    # V1 khong doc log SQL 33205
+NE_WHITELIST_V4 = {"SC3-P4C"}                                       # lan tranh ngoai le single_record_lookup cua SC3-V4
+NGOAI_V1 = NE_CHU_KY | THIEU_NGUON_LOG | NE_WHITELIST_V4
 
 
-def dedup_tp_across_versions(g):
+def dedup_tp_across_versions(g, quiet=False):
     """Hang to hop (vd V3+V4): pha bi nhieu phien ban bat chi giu TP cua phien ban co IT dong TP nhat o pha do (bao thu),
     FP giu hop (union). In ra cac pha ma idxmin khac idxmax de doi chieu. Tra ve (df, so_dong_TP_bi_loai)."""
     tp_mask = g["label"] == "TP"
@@ -55,7 +44,7 @@ def dedup_tp_across_versions(g):
             keep_idx.extend(grp.index.tolist())
             continue
         sizes = grp.groupby("rule_version").size()
-        if sizes.min() != sizes.max():
+        if sizes.min() != sizes.max() and not quiet:
             print(f"[i] Pha {key}: so TP moi phien ban {sizes.to_dict()} -> giu {sizes.min()} (idxmin), idxmax se giu {sizes.max()}")
         kept = grp[grp["rule_version"] == sizes.idxmin()]
         keep_idx.extend(kept.index.tolist())
@@ -108,25 +97,26 @@ def main():
     total_scen = len(scen_set) if scen_set else args.scenarios
     skip = {s.strip().upper() for s in (args.skip_phases or [])}
     # Tap pha tan cong (mau so cho phase_recall); loc theo scenario_list + loai pha khong chay (skip).
-    all_attack = {p for p in (BAN_THUONG | BAN_LAN_TRANH)
+    all_attack = {p for p in (BAN_THUONG | NGOAI_V1)
                   if (not scen_set or fam(p) in scen_set) and p not in skip}
     n_phase = len(all_attack)
-    # Tap pha lan tranh thuc su co chay (mau so cho phase_recall muc pha ban lan tranh - truc X bieu do PR).
-    lt_run = {p for p in BAN_LAN_TRANH if p in all_attack}
+    # Pha ngoai pham vi bat cua V1 co chay trong seed (mau so truc X bieu do PR).
+    lt_run = {p for p in NGOAI_V1 if p in all_attack}
     n_lt = len(lt_run)
 
     rows = []
     unknown_phases = set()
 
     known = tuple(a.lower() for a in args.known_fp_accounts)
-    ACC_COLS = ("winlog.event_data.SubjectUserName", "winlog.event_data.TargetUserName")
+    ACC_COLS = ("winlog.event_data.SubjectUserName", "winlog.event_data.TargetUserName",
+                "winlog.event_data.server_principal_name", "winlog.user.name")
 
     def count_known_fp(g):
-        """So FP cua tai khoan trong --known-fp-accounts (bo phan @MIEN cua 4769)."""
+        """So FP cua tai khoan trong --known-fp-accounts (bo phan @MIEN cua 4769 va MIEN\\ cua 33205)."""
         hit = pd.Series(False, index=g.index)
         for c in ACC_COLS:
             if c in g.columns:
-                hit |= g[c].astype(str).str.split("@").str[0].str.lower().isin(known)
+                hit |= g[c].astype(str).str.split("\\").str[-1].str.split("@").str[0].str.lower().isin(known)
         return int((hit & (g["label"] == "FP")).sum())
 
     def metrics_row(ver, g, dedup_tp=False):
@@ -151,10 +141,10 @@ def main():
         phases = {str(s).strip().upper() for s in tp_matched if str(s).strip()}
         if scen_set:
             phases = {p for p in phases if fam(p) in scen_set}
-        unk = {p for p in phases if p not in BAN_THUONG and p not in BAN_LAN_TRANH}
+        unk = {p for p in phases if p not in BAN_THUONG and p not in NGOAI_V1}
         detected = {fam(p) for p in phases}
         det_t = {fam(p) for p in phases if p in BAN_THUONG}
-        det_lt = {fam(p) for p in phases if p in BAN_LAN_TRANH}
+        det_lt = {fam(p) for p in phases if p in NGOAI_V1}
         # 0 canh bao -> Precision khong xac dinh (0/0): de trong (NaN), khong gan 0 hay 1
         precision = tp / (tp + fp) if (tp + fp) > 0 else float("nan")
         fp_known = count_known_fp(g)
@@ -175,9 +165,13 @@ def main():
             "DR_LT_rate": round(len(det_lt) / total_scen, 4),
             "phase_recall": f"{len(phases & all_attack)}/{n_phase}",
             "phase_recall_rate": round(len(phases & all_attack) / n_phase, 4) if n_phase else float("nan"),
-            # Truc X bieu do PR: recall muc pha cua rieng ban lan tranh (min hon DR_LT 4 muc, khong lan pha thuong).
+            # Truc X bieu do PR: recall muc pha cua cac pha ngoai V1 (min hon DR_LT 4 muc, khong lan pha thuong).
             "phase_recall_lt": f"{len(phases & lt_run)}/{n_lt}",
             "phase_recall_lt_rate": round(len(phases & lt_run) / n_lt, 4) if n_lt else float("nan"),
+            # Tach phase_recall_lt theo co che (docs/METHODOLOGY.md muc 3)
+            "pha_ne_chu_ky": f"{len(phases & lt_run & NE_CHU_KY)}/{len(lt_run & NE_CHU_KY)}",
+            "pha_thieu_nguon_log": f"{len(phases & lt_run & THIEU_NGUON_LOG)}/{len(lt_run & THIEU_NGUON_LOG)}",
+            "pha_ne_whitelist_v4": f"{len(phases & lt_run & NE_WHITELIST_V4)}/{len(lt_run & NE_WHITELIST_V4)}",
             "phases_detected": ",".join(sorted(phases)),
         }
 
@@ -204,8 +198,8 @@ def main():
         versions = versions + [comb_name]
 
     if unknown_phases:
-        print(f"[!] Pha la (khong thuoc ban thuong lan lan tranh), khong tinh vao DR_T/DR_LT: "
-              f"{', '.join(sorted(unknown_phases))}. Kiem matched_scenario / BAN_LAN_TRANH.")
+        print(f"[!] Pha la (khong co trong BAN_THUONG/NGOAI_V1), khong tinh vao DR_T/DR_LT: "
+              f"{', '.join(sorted(unknown_phases))}. Kiem matched_scenario / NGOAI_V1.")
 
     # Sap theo thu tu logic (V1<V2<V3<V4<...), khong theo ASCII: "V3+V4" ('+'=0x2B) khong duoc dung truoc "V4".
     def _vkey(s):
@@ -228,7 +222,7 @@ def main():
             base = sel(ver)
             # Loai trung lap nhu bang tong hop de tong cac dong khop nhau.
             if comb and ver == comb_name:
-                base, _ = dedup_tp_across_versions(base)
+                base, _ = dedup_tp_across_versions(base, quiet=True)   # bang tong hop da in
             for sc in sorted(scen_set) if scen_set else sorted(set(data["scenario"].dropna().map(fam))):
                 g = base[base["scenario"].map(fam) == sc]
                 tp_g = g[g["label"] == "TP"]
@@ -236,7 +230,7 @@ def main():
                 det.append({"rule_version": ver, "scenario": sc, "alerts": int(len(g)),
                             "TP": int(len(tp_g)), "FP": int((g["label"] == "FP").sum()),
                             "detected_T": "yes" if ph & BAN_THUONG else "no",
-                            "detected_LT": "yes" if ph & BAN_LAN_TRANH else "no",
+                            "detected_LT": "yes" if ph & NGOAI_V1 else "no",
                             "phases_detected": ",".join(sorted(ph))})
         det = pd.DataFrame(det)
         det.to_csv(args.by_scenario_out, index=False)
@@ -248,7 +242,7 @@ def main():
         print(f"[!] Bo qua --by-scenario-out {args.by_scenario_out}: input khong co cot 'scenario' "
               f"(lop endpoint bao cao nhu mot lop, khong tach theo kich ban). Khong ghi file.")
     # Ma tran phat hien theo tung pha
-    all_phases = sorted(p for p in (BAN_THUONG | BAN_LAN_TRANH) if p in all_attack)
+    all_phases = sorted(p for p in (BAN_THUONG | NGOAI_V1) if p in all_attack)
     pm = []
     for ver in versions:
         g = sel(ver)

@@ -23,6 +23,7 @@ param(
 $ErrorActionPreference = "Continue"
 $root = $PSScriptRoot
 $machine = $env:COMPUTERNAME
+$failed = @()   # bước không chạy được đúng danh tính; không chạy thay bằng tài khoản khác
 Write-Host "==== soak nhieu tren $machine (seed $Seed) ====" -ForegroundColor Cyan
 
 if ($machine -eq "WS01") {
@@ -58,6 +59,7 @@ if ($machine -eq "WS01") {
             }
             Write-Host "    Xong. Log: $($r.Log)" -ForegroundColor Gray
         } catch {
+            $failed += "SVC_HIS_Sync ($($r.Name))"
             Write-Warning "Khong chay duoc duoi SVC_HIS_Sync: $($_.Exception.Message)"
             Write-Warning "Cach khac: Register-ClinicNoiseScheduledTasks.ps1 tren WS01 (task chay dung danh tinh)."
         }
@@ -82,6 +84,7 @@ if ($machine -eq "WS01") {
             Write-Host "    [!] Khi soak xong tren ca WS01 va SRV02, chay tiep:" -ForegroundColor Yellow
             Write-Host "        Invoke-ReportBurstCluster.ps1   (ghi moc baseline; seed_2 them -Drift, guide 6.1)" -ForegroundColor Yellow
         } catch {
+            $failed += "SVC_HIS_Report"
             Write-Warning "Khong chay duoc duoi SVC_HIS_Report: $($_.Exception.Message)"
             Write-Warning "Can: SVC_HIS_Report co quyen log on + login SQL (Init_HIS_EMR_Schema muc 1c/4c). Hoac bo qua: -SkipReport."
         }
@@ -101,8 +104,8 @@ if ($machine -eq "WS01") {
                 -ArgumentList $itArgs -RedirectStandardOutput $itLog -ErrorAction Stop
             Write-Host "    Xong (danh tinh IT_Admin01). Log: $itLog" -ForegroundColor Gray
         } catch {
-            Write-Warning "Khong chay duoc duoi IT_Admin01 ($($_.Exception.Message)); chay tam duoi tai khoan hien tai."
-            & $itScript -AdminUser "IT_Admin01" -Seed $Seed
+            $failed += "IT_Admin01"
+            Write-Warning "Khong chay duoc duoi IT_Admin01: $($_.Exception.Message)"
         }
     } else {
         Write-Host "`n[bo qua] IT admin (tai khoan chua co quyen reset)." -ForegroundColor DarkGray
@@ -123,8 +126,8 @@ if ($machine -eq "WS01") {
                 -ArgumentList $monArgs -RedirectStandardOutput $monLog -ErrorAction Stop
             Write-Host "    Xong (danh tinh SVC_Monitoring, Seed=$Seed). Log: $monLog" -ForegroundColor Gray
         } catch {
-            Write-Warning "Khong chay duoc duoi SVC_Monitoring ($($_.Exception.Message)); chay tam duoi tai khoan hien tai (TargetUserName se khac SVC_Monitoring)."
-            & $monScript -Cycles 3 -Seed $Seed
+            $failed += "SVC_Monitoring"
+            Write-Warning "Khong chay duoc duoi SVC_Monitoring: $($_.Exception.Message)"
         }
     } else {
         Write-Host "`n[bo qua] Monitoring health-check." -ForegroundColor DarkGray
@@ -143,4 +146,8 @@ else {
     Write-Warning "May '$machine' khong phai WS01/SRV02. Driver chi chay tren 2 may nay."
 }
 
+if ($failed) {
+    Write-Host "`n[LOI] Cac buoc khong chay duoc: $($failed -join ', '). Nen thieu nhieu hop le, sua roi soak lai tu dau, chua ghi moc baseline." -ForegroundColor Red
+    exit 1
+}
 Write-Host "`n==== hoan tat soak nhieu tren $machine ====" -ForegroundColor Cyan

@@ -17,6 +17,14 @@ setup.template.name: "winlogbeat-clinic-replay"
 setup.template.pattern: "winlogbeat-clinic-replay-*"
 setup.template.settings:
   index.number_of_shards: 1
+# Them 2 truong chu thuong kieu wildcard (khong bi ignore_above cat) vao chinh template cua Winlogbeat. Khong tao index
+# template rieng cho cung pattern: ES chi ap mot template co priority cao nhat, nen source.ip, ServiceName... mat kieu ip/keyword.
+setup.template.overwrite: true
+setup.template.append_fields:
+  - name: winlog.event_data.ScriptBlockText_lc
+    type: wildcard
+  - name: winlog.event_data.SearchFilter_lc
+    type: wildcard
 
 output.elasticsearch:
   hosts: ["http://localhost:9200"]

@@ -34,6 +34,7 @@ detection:
     TargetUserName|startswith:                    # 4769 ghi dang UPN: <acc>@CLINIC.LOCAL. Hai dich vu HIS hop le xin ve SQL tu WS01:
       - 'SVC_HIS_Sync@'                            #   dong bo HIS (doc rong)
       - 'SVC_HIS_Report@'                          #   dich vu bao cao (tra cuu le) - noi SQL tu WS01 sinh 4769 toi SVC_HIS_Database -> nhieu hop le, whitelist theo danh tinh
+    ServiceName: 'SVC_HIS_Database'                # chi mien tru ve toi SQL cua HIS; ve toi 4 tai khoan con lai van bao
     IpAddress|endswith: '172.31.10.30'            # WS01 (4769 ghi '::ffff:172.31.10.30'), xem guide muc 1.2
   condition: selection_tgs_his and not reduction_machine and not filter_his_identity_source
 falsepositives:

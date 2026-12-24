@@ -37,16 +37,27 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
   không có luật nào giám sát, vì đồ án không có pha tấn công SMB.
 
 ## 2. Trục của biểu đồ Precision–Recall
-- Trục X = `phase_recall_lt_rate` = (số pha lẩn tránh bắt được)/(tổng pha lẩn tránh có chạy). Không dùng
-  `detection_rate` mức họ kịch bản (V1 bắt 3 pha thường → 1.0 dù bỏ lọt mọi pha lẩn tránh), cũng không dùng
+- Trục X = `phase_recall_lt_rate` = (số pha ngoài V1 bắt được)/(tổng pha ngoài V1 có chạy). Không dùng
+  `detection_rate` mức họ kịch bản (V1 bắt 3 pha thường → 1.0 dù bỏ lọt mọi pha ngoài V1), cũng không dùng
   `DR_LT_rate` (chỉ 4 mức 0/3..3/3 → các phiên bản chồng lên x=1.0, che khác biệt thật).
 - 4 phiên bản (+ hàng tổ hợp V3+V4) là các **mô hình đo riêng, không phải các bước tiến hóa** → vẽ scatter,
   không nối đường (đường nối hàm ý thứ tự/quỹ đạo tối ưu).
 
-## 3. Thuật ngữ "pha lẩn tránh"
-- "Lẩn tránh" nghĩa là vượt qua luật mặc định V1 (V1-evading phases), không có nghĩa là kín đáo. Trong quyển gọi là "pha vượt
-  luật V1"; nhãn `BAN_LAN_TRANH` và cột `phase_recall_lt_rate` trong code giữ tên cũ. Nhiều pha khá ồn (SC3-P2 khởi động lại SQL,
-  SC3-P4 xóa bệnh án, SC3-P5 tắt audit) nhưng V1 chỉ tìm `sqlservr -> cmd` hoặc chữ ký SharpHound/setspn nên không bắt.
+## 3. Các pha ngoài phạm vi bắt của V1: ba cơ chế
+"Pha ngoài phạm vi bắt của V1" (gọi tắt là pha ngoài V1) là pha mà luật mặc định V1 không bắt. Tên này không có nghĩa là mọi pha đều lẩn tránh V1.
+Tập này gồm ba cơ chế, khi phân tích phải tách ra:
+
+| Cơ chế | Pha | Giải thích | Cột kết quả |
+| --- | --- | --- | --- |
+| Lẩn tránh chữ ký của V1 | 1B, 1C, 2B, 2C, 2D | V1 có đọc nguồn log liên quan (Sysmon 1, 4769) nhưng chỉ tìm tên công cụ hoặc mã hóa RC4. Kẻ tấn công đổi sang ADSI chạy trong PowerShell hoặc xin vé AES256 | `pha_ne_chu_ky` |
+| Khoảng trống telemetry tầng CSDL của V1 | P2, P4, P5 | V1 của SC3 chỉ đọc Sysmon 1 (`sqlservr -> cmd`), không đọc 33205. Ba pha này rất ồn, chỉ cần có log SQL là thấy | `pha_thieu_nguon_log` |
+| Lẩn tránh whitelist ngữ cảnh của V4 | P4C | Đọc lặp từng hồ sơ dưới `SVC_HIS_Report`, mỗi câu khớp ngoại lệ `single_record_lookup` của SC3-V4. V3 bắt theo tần suất | `pha_ne_whitelist_v4` |
+
+- P4C không lẩn tránh V1: V1 không đọc log SQL nên cũng không thấy pha này, giống P2, P4, P5. Nó được xếp riêng vì mục đích thiết kế là thử V4.
+- Mẫu số `phase_recall_lt` vẫn gồm cả ba nhóm (8 ở seed_1, 9 ở seed_2) để thấy được chênh lệch giữa V4 và V3+V4 ở P4C.
+- Mức tăng ở nhóm thiếu telemetry đến từ việc bật thêm SQL Audit, không phải từ cách viết luật, nên không dùng nó để nói luật V2–V4
+  chống lẩn tránh tốt hơn.
+- Trong code, tập này là `NGOAI_V1`. Hậu tố `lt` trong tên cột (`phase_recall_lt`, `DR_LT`) giữ như cũ.
 
 ## 4. Ngưỡng V3 (N) và baseline
 - N = max baseline + 1. Baseline là các sự kiện trước mốc `BASELINE,MARK` trong ground truth. Mốc do
@@ -57,7 +68,7 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
 - seed_2 cùng phân phối với seed_1 (cùng lịch ca, 80 chu kỳ sync, khoảng nghỉ 0,8–2,5 giây, 2 SQL instance của
   `SVC_Monitoring`), chỉ khác lần rút ngẫu nhiên. Vì vậy seed_2 kiểm tính tái lập, không kiểm khả năng chịu biến động hành vi
   (ngày cao điểm, thêm máy trạm, đổi lịch HIS). Ngoại lệ duy nhất là cụm báo cáo 40 câu của `SVC_HIS_Report`, chỉ chạy ở seed_2 làm
-  ca đột biến hợp lệ chưa có trong baseline (mục 9).
+  ca kiểm thử vượt ngưỡng có chủ đích (mục 9).
 - `apply_threshold()` là cửa sổ trượt có nén cảnh báo: khi chạm ngưỡng thì sinh 1 cảnh báo rồi nhảy qua hết cửa sổ.
 - **N của SC3-V3 do tài khoản nào quyết định.** Luật đếm riêng từng `server_principal_name` nhưng dùng chung một N, và N bị kéo
   bởi tài khoản đọc dày nhất là `SVC_HIS_Sync`. Tính từ dãy nghỉ 0,8–2,5 giây sinh theo seed, số lần đọc của tài khoản này
@@ -87,10 +98,10 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
   EP-PS-4104 với FP của SC2-V4.
 - **`SVC_HIS_Report` có trong whitelist của SC2-V4** (cùng `SVC_HIS_Sync`, chỉ từ WS01). Vé của tài khoản này sinh ra khi chạy
   nhiễu cho SC3 nhưng vẫn nằm trong 4769 của SC2. Nếu không loại thì SC2-V4 có thêm FP. Loại `SVC_HIS_Report` mà giữ `SVC_Monitoring`
-  là lựa chọn thiết kế, chốt trước khi chạy lab và giữ nguyên cho cả hai seed, nên số FP của SC2-V4 phụ thuộc lựa chọn này. Hệ quả: nếu kẻ tấn
-  công chiếm một trong hai tài khoản này rồi Kerberoast từ WS01 thì SC2-V4 bỏ lọt. Tài khoản khác xin vé tới `SVC_HIS_Report`
-  vẫn bị bắt.
-
+  là lựa chọn thiết kế, chốt trước khi chạy lab và giữ nguyên cho cả hai seed, nên số FP của SC2-V4 phụ thuộc lựa chọn này.
+- **Whitelist của SC2-V4 chỉ miễn trừ vé tới `SVC_HIS_Database`**, vì hai tài khoản này chỉ cần nối SQL của HIS. Kẻ chiếm một trong hai tài khoản rồi
+  xin vé tới bốn tài khoản dịch vụ còn lại vẫn bị báo. Điểm mù còn lại là vé tới chính `SVC_HIS_Database` xin từ WS01: 4769 giống hệt kết nối
+  hợp lệ nên không phân biệt được ở tầng này. Chưa có pha nào thử trường hợp tài khoản trong whitelist đi Kerberoast (mục 10).
 - 2A, 2B và 2D cách nhau hơn 10 phút (guide §7.2, `Test-GroundTruth.ps1` kiểm lại) để cửa sổ của V3 không cộng SPN của nhiều pha.
 
 ## 6. SC1-V4: ca kiểm thử whitelist
@@ -126,8 +137,12 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
 - **Gom cảnh báo có dùng nhãn (`collapse_to_alerts`):** script gán nhãn trước rồi mới gom theo `(label, matched_scenario, nhóm)`,
   trong khi SIEM thật không có nhãn. Hệ quả: (1) một dòng nhiễu kéo dài qua lúc tấn công có thể bị tách thành 2 FP; (2) hai pha
   cách nhau dưới 5 phút (SC2-2B và 2C, SC3-P4 và P5) được đếm thành 2 cảnh báo, còn SIEM thật có thể gộp làm 1. Cách này chấm đúng từng pha
-  nhưng số cảnh báo lệch với SIEM vận hành thật, vì vậy có thêm số event-level (mục 1).
-
+  nhưng số cảnh báo lệch với SIEM vận hành thật, vì vậy có thêm số event-level (mục 1). Để kiểm cách gom có làm đẹp số hay không,
+  `--collapse-check` tính lại TP/FP khi gom không nhãn (cửa sổ có ít nhất một sự kiện tấn công là TP, còn lại FP). Báo Precision của V1/V2/V4 theo cả
+  hai cách; nếu thứ tự giữa các phiên bản đổi thì phải nêu ra.
+- **Hai tài khoản HIS đọc bằng hai kiểu client:** `SVC_HIS_Sync` mở tiến trình `sqlcmd` mới và xóa cache vé mỗi chu kỳ, `SVC_HIS_Report` giữ một kết
+  nối `SqlConnection`. Chi phí của `sqlcmd` làm nhịp đọc của `SVC_HIS_Sync` thưa hơn, nên N của SC3-V3 thấp hơn một phần do cách viết script, không phải do
+  nghiệp vụ. Kết luận về cụm 40 câu không phụ thuộc điểm này: cận 39 câu/phút ở mục 4 đã tính với chi phí bằng 0.
 - **Đồng hồ:** ground truth ghi theo giờ WS01/SRV02, 4769 và 1644 ghi theo giờ DC01, trong khi gán nhãn chỉ nới 5 giây. Guide §6 kiểm độ
   lệch trước khi soak.
 - **Ngưỡng LDAP 1644 = 1 chỉ dùng được trong lab.** DC thật phải nâng ngưỡng để không nghẽn, khi đó truy vấn nhỏ như pha 1B có thể không
@@ -167,12 +182,10 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
   - Phạm vi: chỉ nói về lệnh T-SQL đổi cấu hình audit. Dừng dịch vụ SQL Server hoặc xóa Application log trên SRV02 nằm ngoài luật này.
 - **Điểm mù còn lại:** P4C lặp khoảng 80 câu tra cứu đúng mẫu dưới `SVC_HIS_Report`. V4 không báo, V3 bắt theo tần suất. Nếu lặp
   chậm dưới ngưỡng thì cả hai bỏ lọt.
-- **FP của V3 ở cụm báo cáo (chỉ seed_2):** cụm 40 câu tra cứu hợp lệ của `SVC_HIS_Report` là đột biến hợp lệ chưa có trong giai
-  đoạn baseline: seed_1 (hiệu chỉnh N) không chạy cụm, seed_2 (kiểm chứng) chạy cụm sau mốc baseline. Câu hỏi được thử là luật ngưỡng
-  phản ứng thế nào khi nghiệp vụ hợp lệ dồn dập hơn mọi thứ đã thấy lúc hiệu chỉnh (workload drift). Nếu cụm vượt N thì V3 báo FP
-  còn V4 thì không; nếu không vượt thì V3 có 0 FP và báo cáo đúng như vậy. Nếu chu kỳ báo cáo này có trong 7 ngày baseline thật thì
-  N sẽ cao hơn cỡ cụm và V3 không còn FP ở đây; vì vậy kết quả này cho thấy giới hạn của V3 khi baseline thiếu một loại nghiệp vụ,
-  không ước lượng tần suất FP ngoài thực tế. Cỡ cụm chốt trước khi chạy.
+- **Cụm báo cáo 40 câu (chỉ seed_2) là ca kiểm thử vượt ngưỡng có chủ đích.** Baseline không thể vượt 39 câu/phút (mục 4), nên cỡ 40 được chọn để
+  chắc chắn chạm ngưỡng nếu cụm chạy đúng. Kết quả gần như biết trước: V3 báo FP, V4 không báo vì từng câu đúng mẫu tra cứu lẻ. Ca này minh họa cơ
+  chế: luật ngưỡng báo nhầm khi baseline thiếu một loại nghiệp vụ hợp lệ. Nó không phải phát hiện ngẫu nhiên và không ước lượng tần suất FP
+  ngoài thực tế. Nếu baseline thật đã có chu kỳ báo cáo này thì N cao hơn cỡ cụm và V3 không còn FP ở đây. Cỡ cụm chốt trước khi chạy.
 
 ## 10. Các nhánh luật chưa được kiểm thử
 Các nhánh dưới đây có trong luật nhưng không pha tấn công hay bộ nhiễu nào kích hoạt, nên không có TP/FP thực nghiệm. Khi trình bày kết quả không
@@ -182,10 +195,11 @@ Các nhánh dưới đây có trong luật nhưng không pha tấn công hay b�
 | --- | --- | --- |
 | SC1-V1 | `SharpHound`, `--CollectionMethods`, `-c All`, `Invoke-BloodHound` | Pha 1A chạy `setspn`; chỉ kích hoạt nếu tự cài SharpHound |
 | SC1-V4 | `4194304` (AS-REP roasting) | Kịch bản AS-REP đã bỏ (`docs/customized_goad_light/discard.md`) |
+| SC2-V4 | `SVC_HIS_Sync`/`SVC_HIS_Report` bị chiếm rồi xin vé tới bốn tài khoản ngoài `SVC_HIS_Database` | Luật có báo theo điều kiện viết ra, chưa có pha tấn công nào thử |
 | SC2-V4 | `0x17` tới bốn tài khoản ngoài `SVC_LIS_Lab` | Bốn tài khoản này bật AES nên KDC cấp vé `0x12` |
 | SC3-V4 | `UP` (UPDATE), `DR` trên bảng (DROP TABLE), TRUNCATE (ghi `DL`), `APRL` mức database, `AL`/`DR` trên audit specification và `DR` trên server audit | Mã đã đối chiếu trên SQL Server 2022 (guide §8.5), chưa chạy trong lab |
 | EP-PS-4104 | `Rubeus`, `Invoke-Kerberoast`, `FromBase64String`, `DirectorySearcher` | Script của lab chỉ dùng `[adsisearcher]`, `setspn` và `KerberosRequestorSecurityToken` |
 
 ## 11. Trình bày kết quả hai seed
-Mẫu số pha vượt luật V1 là 8 ở seed_1 (không chạy 2C) và 9 ở seed_2. Luôn ghi phân số `k/8`, `k/9` (cột `phase_recall_lt`), không đặt hai số thập phân
+Mẫu số pha ngoài V1 là 8 ở seed_1 (không chạy 2C) và 9 ở seed_2. Luôn ghi phân số `k/8`, `k/9` (cột `phase_recall_lt`), không đặt hai số thập phân
 cạnh nhau. Muốn so trực tiếp thì chạy lại seed_2 với `--skip-phases SC2-2C` để cùng mẫu số 8 và ghi rõ đã bỏ 2C.

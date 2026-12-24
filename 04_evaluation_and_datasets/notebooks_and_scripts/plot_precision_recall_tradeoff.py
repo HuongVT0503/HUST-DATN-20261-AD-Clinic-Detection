@@ -4,7 +4,7 @@
 plot_precision_recall_tradeoff.py
 
 Doc metrics_summary.csv (dau ra cua calculate_confusion_matrix.py) va ve 2 bieu do luu vao figures/:
-  1) Precision vs phase-level recall (ban lan tranh) cua cac phien ban luat - scatter, cac mo hinh do rieng
+  1) Precision vs phase-level recall (pha ngoai V1) cua cac phien ban luat - scatter, cac mo hinh do rieng
      (khong noi duong). Truc X = phase_recall_lt_rate.
   2) Cot FP theo phien ban, dat canh nhau muc canh bao (FP) va muc su kien (FP_events, chi V1/V2/V4).
   V3 va hang to hop co V3 ve diem vuong, diem rong = 0 canh bao: cach gom canh bao khac V1/V2/V4 (docs/METHODOLOGY.md muc 1).
@@ -39,7 +39,7 @@ def main():
     if not os.path.exists(args.metrics):
         sys.exit(f"[!] Khong thay {args.metrics}. Chay calculate_confusion_matrix.py truoc.")
     df = pd.read_csv(args.metrics)
-    # Truc recall = phase_recall_lt_rate (so pha lan tranh bat duoc / tong pha lan tranh). Ly do chon: docs/METHODOLOGY.md muc 2.
+    # Truc recall = phase_recall_lt_rate (so pha ngoai V1 bat duoc / tong pha ngoai V1). Ly do chon: docs/METHODOLOGY.md muc 2.
     for c in ("rule_version", "precision", "phase_recall_lt_rate", "FP"):
         if c not in df.columns:
             sys.exit(f"[!] {args.metrics} thieu cot '{c}'. Chay lai calculate_confusion_matrix.py ban moi.")
@@ -54,7 +54,7 @@ def main():
     df = df.sort_values("rule_version", key=lambda col: col.map(_vkey)).reset_index(drop=True)
     os.makedirs(args.outdir, exist_ok=True)
 
-    # --- Bieu do 1: Precision - phase-level recall (ban lan tranh) ---
+    # --- Bieu do 1: Precision - phase-level recall (pha ngoai V1) ---
     # Scatter, khong noi duong (ly do: docs/METHODOLOGY.md muc 2).
     df["y"] = df["precision"].fillna(0)   # 0 canh bao: Precision khong xac dinh -> diem rong o y=0
     fig, ax = plt.subplots(figsize=(7, 5.5))
@@ -72,9 +72,9 @@ def main():
                        mk("s", "#2563eb", "V3 hoặc tổ hợp có V3 (cửa sổ trượt)"),
                        mk("o", "white", "Ký hiệu rỗng: 0 cảnh báo, Precision không xác định")],
               fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=1, frameon=False)
-    ax.set_xlabel("Tỉ lệ phát hiện pha lẩn tránh (số pha lẩn tránh bắt được / tổng pha lẩn tránh)")
+    ax.set_xlabel("Tỉ lệ phát hiện pha ngoài phạm vi bắt của V1 (số pha bắt được / tổng số pha)")
     ax.set_ylabel("Precision")
-    ax.set_title("Precision và tỉ lệ phát hiện pha lẩn tránh theo phiên bản luật")
+    ax.set_title("Precision và tỉ lệ phát hiện pha ngoài phạm vi bắt của V1")
     ax.set_xlim(-0.04, 1.18); ax.set_ylim(-0.08, 1.12)
     ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])   # chua le phai cho nhan trung toa do
     ax.grid(True, alpha=0.3)
