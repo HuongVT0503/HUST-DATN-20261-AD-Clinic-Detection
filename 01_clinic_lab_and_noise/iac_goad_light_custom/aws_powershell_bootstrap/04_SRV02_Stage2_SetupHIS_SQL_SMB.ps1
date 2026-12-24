@@ -1,17 +1,17 @@
 ﻿<#
 .SYNOPSIS
     04_SRV02_Stage2_SetupHIS_SQL_SMB.ps1
-    Chạy trên SRV02 SAU khi đã join miền và đăng nhập lại bằng CLINIC\Administrator.
+    Chạy trên SRV02 sau khi đã join miền và đăng nhập lại bằng CLINIC\Administrator.
     - Thêm service account vào Local Administrators.
     - Tạo SMB Share ẩn \\SRV02\BenhAn$ + SACL (gọi Setup_SMB_BenhAn_Share.ps1).
     - Cài MS SQL Server Express (Mixed Mode), nạp HIS_ClinicDB + SQL Audit 33205.
     - Cài Sysmon.
 .NOTES
     Bản tách tay của PLAY 4 trong provisioning_clinic.yml.
-    SQL cài ở Mixed Mode (/SECURITYMODE=SQL) vì SQL Express cần Mixed Mode cho setup; NHƯNG toàn bộ nhiễu
-    và kịch bản CHỈ nối bằng Windows auth (-E), KHÔNG dùng `sa`/SQL auth. Vì vậy `sa` đặt MẬT KHẨU MẠNH
-    riêng (KHÔNG trùng Password123! của SVC_HIS_Database) để không tạo backdoor "sa yếu" — nhất quán với tiền đề
-    Threat Model ở scenario_03/README (điểm tựa là foothold Windows-auth + quyền local-admin, KHÔNG phải sa yếu).
+    SQL cài ở Mixed Mode (/SECURITYMODE=SQL) vì SQL Express cần Mixed Mode cho setup; nhưng toàn bộ nhiễu
+    và kịch bản chỉ nối bằng Windows auth (-E), không dùng `sa`/SQL auth. Vì vậy `sa` đặt mật khẩu mạnh
+    riêng (không trùng Password123! của SVC_HIS_Database) để không tạo backdoor "sa yếu" — nhất quán với tiền đề
+    Threat Model ở scenario_03/README (điểm tựa là foothold Windows-auth + quyền local-admin, không phải sa yếu).
     Nếu muốn full Server Audit chuẩn hơn thì cân nhắc SQL Developer Edition
     (miễn phí cho lab) thay cho Express, xem ghi chú trong keep.md.
 #>
@@ -20,9 +20,9 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 Write-Host "[*] [SRV02 - Stage 2] Repo root: $RepoRoot" -ForegroundColor Cyan
 
-# 1. Local Administrators của SRV02: CHỈ SVC_HIS_Database (over-privilege có chủ đích, là điểm tựa
+# 1. Local Administrators của SRV02: chỉ SVC_HIS_Database (over-privilege có chủ đích, là điểm tựa
 #    leo thang single-user mode của Kịch bản 3 - xem scenario_03/README.md) + nhóm IT.
-#    KHÔNG thêm SVC_HIS_Sync (tài khoản đồng bộ chỉ đọc, không được là local admin - least privilege).
+#    Không thêm SVC_HIS_Sync (tài khoản đồng bộ chỉ đọc, không được là local admin - least privilege).
 Add-LocalGroupMember -Group "Administrators" -Member "CLINIC\SVC_HIS_Database", "CLINIC\GRP_IT_Admin" -ErrorAction SilentlyContinue
 
 # 2. Cài Chocolatey nếu chưa có
@@ -42,7 +42,7 @@ powershell.exe -ExecutionPolicy Bypass -File $SmbScript
 New-Item -Path "C:\Tools" -ItemType Directory -Force | Out-Null
 $SqlIni = "C:\Tools\sql_default_instance.ini"
 # SAPWD dat manh de sa khong thanh backdoor "sa yeu"; khong kich ban/nhieu nao dung sa (tat ca Windows auth -E).
-# LUU Y: KHONG viet comment trong here-string ben duoi. Noi dung here-string se ghi nguyen van ra file .ini;
+# Luu y: khong viet comment trong here-string ben duoi. Noi dung here-string se ghi nguyen van ra file .ini;
 #        SQL Server config dung ';' lam dau comment, nen '#' (hoac bat ky chu thich nao) tren dong SAPWD se bi
 #        tinh la mot phan gia tri mat khau -> cai dat that bai.
 @"
@@ -81,7 +81,7 @@ if (-not (Get-Service Sysmon64 -ErrorAction SilentlyContinue)) {
     if ((Test-Path $SysmonConfig) -and ((Get-Item $SysmonConfig).Length -gt 0)) {
         C:\Tools\Sysmon\Sysmon64.exe -accepteula -i $SysmonConfig
     } else {
-        Write-Warning "sysmon_clinic_config.xml đang RỖNG. Cài Sysmon mặc định tạm thời, nhớ điền file này."
+        Write-Warning "sysmon_clinic_config.xml đang rỗng. Cài Sysmon mặc định tạm thời, nhớ điền file này."
         C:\Tools\Sysmon\Sysmon64.exe -accepteula -i
     }
 }

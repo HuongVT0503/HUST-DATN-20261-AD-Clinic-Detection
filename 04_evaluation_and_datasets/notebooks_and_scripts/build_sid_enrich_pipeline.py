@@ -1,16 +1,9 @@
 #!/usr/bin/env python3
 """Tao ingest pipeline 'clinic-sid-enrich' tu bang anh xa SID -> SamAccountName.
 
-Event 4104 (PowerShell Script Block Logging) KHONG ghi ten tai khoan trong EventData;
-danh tinh chi nam o SID (Security.UserID, header .evtx). Khi replay offline NGOAI mien
-clinic.local (DC01 da Terminate) thi SID khong tu phan giai -> winlog.user.name TRONG ->
-filter SVC_HIS_Sync/SVC_Monitoring cua EP-PS-4104 vo tac dung va --collapse-group
-winlog.user.name khong tach duoc nguoi dung.
-
-Script nay doc sid_samaccountname_map.csv (cot: SID,SamAccountName) - bang nay PHAI xuat
-tu Get-ADUser TRUOC khi Terminate DC01 (xem AWS_EC2_3VM_DEPLOYMENT_GUIDE muc 8) - va in ra
-JSON pipeline dat winlog.user.name tu winlog.user.identifier cho rieng event 4104.
-KHONG hard-code SID nao vao repo (SID sinh moi moi lan dung lab).
+Event 4104 chi ghi SID. May phan tich ngoai mien khong doi duoc SID ra ten, nen winlog.user.name trong va bo loc
+tai khoan dich vu cua EP-PS-4104 mat tac dung. Script doc bang SID,SamAccountName (xuat tu DC01, guide muc 8) va in
+ra pipeline dien winlog.user.name cho event 4104. Dung o REPLAY_RUNBOOK muc 4.3.
 
 Dung:
   python3 -I build_sid_enrich_pipeline.py sid_samaccountname_map.csv \

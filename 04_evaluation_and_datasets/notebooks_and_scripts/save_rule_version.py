@@ -67,7 +67,7 @@ def main():
         old = read_hashes(args.compare)
         diff = [p for p in TRACKED if old.get(p) != hashes[p]]
         if diff:
-            sys.exit(f"[!] KHAC voi {args.compare}, khong ghi file:\n  " + "\n  ".join(diff))
+            sys.exit(f"[!] khac voi {args.compare}, khong ghi file:\n  " + "\n  ".join(diff))
         print(f"[+] Trung toan bo {len(TRACKED)} muc voi {args.compare}.")
 
     out = Path(args.seed_dir) / "RULE_VERSION.txt"

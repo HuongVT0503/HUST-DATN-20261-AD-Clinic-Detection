@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
     06_WS01_Stage2_InitWorkstation.ps1
-    Chạy trên WS01 SAU khi đã join miền. Cho phép nhóm Y Bác sĩ/Lễ tân đăng nhập,
+    Chạy trên WS01 sau khi đã join miền. Cho phép nhóm Y Bác sĩ/Lễ tân đăng nhập,
     cài sqlcmd và Sysmon. WS01 là nơi chạy bộ sinh nhiễu và là điểm xuất phát (Patient Zero).
 .NOTES
     Bản tách tay của PLAY 5 trong provisioning_clinic.yml.
@@ -16,7 +16,7 @@ Add-LocalGroupMember -Group "Remote Desktop Users" -Member "CLINIC\GRP_BacSi", "
 Add-LocalGroupMember -Group "Users" -Member "CLINIC\GRP_BacSi", "CLINIC\GRP_YTa", "CLINIC\GRP_LeTan" -ErrorAction SilentlyContinue
 
 # 1b. Bảo đảm có setspn.exe + module ActiveDirectory cho Kịch bản 1A (dò quét SPN native).
-#     WS01 là Windows Server 2022 nên dùng Install-WindowsFeature RSAT-AD-Tools (KHÔNG phải Add-WindowsCapability,
+#     WS01 là Windows Server 2022 nên dùng Install-WindowsFeature RSAT-AD-Tools (không phải Add-WindowsCapability,
 #     vốn là cơ chế RSAT của Windows client). Cài ở bước dựng lab để script tấn công không phải cài (tránh thời
 #     gian cài lọt vào cửa sổ ground truth SC1-1A).
 if (-not (Get-Command setspn.exe -ErrorAction SilentlyContinue)) {
@@ -44,7 +44,7 @@ if (-not (Get-Service Sysmon64 -ErrorAction SilentlyContinue)) {
     if ((Test-Path $SysmonConfig) -and ((Get-Item $SysmonConfig).Length -gt 0)) {
         C:\Tools\Sysmon\Sysmon64.exe -accepteula -i $SysmonConfig
     } else {
-        Write-Warning "sysmon_clinic_config.xml đang RỖNG. Cài Sysmon mặc định tạm thời, nhớ điền file này."
+        Write-Warning "sysmon_clinic_config.xml đang rỗng. Cài Sysmon mặc định tạm thời, nhớ điền file này."
         C:\Tools\Sysmon\Sysmon64.exe -accepteula -i
     }
 }

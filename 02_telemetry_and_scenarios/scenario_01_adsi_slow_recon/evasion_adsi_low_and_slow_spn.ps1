@@ -1,8 +1,8 @@
 ﻿<#
 .SYNOPSIS
     evasion_adsi_low_and_slow_spn.ps1
-    Kich ban 1B (EVASION): do quet AD "low and slow" bang [adsisearcher] .NET tich hop
-    san trong PowerShell. KHONG dung SharpHound/setspn nen vuot qua V1. Sinh Event ID
+    Kich ban 1B (evasion): do quet AD "low and slow" bang [adsisearcher] .NET tich hop
+    san trong PowerShell. Khong dung SharpHound/setspn nen vuot qua V1. Sinh Event ID
     1644 tren DC01 (Directory Service log), khong sinh chu ky tool.
 .NOTES
     Lab co lap. MITRE: T1087.002, T1018, T1069.002. Lam bang .NET native, khong tool ngoai.
@@ -24,7 +24,7 @@ if (-not (Test-Path $GtFile)) { "timestamp,scenario,phase" | Set-Content -Path $
 "$(Get-Date -Format 'o'),SC1-1B,START" | Add-Content -Path $GtFile
 
 Write-Host "[*] [SC1-1B EVASION] Do quet ADSI low-and-slow (muc tieu: vuot qua V1, sinh 1644)." -ForegroundColor Cyan
-Write-Host "    BAT DAU: $(Get-Date -Format 'o')" -ForegroundColor Yellow
+Write-Host "    bat dau: $(Get-Date -Format 'o')" -ForegroundColor Yellow
 
 # Cac bo loc LDAP nhay cam: tim SPN dich vu, tai khoan admin, mat khau de lo trong Description.
 $Filters = @(
@@ -52,5 +52,5 @@ for ($i = 1; $i -le $QueryCount; $i++) {
 
 "$(Get-Date -Format 'o'),SC1-1B,END" | Add-Content -Path $GtFile
 
-Write-Host "    KET THUC: $(Get-Date -Format 'o')" -ForegroundColor Yellow
+Write-Host "    ket thuc: $(Get-Date -Format 'o')" -ForegroundColor Yellow
 Write-Host "[+] [SC1-1B] Xong. Kiem tra DC01 -> Directory Service log -> Event ID 1644." -ForegroundColor Green

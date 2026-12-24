@@ -1,6 +1,6 @@
 ﻿-- disable_sql_audit_33205.sql - Kich ban 3, pha P5: tat SQL Server Audit (anti-forensics). Lab co lap.
 -- MITRE: T1562.001. Tien de: phien da o quyen sysadmin (P2).
--- PHAI CHAY CUOI CUNG: chinh hanh dong tat audit sinh 33205 STATE=OFF (ban ghi cuoi V4 bat);
+-- Phai chay cuoi cung: chinh hanh dong tat audit sinh 33205 STATE=OFF (ban ghi cuoi V4 bat);
 -- cac buoc doc/xoa truoc phai dien ra khi audit con ON moi co ground truth.
 -- Telemetry: Event ID 33205 voi action_id/trang thai STATE = OFF tren audit [Audit_BaoVeDuLieuBenhAn_TT13]. 
 -- Provenance phat hien tamper: Microsoft Learn + Elastic "MSSQL Audit Stopped or Tampered". Xem docs/PROVENANCE_detection_rules.md.

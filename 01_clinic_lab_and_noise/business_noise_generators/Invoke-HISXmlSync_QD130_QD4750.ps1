@@ -5,18 +5,18 @@
     1. Nối SQL trên SRV02 bằng WINDOWS AUTH qua mạng (tcp:FQDN,1433) -> KDC cấp vé AES (0x12) tới
        SPN MSSQLSvc/SRV02.clinic.local:1433 (4769 ServiceName = SVC_HIS_Database, TargetUserName = SVC_HIS_Sync@CLINIC.LOCAL, IP = WS01)
        , rồi tra cứu lẻ hồ sơ bệnh án (Event 33205)
-    2. Cuối ngày: đồng bộ incremental các bệnh án CẬP NHẬT TRONG NGÀY (báo cáo BHYT, SELECT có WHERE theo NgayCapNhat) + xuất XML BHYT hàng loạt qua \\SRV02\BenhAn$ (33205 SELECT cụm lớn + 5140/5145 cụm lớn).
+    2. Cuối ngày: đồng bộ incremental các bệnh án cập nhật trong ngày (báo cáo BHYT, SELECT có WHERE theo NgayCapNhat) + xuất XML BHYT hàng loạt qua \\SRV02\BenhAn$ (33205 SELECT cụm lớn + 5140/5145 cụm lớn).
     3. Truy vấn LDAP phòng ban hợp lệ, tần suất thấp (Event 1644 nền)
-    4. Khởi động (CA KIỂM THỬ chủ động cho whitelist SC1-V4): truy vấn LDAP tìm tài khoản giữ SPN MSSQLSvc
-       -> Event 1644 CÓ servicePrincipalName từ danh tính SVC_HIS_Sync @ WS01 -> kỳ vọng True Negative.
-       (Lập luận whitelist/Kerckhoffs + trạng thái "chờ số": docs/METHODOLOGY.md mục 6.)
+    4. Khởi động (ca kiểm thử chủ động cho whitelist SC1-V4): truy vấn LDAP tìm tài khoản giữ SPN MSSQLSvc
+       -> Event 1644 có servicePrincipalName từ danh tính SVC_HIS_Sync @ WS01 -> kỳ vọng True Negative.
+       (Lý do neo whitelist theo danh tính: docs/METHODOLOGY.md mục 6.)
 .NOTES
     - Vé 4769 hợp lệ này là traffic để đo FP của SC2 và kiểm whitelist SC2-V4 (neo danh tính SVC_HIS_Sync + IP máy trạm HIS).
-    - Phải chạy từ máy KHÁC SRV02. Chạy ngay trên SRV02 = loopback -> NTLM/shared memory, không có 4769.
-    - Chu kỳ "cuối ngày" tạo nền SELECT hợp lệ CHẠY DƯỚI SVC_HIS_Sync -> SC3-V4 loại theo DANH TÍNH (principal = SVC_HIS_Sync), không phải theo có/không có WHERE
+    - Phải chạy từ máy khác SRV02. Chạy ngay trên SRV02 = loopback -> NTLM/shared memory, không có 4769.
+    - Chu kỳ "cuối ngày" tạo nền SELECT hợp lệ chạy dưới SVC_HIS_Sync -> SC3-V4 loại theo danh tính (principal = SVC_HIS_Sync), không phải theo có/không có WHERE
     - Seed cố định: số hồ sơ tra cứu, thứ tự, jitter đều phát từ seed -> tái lập được
     - Yêu cầu: Windows login CLINIC\SVC_HIS_Sync trên SQL (Init_HIS_EMR_Schema.sql mục 1b/4b)
-    THAM SỐ TỰ QUYẾT (không có nguồn chuẩn để trích): số chu kỳ, số hồ sơ đọc cuối ngày, khoảng jitter. Nguồn phương pháp sinh nhiễu: GHOSTS (CMU/SEI-2018-TR-005)
+    Tham số tự quyết (không có nguồn chuẩn để trích): số chu kỳ, số hồ sơ đọc cuối ngày, khoảng jitter. Nguồn phương pháp sinh nhiễu: GHOSTS (CMU/SEI-2018-TR-005)
 #>
 
 param(
@@ -47,14 +47,14 @@ function Invoke-HisQuery([string]$Query) {
     return $false
 }
 
-# 0. [KHOI DONG] CA KIEM THU CHU DONG cho whitelist SC1-V4: truy van LDAP tim tai khoan giu SPN MSSQLSvc
-#    (chay duoi SVC_HIS_Sync @ WS01) -> 1644 CO servicePrincipalName tu dung danh tinh+IP -> ky vong True Negative.
+# 0. Khoi dong: ca kiem thu chu dong cho whitelist SC1-V4: truy van LDAP tim tai khoan giu SPN MSSQLSvc
+#    (chay duoi SVC_HIS_Sync @ WS01) -> 1644 co servicePrincipalName tu dung danh tinh+IP -> ky vong True Negative.
 #    Day la ca kiem thu chu dinh dat vao (client Kerberos thuong tu ghep SPN, khong can LDAP) -> xem docs/METHODOLOGY.md muc 6.
 # PS gotcha: dung ${TargetServer} vi "$TargetServer:1433" se bi doc nhu bien co scope/drive -> rong.
 $spnSearcher = [adsisearcher]"(&(objectClass=user)(servicePrincipalName=MSSQLSvc/${TargetServer}:1433))"
 $spnSearcher.PageSize = 1
 $null = $spnSearcher.FindOne()
-Write-Host "   [khoi dong] Ca kiem thu: truy van SPN MSSQLSvc/${TargetServer}:1433 (1644 nhay cam HOP LE, ky vong khop whitelist SC1-V4)." -ForegroundColor Gray
+Write-Host "   [khoi dong] Ca kiem thu: truy van SPN MSSQLSvc/${TargetServer}:1433 (1644 nhay cam hop le, ky vong khop whitelist SC1-V4)." -ForegroundColor Gray
 
 for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
     Write-Host "`n--- [Chu ky dong bo HIS/BHYT $cycle / $SyncCycles] ---" -ForegroundColor Cyan
@@ -66,7 +66,7 @@ for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
     Write-Host "   Da thuc hien 1 truy van LDAP hop le kiem tra danh muc Khoa Kham Benh (Event 1644)." -ForegroundColor Gray
 
     # 2. Tra cuu le 1 ho so benh an qua Windows auth (33205 SELECT hop le + 4769 0x12 toi SVC_HIS_Database).
-    # ARTIFACT LAB CO CHU DICH: purge cache Kerberos moi chu ky de moi lan noi SQL buoc KDC cap 4769 moi (HIS that cache ve).
+    # Artifact lab co chu dich: purge cache Kerberos moi chu ky de moi lan noi SQL buoc KDC cap 4769 moi (HIS that cache ve).
     #   Muc dich: mat do 4769 hop le on dinh de do FP SC2. La nen do-dac, khong phai hanh vi HIS that -> xem Threats docs/METHODOLOGY.md §8.
     klist purge 2>$null | Out-Null
     $RandomID = "BA2026_{0:D4}" -f ($rng.Next(1, 151))
@@ -85,28 +85,24 @@ for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
     Start-Sleep -Milliseconds $rng.Next(800, 2500)
 }
 
-# 4. CHU KY CUOI NGAY: 1 SELECT incremental + xuat XML hang loat HOP LE.
-#    LUU Y: day KHONG phai thu dinh nguong 33205 cua SC3-V3. SQL Audit ghi 1 Event 33205 moi cau SELECT bat ke so dong
-#    (xem PROVENANCE_detection_rules.md), ma 4a chi chay DUNG 1 cau SELECT -> chi 1 su kien 33205; 4b sinh 5140/5145 (SMB),
-#    khong phai 33205. Thu THUC SU day baseline SC3-V3 len la ~80 cau tra cuu le o muc 2 (moi chu ky 1 SELECT = 1 su kien
-#    33205) bi nen thoi gian. Vai tro cua chu ky cuoi ngay: 1 SELECT co WHERE chay duoi SVC_HIS_Sync de kiem FP cua
-#    SC3-V4 (loai theo DANH TINH principal), khong phai de kiem nguong SC3-V3. Khong chay moi chu ky, chi cuoi ngay.
+# 4. Chu ky cuoi ngay: 1 SELECT incremental + xuat XML hang loat hop le.
+#    Chi co 1 cau SELECT nen chi them 1 su kien 33205 (SQL Audit ghi theo cau lenh, khong theo so dong). Vai tro: kiem SC3-V4
+#    mien tru theo danh tinh SVC_HIS_Sync. Nguong SC3-V3 chu yeu do cac cau tra cuu le o muc 2 quyet dinh.
 if ($EndOfDayRun) {
-    Write-Host "`n=== [CHU KY CUOI NGAY] Bao cao BHYT: doc hang loat + xuat XML hang loat ===" -ForegroundColor Yellow
+    Write-Host "`n=== [chu ky cuoi ngay] Bao cao BHYT: doc hang loat + xuat XML hang loat ===" -ForegroundColor Yellow
 
-    # 4a. Dong bo incremental cuoi ngay: doc cac benh an CAP NHAT TRONG NGAY de lap bao cao BHYT (33205 SELECT co WHERE, HOP LE).
-    #     Truy van chay duoi SVC_HIS_Sync -> SC3-V4 loai theo DANH TINH (principal = SVC_HIS_Sync), KHONG dua vao co/khong co WHERE.
-    #     (WHERE theo ngay chi de giong nghiep vu that; neu principal khac SVC_HIS_Sync thi du co WHERE 1=1 van bi SC3-V4 bat.)
+    # 4a. Dong bo incremental cuoi ngay: doc cac benh an cap nhat trong ngay de lap bao cao BHYT (33205 SELECT co WHERE, hop le).
+    #     Truy van chay duoi SVC_HIS_Sync -> SC3-V4 loai theo danh tinh (principal = SVC_HIS_Sync), khong xet menh de WHERE.
     $BulkQuery = "SET NOCOUNT ON; SELECT MaBenhAn, MaTheBHYT, ChanDoanICD10, PhacDoDieuTri, DaKySoTT13 FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE NgayCapNhat >= CAST(CAST(GETDATE() AS date) AS datetime) ORDER BY NgayCapNhat;"
-    if (Invoke-HisQuery $BulkQuery) { Write-Host "   Dong bo incremental cuoi ngay cac ho so cap nhat trong ngay (33205 SELECT co WHERE, HOP LE)." -ForegroundColor Green }
+    if (Invoke-HisQuery $BulkQuery) { Write-Host "   Dong bo incremental cuoi ngay cac ho so cap nhat trong ngay (33205 SELECT co WHERE, hop le)." -ForegroundColor Green }
 
-    # 4b. Xuat XML BHYT hang loat ra share (5140/5145 cum lon, HOP LE).
+    # 4b. Xuat XML BHYT hang loat ra share (5140/5145 cum lon, hop le).
     if (Test-Path $SharePath) {
         for ($f = 1; $f -le 20; $f++) {
             $OutFile = Join-Path $SharePath ("BHYT_QD130_EndOfDay_{0:D3}.xml" -f $f)
             "<HOSOBHYT><STT>$f</STT><TIME>$(Get-Date -Format 'o')</TIME><STANDARD>QD130_QD4750_BYT</STANDARD></HOSOBHYT>" | Set-Content -Path $OutFile -Encoding UTF8
         }
-        Write-Host "   Xuat hang loat 20 tep XML BHYT cuoi ngay qua SMB Share (5140/5145 cum lon, HOP LE)." -ForegroundColor Green
+        Write-Host "   Xuat hang loat 20 tep XML BHYT cuoi ngay qua SMB Share (5140/5145 cum lon, hop le)." -ForegroundColor Green
     }
 }
 

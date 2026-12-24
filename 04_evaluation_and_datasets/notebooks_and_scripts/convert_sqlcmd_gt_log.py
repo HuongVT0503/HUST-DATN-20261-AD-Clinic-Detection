@@ -12,7 +12,7 @@ Dung:
   python3 convert_sqlcmd_gt_log.py ground_truth_sql.log ground_truth_sql.csv
   python3 convert_sqlcmd_gt_log.py ground_truth_variant.log ground_truth_variant.csv --variant
 
---variant: dung cho bien the SC3 "tat audit truoc", GIU 2 pha con rieng:
+--variant: dung cho bien the SC3 "tat audit truoc", giu 2 pha con rieng:
   VARIANT_P2 -> SC3-VAR-P2 (them role) ; VARIANT_AUDITOFF -> SC3-VAR-AUDITOFF (tat audit).
   Nhan "VARIANT" tron (ban cu, khong pha con) -> SC3-VAR-AUDITFIRST (tuong thich nguoc).
 """
@@ -35,7 +35,7 @@ def load_text(path):
         text = raw.decode("utf-8-sig", errors="replace")
     else:
         # Khong co BOM. PowerShell 5.1 Out-File/Tee-Object -Append vao file 0 byte da ton tai
-        # thuong ra UTF-16LE KHONG BOM -> neu decode latin-1 se de lai byte \x00 xen giua moi ky tu,
+        # thuong ra UTF-16LE khong BOM -> neu decode latin-1 se de lai byte \x00 xen giua moi ky tu,
         # regex khong khop dong nao va xuat ra 0 dong. Phat hien UTF-16 khong BOM qua ty le byte NUL.
         sample = raw[:4096]
         if sample and sample.count(0) > len(sample) * 0.25:

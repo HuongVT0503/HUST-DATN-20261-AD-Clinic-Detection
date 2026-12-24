@@ -1,15 +1,15 @@
 <#
 .SYNOPSIS
     attack_kerberoast_sweep_multi_spn.ps1
-    Kich ban 2D (SWEEP): Kerberoasting QUET NHIEU SPN - 1 tai khoan bi chiem (ví dụ BS_BacSi001) xin ve TGS
-    cho TAT CA tai khoan dich vu co SPN trong mien, trong mot cua so ngan.
+    Kich ban 2D (sweep): Kerberoasting quet nhieu SPN - 1 tai khoan bi chiem (ví dụ BS_BacSi001) xin ve TGS
+    cho tat ca tai khoan dich vu co SPN trong mien, trong mot cua so ngan.
     Day la hanh vi kerberoast dien hinh (enumerate SPN -> xin ve hang loat de crack offline).
 .NOTES
     Lab co lap. MITRE: T1558.003.
-    VI SAO CO PHA NAY: lab co cac tai khoan dich vu RC4+AES (SVC_PACS_Imaging, SVC_HIS_Report, SVC_Backup_SQL,
-    SVC_HIS_Database) lam dich sweep. Sweep tao ra NHIEU SPN RIENG BIET do CUNG 1 client xin trong cua so -> la
+    Vi sao co pha nay: lab co cac tai khoan dich vu RC4+AES (SVC_PACS_Imaging, SVC_HIS_Report, SVC_Backup_SQL,
+    SVC_HIS_Database) lam dich sweep. Sweep tao ra nhieu SPN rieng biet do cung 1 client xin trong cua so -> la
     tin hieu ma SC2-V3 (value_count theo ServiceName, group-by TargetUserName) bat duoc, con HIS hop le chi xin 1 SPN.
-    KHONG gom SVC_LIS_Lab (tai khoan legacy chi RC4, la dich pha 2A): ve cua no la 0x17 nen bi V1 bat, de trong
+    Khong gom SVC_LIS_Lab (tai khoan legacy chi RC4, la dich pha 2A): ve cua no la 0x17 nen bi V1 bat, de trong
     sweep se lam ban lap luan "2D vuot qua V1".
     Ky thuat: .NET KerberosRequestorSecurityToken xin ve TGS cho tung SPN (native, khong can Rubeus).
     Moi SPN sinh 1 Event 4769 tren DC01 (ServiceName = tai khoan dich vu, TargetUserName = client dang xin).
@@ -17,8 +17,8 @@
 #>
 
 param(
-    # NEN TRUYEN TAY trong lab. Neu khong truyen, script tu quet SPN qua LDAP (adsisearcher):
-    #   - Truy van (servicePrincipalName=*) sinh 1644 tren DC, co the KHOP SC1-V4 nhung nam NGOAI cua so SC1
+    # Nen truyen tay trong lab. Neu khong truyen, script tu quet SPN qua LDAP (adsisearcher):
+    #   - Truy van (servicePrincipalName=*) sinh 1644 tren DC, co the khop SC1-V4 nhung nam ngoai cua so SC1
     #     -> thanh FP gia cua SC1 (vi --match-scenario gan nham). Truyen -Spns thi khong quet LDAP, het van de nay.
     #   - Quet (objectCategory=user)(servicePrincipalName=*) con tra ve krbtgt (kadmin/changepw); V2 loai krbtgt nen khong lam sai so dem, nhung truyen -Spns thi khoi dinh toi.
     [string[]]$Spns = @()
@@ -48,7 +48,7 @@ if (-not $Spns -or $Spns.Count -eq 0) {
 
 "$(Get-Date -Format 'o'),SC2-2D,START" | Add-Content -Path $GtFile
 Write-Host "[*] [SC2-2D SWEEP] Kerberoast quet $($Spns.Count) SPN tu tai khoan hien tai." -ForegroundColor Cyan
-Write-Host "    BAT DAU: $(Get-Date -Format 'o')" -ForegroundColor Yellow
+Write-Host "    bat dau: $(Get-Date -Format 'o')" -ForegroundColor Yellow
 
 Add-Type -AssemblyName System.IdentityModel
 klist purge | Out-Null   # xoa ve cu de moi SPN deu sinh TGS-REQ moi (4769)
@@ -63,5 +63,5 @@ foreach ($spn in $Spns) {
 }
 
 "$(Get-Date -Format 'o'),SC2-2D,END" | Add-Content -Path $GtFile
-Write-Host "    KET THUC: $(Get-Date -Format 'o')" -ForegroundColor Yellow
+Write-Host "    ket thuc: $(Get-Date -Format 'o')" -ForegroundColor Yellow
 Write-Host "[+] [SC2-2D] Xong. DC01 -> Security -> nhieu Event 4769 cung TargetUserName, ServiceName khac nhau (= sweep)." -ForegroundColor Green

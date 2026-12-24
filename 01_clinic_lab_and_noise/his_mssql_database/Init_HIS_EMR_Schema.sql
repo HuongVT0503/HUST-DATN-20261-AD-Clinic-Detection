@@ -1,6 +1,6 @@
 ﻿-- Init_HIS_EMR_Schema.sql
 -- Tạo HIS_ClinicDB, bảng dbo.HoSoBenhAn (150 bệnh án đã ký số theo TT13), phân quyền tối thiểu:
---   - SVC_HIS_Database: db_datareader/writer, DENY DELETE bệnh án đã ký, KHÔNG sysadmin.
+--   - SVC_HIS_Database: db_datareader/writer, DENY DELETE bệnh án đã ký, không sysadmin.
 --   - SVC_HIS_Sync: Windows login chỉ db_datareader (HIS client ở WS01 nối bằng Windows auth).
 -- Cả 2 không phải sysadmin nên Kịch bản 3 buộc phải leo thang -> sinh 33205 cho V4 bắt.
 
@@ -31,8 +31,7 @@ BEGIN
 END
 GO
 
--- 1c. Windows Login cho SVC_HIS_Report (dịch vụ báo cáo/thống kê HIS). Chỉ ĐỌC, tra cứu LẺ từng hồ sơ hợp lệ
---     (nguồn nhiễu tra cứu lẻ cho SC3-V4: ngoại lệ filter_lookup_single neo theo danh tính này + hình dạng tra cứu lẻ).
+-- 1c. Windows Login cho SVC_HIS_Report (dịch vụ báo cáo/thống kê HIS). Chỉ đọc, tra cứu từng hồ sơ (xem mục 4c).
 IF NOT EXISTS (SELECT name FROM sys.server_principals WHERE name = N'CLINIC\SVC_HIS_Report')
 BEGIN
     CREATE LOGIN [CLINIC\SVC_HIS_Report] FROM WINDOWS WITH DEFAULT_DATABASE = [HIS_ClinicDB];
@@ -118,11 +117,11 @@ END
 GO
 
 -- ============================================================================
--- 4. PHÂN QUYỀN TỐI THIỂU
+-- 4. Phân quyền tối thiểu
 -- ============================================================================
 
--- 4a. SVC_HIS_Database: đọc + ghi, NHƯNG bị khóa quyền xóa bệnh án đã ký số (TT 13/2025/TT-BYT)
--- IF NOT EXISTS: script này được chạy LẠI ở bước reset §7.4; không có guard thì CREATE USER báo lỗi "already exists".
+-- 4a. SVC_HIS_Database: đọc + ghi, nhưng bị khóa quyền xóa bệnh án đã ký số (TT 13/2025/TT-BYT)
+-- IF NOT EXISTS: script này được chạy lại ở bước reset §7.4; không có guard thì CREATE USER báo lỗi "already exists".
 IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'CLINIC\SVC_HIS_Database')
     CREATE USER [CLINIC\SVC_HIS_Database] FOR LOGIN [CLINIC\SVC_HIS_Database];
 ALTER ROLE [db_datareader] ADD MEMBER [CLINIC\SVC_HIS_Database];
@@ -138,8 +137,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'CLINIC_SVC_H
 ALTER ROLE [db_datareader] ADD MEMBER [CLINIC_SVC_HIS_Sync];
 GO
 
--- 4c. SVC_HIS_Report (Windows login): chỉ đọc. Dịch vụ báo cáo tra cứu LẺ từng hồ sơ -> nguồn nhiễu hợp lệ cho SC3-V4
---     (ngoại lệ filter_lookup_single). Đọc rộng của tài khoản này KHÔNG được miễn trừ (vẫn bị SC3-V4 bắt).
+-- 4c. SVC_HIS_Report (Windows login): chỉ đọc. SC3-V4 miễn trừ khi tra cứu một hồ sơ, đọc rộng vẫn bị báo.
 IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'CLINIC_SVC_HIS_Report')
     CREATE USER [CLINIC_SVC_HIS_Report] FOR LOGIN [CLINIC\SVC_HIS_Report];
 ALTER ROLE [db_datareader] ADD MEMBER [CLINIC_SVC_HIS_Report];

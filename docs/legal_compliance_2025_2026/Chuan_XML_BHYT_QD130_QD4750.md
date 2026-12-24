@@ -14,7 +14,7 @@ Căn cứ nghiệp vụ cho bộ sinh nhiễu đồng bộ XML BHYT.
 | Hiệu lực | Kể từ ngày ký | Kể từ ngày ký |
 | Nội dung | Quy định chuẩn và định dạng dữ liệu đầu ra (XML) phục vụ quản lý, giám định, thanh toán chi phí khám chữa bệnh BHYT | Sửa đổi, bổ sung một số điều của Quyết định 130/QĐ-BYT |
 
-Chuỗi sửa đổi: Quyết định 4210/QĐ-BYT (2017) được thay bởi 130/QĐ-BYT (18/01/2023), rồi 130 được sửa đổi bổ sung bởi 4750/QĐ-BYT (29/12/2023), tiếp đó 3176/QĐ-BYT (29/12/2024) sửa đổi 4750, và 1931/QĐ-BYT (29/06/2026) sửa đổi 3176. Cite 130 và 4750 là ổn cho cấu trúc XML cơ bản; nếu muốn mốc mới nhất thì nhắc thêm 3176/2024 và 1931/2026.
+Chuỗi sửa đổi: Quyết định 4210/QĐ-BYT (2017) được thay bởi 130/QĐ-BYT (18/01/2023), rồi 130 được sửa đổi bổ sung bởi 4750/QĐ-BYT (29/12/2023), tiếp đó 3176/QĐ-BYT (29/10/2024) sửa đổi 4750, và 1931/QĐ-BYT (29/06/2026) sửa đổi 3176. Cite 130 và 4750 là ổn cho cấu trúc XML cơ bản; nếu muốn mốc mới nhất thì nhắc thêm 3176/2024 và 1931/2026.
 
 ## 2. Bản chất nghiệp vụ trích chuyển XML tại phòng khám
 
@@ -35,16 +35,16 @@ Mọi cơ sở khám chữa bệnh có hợp đồng BHYT phải trích xuất d
 | --- | --- | --- | --- |
 | Xác thực dịch vụ định kỳ | HIS client ở máy trạm `WS01` chạy dưới `SVC_HIS_Sync` xin vé Kerberos TGS tới `DC01` để kết nối `MSSQLSvc/SRV02.clinic.local:1433` và SMB | 4769 (TicketEncryptionType 0x12 AES256), 4624 (Logon Type 3) | V2 nới điều kiện bắt Kerberoasting AES 0x12 làm hàng loạt 4769 hợp lệ bị bắt nhầm |
 | Tra cứu định danh bác sĩ | HIS truy vấn LDAP lên `DC01` để đối chiếu tài khoản `BS_*`, khoa phòng, quyền ký số | 1644 (LDAP Search) | V2 bắt mọi truy vấn LDAP để chống dò quét AD làm truy vấn hợp lệ của HIS bị nhầm là công cụ recon |
-| Tra cứu bệnh án lặp lại | HIS đọc lẻ từng hồ sơ suốt ngày để đồng bộ/xuất XML; mỗi câu SELECT = 1 Event 33205 (SQL Audit ghi 1 sự kiện/câu lệnh BẤT KỂ số dòng — xem PROVENANCE_detection_rules.md mục 2, nhánh V3). Nền hợp lệ này (nhiều lần tra cứu lẻ) mới là thứ đẩy baseline đếm SELECT của SC3-V3 lên, KHÔNG phải tác vụ "tổng hợp cuối ngày" (chỉ 1 SELECT) | 33205 (action SELECT) trong Application Log | V3 đặt ngưỡng đếm SELECT (auto từ baseline nền) để bắt đọc hàng loạt bất thường (P4C: vòng lặp 80 tra cứu lẻ dưới SVC_HIS_Report bị chiếm); V4 miễn trừ tra cứu lẻ của SVC_HIS_Report (neo DANH TÍNH + hình dạng) nên MÙ pha này — đó là lúc V3 bù recall; ngược lại cụm tra cứu lẻ hợp lệ của SVC_HIS_Report (tách NGOÀI baseline, chạy sau mốc BASELINE,MARK) nếu vượt ngưỡng thì V3 báo FP còn V4 không → V4 ăn precision; nếu không vượt thì V3 vẫn 0 FP (xem METHODOLOGY §9) |
-| Ghi và chia sẻ tệp XML | Đẩy tệp vào `\\SRV02\BenhAn$` cho cổng ký số và phần mềm giám định đọc | 5140, 5145 (truy cập share) | Trùng hành vi giao thức với kỹ thuật thu thập từ share (MITRE ATT&CK T1039) |
+| Tra cứu bệnh án lặp lại | HIS đọc từng hồ sơ suốt ngày để đồng bộ và xuất XML; mỗi câu SELECT là 1 sự kiện 33205 bất kể số dòng | 33205 (action SELECT) trong Application Log | V2 báo mọi truy cập CSDL. V3 đếm số câu trong 1 phút nên phụ thuộc mật độ đọc hợp lệ (xem `docs/METHODOLOGY.md` mục 4 và 9) |
+| Ghi và chia sẻ tệp XML | Đẩy tệp vào `\\SRV02\BenhAn$` cho cổng ký số và phần mềm giám định đọc | 5140, 5145 (truy cập share) | Không: đồ án không có luật cho 5140/5145, chỉ là log nền |
 
 ## 4. Nguyên tắc tách nhiễu và tấn công ở luật V4
 
-Script `Invoke-HISXmlSync_QD130_QD4750.ps1` thể hiện chu kỳ cổng tự động xuất và đồng bộ dữ liệu: chạy định kỳ ở máy trạm `WS01` dưới quyền tài khoản dịch vụ, xác thực Kerberos AES256 (0x12) qua mạng, chạy SELECT các bản ghi mới trên `SRV02`, tạo tệp cấu trúc thẻ chuẩn rồi lưu vào `\\SRV02\BenhAn$`. Dữ liệu nhạy cảm trong kiểm thử đều là dữ liệu giả lập. Khử nhận dạng theo 2 làn: đường nạp ELK dùng Ingest Pipeline redact định danh trực tiếp; `anonymize_sensitive_emr_logs.py` (giả danh hóa) dùng cho file log/dataset TRƯỚC KHI CÔNG KHAI — không nằm trên đường nạp ELK.
+Script `Invoke-HISXmlSync_QD130_QD4750.ps1` thể hiện chu kỳ cổng tự động xuất và đồng bộ dữ liệu: chạy định kỳ ở máy trạm `WS01` dưới quyền tài khoản dịch vụ, xác thực Kerberos AES256 (0x12) qua mạng, chạy SELECT các bản ghi mới trên `SRV02`, tạo tệp cấu trúc thẻ chuẩn rồi lưu vào `\\SRV02\BenhAn$`. Dữ liệu nhạy cảm trong kiểm thử đều là dữ liệu giả lập. Khử nhận dạng: `docs/METHODOLOGY.md` mục 7.
 
 Luật V4 dùng phễu hai lớp:
 
-1. Whitelist theo ngữ cảnh chặt cho thao tác đọc (SELECT, 4769): chỉ loại trừ khi đúng tài khoản `SVC_HIS_Sync` (danh tính do KDC xác thực) từ máy trạm chạy HIS client (`WS01`). Tài khoản khác xin vé tới SPN của HIS, kể cả từ chính `WS01`, vẫn bị cảnh báo; `SVC_HIS_Sync` xin vé từ máy khác cũng bị cảnh báo.
+1. Whitelist theo ngữ cảnh chặt cho thao tác đọc (SELECT, 4769): với 4769, chỉ loại trừ `SVC_HIS_Sync` và `SVC_HIS_Report` khi xin vé từ máy chạy HIS client (`WS01`). Với SELECT trên bệnh án, loại trừ `SVC_HIS_Sync` và `SVC_HIS_Report` khi tra cứu đúng một hồ sơ. Các trường hợp khác đều bị cảnh báo.
 2. Chốt chặn cho thao tác phá hủy và vô hiệu hóa phòng thủ: nghiệp vụ XML theo 130 và 4750 là chỉ đọc và trích xuất, không bao giờ DELETE/DROP/TRUNCATE bệnh án, không bật `xp_cmdshell` (15457), không tắt Audit (33205 STATE OFF). Vì vậy nhánh giám sát toàn vẹn bệnh án không whitelist cho ai cả; kể cả kẻ tấn công dùng chính `SVC_HIS_Sync` để xóa bệnh án hay tắt Audit thì vẫn bị bắt.
 
 Lưu ý: các con số tỷ lệ giảm cảnh báo sẽ điền sau khi replay.
@@ -61,6 +61,6 @@ Lưu ý: các con số tỷ lệ giảm cảnh báo sẽ điền sau khi replay.
 ```text
 [1] Bộ Y tế, "Quyết định quy định chuẩn và định dạng dữ liệu đầu ra phục vụ việc quản lý, giám định, thanh toán chi phí khám bệnh, chữa bệnh và giải quyết các chế độ liên quan," Quyết định số 130/QĐ-BYT, Hà Nội, Việt Nam, ngày 18/01/2023.
 [2] Bộ Y tế, "Quyết định sửa đổi, bổ sung một số điều của Quyết định số 130/QĐ-BYT," Quyết định số 4750/QĐ-BYT, Hà Nội, Việt Nam, ngày 29/12/2023.
-[3] Bộ Y tế, "Quyết định sửa đổi, bổ sung Quyết định số 4750/QĐ-BYT," Quyết định số 3176/QĐ-BYT, Hà Nội, Việt Nam, ngày 29/12/2024.
+[3] Bộ Y tế, "Quyết định sửa đổi, bổ sung Quyết định số 4750/QĐ-BYT," Quyết định số 3176/QĐ-BYT, Hà Nội, Việt Nam, ngày 29/10/2024.
 [4] Bộ Y tế, "Quyết định sửa đổi, bổ sung quy định chuẩn dữ liệu khám chữa bệnh (sửa đổi Quyết định số 3176/QĐ-BYT)," Quyết định số 1931/QĐ-BYT, Hà Nội, Việt Nam, ngày 29/06/2026.
 ```

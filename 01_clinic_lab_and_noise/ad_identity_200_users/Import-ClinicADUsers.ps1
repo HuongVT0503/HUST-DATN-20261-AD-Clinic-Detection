@@ -21,7 +21,7 @@ $CsvPath   = Join-Path $PSScriptRoot "clinic_200_staff_identities.csv"
 Write-Host "[*] Bắt đầu khởi tạo cấu trúc định danh Phòng khám trên miền $DomainDNS ($DomainDN)..." -ForegroundColor Cyan
 
 # ==============================================================================
-# 1. KHỞI TẠO 6 ORGANIZATIONAL UNITS (OUs) & 5 SECURITY GROUPS (RBAC)
+# 1. Khởi tạo 6 Organizational Unit (OUs) & 5 Security Group (RBAC)
 # ==============================================================================
 $ClinicOUs = @(
     @{ Name = "BacSi";           Desc = "Đội ngũ Bác sĩ khám chữa bệnh" },
@@ -57,7 +57,7 @@ foreach ($grp in $ClinicGroups) {
 }
 
 # ==============================================================================
-# 2. TỰ ĐỘNG SINH ĐỦ 205 ĐỊNH DANH VÀO TỆP CSV NẾU TỆP TRỐNG HOẶC CHƯA ĐỦ
+# 2. Tự động sinh đủ 205 định danh vào tệp CSV nếu tệp trống hoặc chưa đủ
 # ==============================================================================
 $ExistingRows = if (Test-Path $CsvPath) { @(Import-Csv -Path $CsvPath) } else { @() }
 
@@ -78,7 +78,7 @@ if ($ExistingRows.Count -lt 205) {
         Password="Password123!"; IsServiceAccount="TRUE"; SPN="";
         Description="Tai khoan dong bo XML BHYT QD130/QD4750 len cong BHXH"
     })
-    # Tai khoan monitoring HOP LE: client dinh ky health-check 2 SQL instance (:1433/:1434) -> baseline SC2-V3 co
+    # Tai khoan monitoring hop le: client dinh ky health-check 2 SQL instance (:1433/:1434) -> baseline SC2-V3 co
     #   client da-SPN that (2 SPN). Khong co SPN rieng (chi di xin ve), khong phai muc tieu kerberoast.
     #   Vai tro N=3, seed_1/seed_2: docs/METHODOLOGY.md §5.
     $StaffList.Add([PSCustomObject]@{
@@ -88,7 +88,7 @@ if ($ExistingRows.Count -lt 205) {
         Description="Tai khoan giam sat suc khoe 2 SQL instance (health-check dinh ky) - client hop le da-dich-vu"
     })
 
-    # 2.1b. 4 tai khoan dich vu CO SPN khac (dich vu y te thuc te) -> muc tieu cho pha KERBEROAST SWEEP (SC2-2D).
+    # 2.1b. 4 tai khoan dich vu co SPN khac (dich vu y te thuc te) -> muc tieu cho pha kerberoast sweep (SC2-2D).
     #       Co nhieu SPN rieng biet thi 1 client quet nhieu SPN moi phan biet duoc voi HIS (chi xin 1 SPN) -> SC2-V3 value_count.
     $SpnServices = @(
         @{ Sam="SVC_PACS_Imaging"; Spn="HTTP/pacs.clinic.local";          Dep="He Thong PACS";    Desc="Dich vu PACS luu tru hinh anh chan doan" },
@@ -158,7 +158,7 @@ if ($ExistingRows.Count -lt 205) {
 }
 
 # ==============================================================================
-# 3. NẠP TOÀN BỘ 205 ĐỊNH DANH TỪ CSV VÀO ACTIVE DIRECTORY
+# 3. Nạp toàn bộ 205 định danh từ CSV vào Active Directory
 # ==============================================================================
 $ImportedCount = 0
 foreach ($row in $ExistingRows) {
@@ -193,7 +193,7 @@ foreach ($row in $ExistingRows) {
 }
 
 # ==============================================================================
-# 4. CẤU HÌNH ĐẶC THÙ CHO 2 KỊCH BẢN TẤN CÔNG LẨN TRÁNH (SCENARIO 1 và 2)
+# 4. Cấu hình đặc thù cho 2 kịch bản tấn công lẩn tránh (kịch bản 1 và 2)
 # (Kịch bản 3 thao túng DB không cần cấu hình định danh ở đây, xem Init_HIS_EMR_Schema.sql)
 # ==============================================================================
 # 4.1. Cho IT_Admin01..03 vào Domain Admins + đặt adminCount=1 làm mục tiêu dò quét Kịch bản 1.
@@ -203,20 +203,20 @@ foreach ($row in $ExistingRows) {
 }
 
 # 4.2. Cho SVC_HIS_Database hỗ trợ cả RC4 (0x17) và AES (0x12) -> Kịch bản 2 so sánh 2 loại vé.
-# SPN đã gắn ở vòng lặp trên (từ cột SPN của CSV), KHÔNG gọi setspn.exe nữa (tránh Duplicate SPN).
+# SPN đã gắn ở vòng lặp trên (từ cột SPN của CSV), không gọi setspn.exe nữa (tránh Duplicate SPN).
 Set-ADUser -Identity "SVC_HIS_Database" -KerberosEncryptionType RC4,AES128,AES256
 Set-ADUser -Identity "SVC_HIS_Database" -Replace @{adminCount=1}
 
-# 4.3. Các tài khoản dịch vụ có SPN khác hỗ trợ RC4+AES -> mục tiêu kerberoast hợp lệ cho pha SWEEP (SC2-2D).
-#       SVC_LIS_Lab KHÔNG nằm ở đây: nó là tài khoản legacy CHỈ RC4 (xem 4.4) làm đích pha 2A.
+# 4.3. Các tài khoản dịch vụ có SPN khác hỗ trợ RC4+AES -> mục tiêu kerberoast hợp lệ cho pha sweep (SC2-2D).
+#       SVC_LIS_Lab không nằm ở đây: nó là tài khoản legacy chỉ RC4 (xem 4.4) làm đích pha 2A.
 @("SVC_PACS_Imaging", "SVC_HIS_Report", "SVC_Backup_SQL") | ForEach-Object {
     Set-ADUser -Identity $_ -KerberosEncryptionType RC4,AES128,AES256 -ErrorAction SilentlyContinue
 }
 
-# 4.4. SVC_LIS_Lab = tài khoản dịch vụ LEGACY chỉ hỗ trợ RC4 -> đích của pha SC2-2A (default/loud).
+# 4.4. SVC_LIS_Lab = tài khoản dịch vụ legacy chỉ hỗ trợ RC4 -> đích của pha SC2-2A (default/loud).
 #      Vì tài khoản chỉ RC4, KDC buộc cấp vé RC4 (0x17) kể cả khi client xin bằng .NET native (không cần Rubeus).
 #      Đây là cấu hình legacy có thật ở phòng khám (dịch vụ cũ chưa nâng AES), đúng rủi ro mà CVE-2026-20833
-#      và luật SC2-V1 (lọc 0x17) nhắm tới. KHÔNG đưa SVC_LIS_Lab vào danh sách sweep SC2-2D: vé 0x17 của nó
+#      và luật SC2-V1 (lọc 0x17) nhắm tới. Không đưa SVC_LIS_Lab vào danh sách sweep SC2-2D: vé 0x17 của nó
 #      sẽ bị V1 bắt, làm bẩn lập luận "2D vượt qua V1".
 Set-ADUser -Identity "SVC_LIS_Lab" -KerberosEncryptionType RC4 -ErrorAction SilentlyContinue
 

@@ -3,20 +3,20 @@
     Invoke-DoctorShiftChange_4624_4625.ps1
     Sinh nhiễu nền: y bác sĩ đăng nhập đổi ca trên máy trạm chung WS01, tạo Event ID 4624/4625 bằng P/Invoke LogonUser (native, không giả log).
 .DESCRIPTION
-    THIẾT KẾ:
-    - Lịch ca sáng/chiều/đêm, số nhân sự mỗi ca KHÁC nhau, đổi theo tuần (xoay người trực). Ca đêm kíp trực mỏng
-    - Jitter ngẫu nhiên CÓ SEED: cùng seed cho ra cùng dữ liệu (tái lập được cho replay tất định)
-    - Sự cố vận hành ngẫu nhiên (tùy chọn -IncidentLockout): 1 nhân viên dùng mật khẩu CŨ đã đổi
+    Thiết kế:
+    - Lịch ca sáng/chiều/đêm, số nhân sự mỗi ca khác nhau, đổi theo tuần (xoay người trực). Ca đêm kíp trực mỏng
+    - Jitter ngẫu nhiên có seed: cùng seed cho ra cùng dữ liệu (tái lập được cho replay tất định)
+    - Sự cố vận hành ngẫu nhiên (tùy chọn -IncidentLockout): 1 nhân viên dùng mật khẩu cũ đã đổi
       (máy cache sai) -> gõ sai liên tiếp sinh nhiều 4625 rồi 4740 (khóa tài khoản). Mô phỏng sự cố nhân sự thật ngoài giờ.
-      Lưu ý: 4625/4740 KHÔNG đụng luật SC1/SC2/SC3 (các luật key theo 1644/4769/33205) -> nhiễu NỀN tăng tính thực, không phải nguồn FP
-    - NHIỄU SMB phụ: mỗi lần đăng nhập THÀNH CÔNG, script `net use \\SRV02\BenhAn$` rồi gỡ ngay -> sinh thêm
-      Event 5140/5145 (truy cập share) trên SRV02. Đây là nền hợp lệ cho SC3-V2 (luật SMB ShareName), KHÔNG chỉ 4624/4625.
+      Lưu ý: 4625/4740 không đụng luật SC1/SC2/SC3 (các luật key theo 1644/4769/33205) -> nhiễu nền tăng tính thực, không phải nguồn FP
+    - Nhiễu SMB phụ: mỗi lần đăng nhập thành công, script `net use \\SRV02\BenhAn$` rồi gỡ ngay -> sinh thêm
+      Event 5140/5145 (truy cập share) trên SRV02. Đây là log nền, không luật nào dùng 5140/5145.
 .NOTES
-    CƠ SỞ HỌC THUẬT (chi tiết: docs/academic_references/Noise_Generation_GHOSTS_Methodology.md):
+    Cơ sở học thuật (chi tiết: docs/academic_references/Noise_Generation_GHOSTS_Methodology.md):
     - GHOSTS Framework, Updyke et al., CMU/SEI-2018-TR-005 (2018). github.com/cmu-sei/GHOSTS
     - ATLASv2 (arXiv:2401.01341), HIKARI-2021 (Appl. Sci. 2021, 11, 7868).
     - CISA #StopRansomware HPH, AA20-302A (rui ro tai khoan dung chung nganh y te).
-    THAM SỐ TỰ QUYẾT (không có nguồn tham khảo cụ thể, tác giả tự chọn): số nhân sự mỗi ca, tỉ lệ gõ sai 5%, lịch ca, seed, số lần gõ sai gây lockout. Dùng LogonUser sinh đúng 4624/4625 native.
+    Tham số tự quyết (không có nguồn tham khảo cụ thể, tác giả tự chọn): số nhân sự mỗi ca, tỉ lệ gõ sai 5%, lịch ca, seed, số lần gõ sai gây lockout. Dùng LogonUser sinh đúng 4624/4625 native.
 #>
 
 param(
@@ -28,8 +28,8 @@ param(
     [switch]$IncidentLockout,                # su co: 1 nhan vien bi khoa tai khoan (4625 x N -> 4740)
     [string]$DomainName = "clinic.local",
     [string]$TargetServer = "SRV02.clinic.local",
-    # Tai khoan DANH RIENG cho kich ban tan cong (BS_BacSi001 = tai khoan bi chiem chay SC1/SC2, xem
-    # AWS_EC2_3VM_DEPLOYMENT_GUIDE.md muc runas). KHONG duoc chon lam nan nhan lockout: neu khoa trung
+    # Tai khoan danh rieng cho kich ban tan cong (BS_BacSi001 = tai khoan bi chiem chay SC1/SC2, xem
+    # AWS_EC2_3VM_DEPLOYMENT_GUIDE.md muc runas). Khong duoc chon lam nan nhan lockout: neu khoa trung
     # tai khoan tan cong thi SC1/SC2 khong dang nhap duoc -> hong thi nghiem. Loai khoi khau chon nan nhan.
     [string[]]$ReservedAccounts = @("BS_BacSi001")
 )
@@ -38,7 +38,7 @@ $ErrorActionPreference = "SilentlyContinue"
 # Phai dua $Shift vao seed: neu khong, ca Sang (45 luot) va ca Chieu (35 luot) dung chung $Pool/$offset
 # va cung chuoi rng -> 35 luot dau cua Chieu trung 100% ca Sang trong cung tuan (mat bien thien theo ca).
 $ShiftOffset = switch ($Shift) { "Sang" { 0 } "Chieu" { 10000 } "Dem" { 20000 } default { 0 } }
-$rng = [System.Random]::new($Seed + $WeekNumber + $ShiftOffset)   # doi theo tuan VA theo ca, van tai lap
+$rng = [System.Random]::new($Seed + $WeekNumber + $ShiftOffset)   # doi theo tuan va theo ca, van tai lap
 Write-Host "[*] Bo sinh nhieu Giao ca Y te - ca '$Shift' (tuan $WeekNumber, seed $Seed)..." -ForegroundColor Cyan
 
 $LogonApiCode = @"
@@ -68,7 +68,7 @@ switch ($Shift) {
     "Dem"   { $Pool = ($BacSi | Select-Object -First 6) + ($YTa | Select-Object -First 8); $Count = 10 }
 }
 # Xoay nguoi truc theo tuan de khong lap y het giua cac tuan.
-# LUU Y: khi $offset = 0 (ví dụ tuan boi so cua Pool.Count) thi KHONG xoay; neu van chay
+# Luu y: khi $offset = 0 (ví dụ tuan boi so cua Pool.Count) thi khong xoay; neu van chay
 # $Pool[0..($offset-1)] voi $offset=0 se thanh $Pool[0..0] -> nhan doi phan tu dau. Chi xoay khi offset > 0.
 $offset = ($WeekNumber * 7) % $Pool.Count
 if ($offset -gt 0) {
@@ -102,16 +102,16 @@ for ($i = 1; $i -le $Count; $i++) {
     Start-Sleep -Milliseconds $rng.Next(400, 2000)
 }
 
-# SU CO NGAU NHIEN: 1 nhan vien dung mat khau CU (may cache sai) -> go sai lien tiep -> 4625 x N -> 4740.
+# Su co ngau nhien: 1 nhan vien dung mat khau cu (may cache sai) -> go sai lien tiep -> 4625 x N -> 4740.
 # De ra duoc 4740, domain phai co Account Lockout Threshold -> dat o DC bootstrap (02_DC01_Stage2_ConfigureAD_Audit.ps1 muc 3b, threshold 5).
 if ($IncidentLockout) {
-    # Chon nan nhan tu pool DA LOAI tai khoan danh rieng cho tan cong (tranh khoa trung BS_BacSi001 -> hong SC1/SC2).
+    # Chon nan nhan tu pool da loai tai khoan danh rieng cho tan cong (tranh khoa trung BS_BacSi001 -> hong SC1/SC2).
     $VictimPool = $Pool | Where-Object { $ReservedAccounts -notcontains $_ }
     if (-not $VictimPool -or $VictimPool.Count -eq 0) { $VictimPool = $Pool }
     $Victim = $VictimPool[$rng.Next(0, $VictimPool.Count)]
     $OldPass = "Clinic@2025_Old!"   # mat khau cu da doi, may cache sai
     $FailCount = 6                   # go sai 6 lan de vuot nguong khoa (thuong dat 5)
-    Write-Host "`n[SU CO] $DomainName\$Victim dung mat khau cu (may cache) -> go sai $FailCount lan..." -ForegroundColor Red
+    Write-Host "`n[su co] $DomainName\$Victim dung mat khau cu (may cache) -> go sai $FailCount lan..." -ForegroundColor Red
     for ($k = 1; $k -le $FailCount; $k++) {
         $Token = [IntPtr]::Zero
         [Win32Auth]::LogonUser($Victim, $DomainName, $OldPass, 2, 0, [ref]$Token) | Out-Null

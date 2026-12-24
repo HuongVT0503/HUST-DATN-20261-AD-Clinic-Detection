@@ -1,7 +1,7 @@
 # Base-Rate Fallacy và bài toán báo động giả trong phát hiện xâm nhập
 
 > Phần nền lý thuyết cho lập luận "tại sao phải tinh chỉnh luật cho chặt thay vì cứ nới rộng để bắt cho hết".
-> File này là nơi DUY NHẤT giữ ký hiệu minh họa (TP/FP/FN dạng placeholder, chưa phải số thật). Các file khác khi cần nhắc tới thì trỏ về đây, không chép lại, tránh lặp ở nhiều chỗ.
+> File này là nơi duy nhất giữ ký hiệu minh họa (TP/FP/FN dạng placeholder, chưa phải số thật). Các file khác khi cần nhắc tới thì trỏ về đây, không chép lại, tránh lặp ở nhiều chỗ.
 > Số thật sẽ thay vào sau khi chạy replay và đếm TP/FP/FN.
 
 ## 1. Nguồn gốc và cách trích dẫn
@@ -41,7 +41,7 @@ Theo Bayes, độ chính xác của cảnh báo đẩy lên màn hình SOC chín
 
 Điểm mấu chốt: vì P(khong I) rất lớn, chỉ cần FPR nhỉnh lên một chút là FP sẽ nhiều hơn TP vô cùng nhiều, khiến Precision rất thấp. Đó là lý do nới luật để tăng Recall gần như luôn phải trả giá bằng Precision.
 
-## 4. Khung bảng kết quả (CHƯA CÓ SỐ, điền sau khi replay)
+## 4. Khung bảng kết quả (chưa có số, điền sau khi replay)
 Số thật sẽ đếm từ `04_evaluation_and_datasets/alerts_exported_csv/` sau khi replay .evtx qua từng phiên bản luật. Ở đây chỉ dựng sẵn khung và công thức.
 
 Ký hiệu dùng chung cho cả repo (chỗ nào cần nhắc thì trỏ về đây, không tự chế số):

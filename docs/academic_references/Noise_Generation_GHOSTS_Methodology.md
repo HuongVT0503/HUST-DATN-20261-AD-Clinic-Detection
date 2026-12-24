@@ -36,7 +36,7 @@ Source cho quy trình "trộn nhiễu hợp lệ + tấn công rồi gán nhãn 
   - Advisory AA20-302A (Ryuk/Conti nhắm ngành y tế): https://www.cisa.gov/news-events/cybersecurity-advisories/aa20-302a
 - Bối cảnh pháp lý Việt Nam (vì sao phòng khám phải giám sát, cấm xóa bệnh án đã ký): Thông tư 13/2025/TT-BYT, Luật 91/2025/QH15, QĐ 130 & 4750/QĐ-BYT. Xem thư mục docs/legal_compliance_2025_2026/.
 
-## 4b. Bối cảnh phòng khám VN: CÁI GÌ CÓ NGUỒN, CÁI GÌ LÀ GIẢ ĐỊNH
+## 4b. Bối cảnh phòng khám VN: cái gì có nguồn, cái gì là giả định
 
 **Có nguồn (văn bản thật, trích được):**
 - Bệnh án điện tử phải phân quyền truy cập và lưu vết thao tác: Thông tư 13/2025/TT-BYT (ngày 06/06/2025, hiệu lực 21/07/2025). thuvienphapluat.vn + bản tin: bệnh án điện tử "hỗ trợ tra cứu trực tiếp, phân quyền truy cập và lưu vết thao tác"; tiêu chí TT13 gồm "Bảo đảm quyền riêng tư, bảo mật và kiểm tra truy vết".
@@ -44,7 +44,7 @@ Source cho quy trình "trộn nhiễu hợp lệ + tấn công rồi gán nhãn 
   Khi tiếp đón, cơ sở KCB phải tra cứu thẻ BHYT trên Cổng giám định BHYT. (Công văn 3646/BYT-BH 2024, 3549/BYT-BH 2024). Từ 26/6/2025 có thí điểm ký số gói XML và đồng bộ theo thời gian thực.
 - Rủi ro ransomware lây qua AD và tài khoản dùng chung trong ngành y tế: CISA AA20-302A.
 
-**Là giả định mô hình hóa của tôi (KHÔNG có văn bản nguồn):**
+**Là giả định mô hình hóa của tôi (không có văn bản nguồn):**
 - Giờ giao ca cụ thể 7h/12h/17h.
 - Chu kỳ đồng bộ "mỗi 5 phút" (quy định chỉ bắt buộc gửi, không quy định 5 phút; tôi chọn cho lab chạy nhanh).
 - Máy trạm quầy tiếp đón/cấp cứu dùng chung giữa các ca (hợp lý về vận hành nhưng tôi không có nguồn VN cụ thể).

@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
     02_DC01_Stage2_ConfigureAD_Audit.ps1
-    Chạy trên DC01 SAU khi đã reboot và đăng nhập lại bằng CLINIC\Administrator.
+    Chạy trên DC01 sau khi đã reboot và đăng nhập lại bằng CLINIC\Administrator.
     - Nạp 6 OU, 5 Group, 205 định danh + 2 service account (gọi Import-ClinicADUsers.ps1).
     - Bật telemetry phía phòng thủ: Registry 1644, auditpol 4769/4624/4625, nới .evtx.
     - Cài Sysmon trên DC01.
@@ -39,7 +39,7 @@ wevtutil sl "Directory Service" /ms:536870912
 # 3b. Dat nguong khoa tai khoan de nhieu su co (Invoke-DoctorShiftChange -IncidentLockout) sinh duoc Event 4740.
 #     Khong dat: go sai lien tiep chi ra 4625 lap lai, khong co 4740. Nguong 5 an toan:
 #     giao ca chi go sai 1 lan roi dung ngay nen khong tu khoa; chi su co >5 lan lien tiep moi khoa.
-#     4740 la nhieu NEN (khong dung luat SC1/SC2/SC3), dat nguong de bo du lieu khop mo ta 3.3 cua quyen.
+#     4740 la nhieu nen (khong dung luat SC1/SC2/SC3), dat nguong de du lieu co ca su kien khoa tai khoan.
 Set-ADDefaultDomainPasswordPolicy -Identity clinic.local `
     -LockoutThreshold 5 `
     -LockoutDuration (New-TimeSpan -Minutes 30) `
@@ -55,7 +55,7 @@ if (-not (Get-Service Sysmon64 -ErrorAction SilentlyContinue)) {
     if ((Test-Path $SysmonConfig) -and ((Get-Item $SysmonConfig).Length -gt 0)) {
         C:\Tools\Sysmon\Sysmon64.exe -accepteula -i $SysmonConfig
     } else {
-        Write-Warning "sysmon_clinic_config.xml đang RỖNG. Cài Sysmon với cấu hình mặc định tạm thời."
+        Write-Warning "sysmon_clinic_config.xml đang rỗng. Cài Sysmon với cấu hình mặc định tạm thời."
         Write-Warning "Hãy điền file này trước khi chạy thật, nếu không sẽ thiếu Event ID 1 (ProcessCreate) cho 3 kịch bản."
         C:\Tools\Sysmon\Sysmon64.exe -accepteula -i
     }

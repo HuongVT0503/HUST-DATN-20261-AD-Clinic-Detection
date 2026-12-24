@@ -1,11 +1,11 @@
 ﻿<#
 .SYNOPSIS
     Test-GroundTruth.ps1
-    Kiểm mốc ground truth NGAY sau khi tấn công, trước khi Stop máy. Chỉ đọc file, không sửa gì.
+    Kiểm mốc ground truth ngay sau khi tấn công, trước khi Stop máy. Chỉ đọc file, không sửa gì.
 .DESCRIPTION
-    LỖI (phải thu lại pha đó): thiếu pha, START/END không thành cặp, END <= START,
+    Lỗi (phải thu lại pha đó): thiếu pha, START/END không thành cặp, END <= START,
       khoảng cách tới pha sau < 1 giây hoặc 2 pha chồng nhau.
-    CẢNH BÁO (xem lại): khoảng cách < 10 giây (bước gán nhãn nới mỗi đầu 5 giây nên 2 pha sẽ chạm nhau),
+    Cảnh báo (xem lại): khoảng cách < 10 giây (bước gán nhãn nới mỗi đầu 5 giây nên 2 pha sẽ chạm nhau),
       pha chạy 2 lần, pha quá ngắn (< 50 ms) hoặc quá dài.
 .EXAMPLE
     .\Test-GroundTruth.ps1 -Path C:\ground_truth.csv            # WS01
@@ -24,14 +24,14 @@ $baselineMarks = @()
 for ($i = 0; $i -lt $lines.Count; $i++) {
     $l = $lines[$i].Trim()
     if ($l -match '^"?(\d{4}-\d\d-\d\dT[^",]+)"?,"?BASELINE"?,"?MARK"?$') {
-        # Moc ket thuc baseline (KHONG phai pha tan cong) do Invoke-ReportBurstCluster.ps1 ghi.
+        # Moc ket thuc baseline (khong phai pha tan cong) do Invoke-ReportBurstCluster.ps1 ghi.
         $baselineMarks += [DateTimeOffset]::Parse($Matches[1], $Inv)
     } elseif ($l -match '^"?(\d{4}-\d\d-\d\dT[^",]+)"?,"?([^",]+)"?,"?(START|END)"?$') {
         # ground_truth.csv
         $marks += [pscustomobject]@{ Phase = $Matches[2]; Kind = $Matches[3]; Time = [DateTimeOffset]::Parse($Matches[1], $Inv) }
     } elseif ($l -match '^(\w+)_(BatDau|KetThuc)$') {
         # ground_truth_sql.log: nhãn, sau đó vài dòng mới tới thời gian.
-        # Chuẩn hóa tên pha TRÙNG với convert_sqlcmd_gt_log.py (quy ước chung cả repo):
+        # Chuẩn hóa tên pha trùng với convert_sqlcmd_gt_log.py (quy ước chung cả repo):
         #   VARIANT_P2 -> SC3-VAR-P2 ; VARIANT_AUDITOFF -> SC3-VAR-AUDITOFF ; VARIANT (cũ) -> SC3-VAR-AUDITFIRST ;
         #   còn lại P3/P4/... -> SC3-P3/SC3-P4...
         $base = $Matches[1]
@@ -54,9 +54,9 @@ if (-not $Expected) {
     $variantPhases = @($marks.Phase | Where-Object { $_ -like 'SC3-VAR-*' } | Select-Object -Unique)
     if ($variantPhases.Count) { $Expected = $variantPhases }   # bien the SC3 "tat audit truoc": SC3-VAR-P2 + SC3-VAR-AUDITOFF
     elseif ($marks.Phase -like 'SC3-*') { $Expected = 'SC3-P2', 'SC3-P3', 'SC3-P4', 'SC3-P4C', 'SC3-P5' }
-    # SC2-2C chi chay o lan danh gia (seed_2), KHONG chay o seed_1 (xem AWS_..GUIDE §7.2) -> KHONG dua vao
+    # SC2-2C chi chay o lan danh gia (seed_2), khong chay o seed_1 (xem AWS_..GUIDE §7.2) -> khong dua vao
     # danh sach bat buoc mac dinh, neu khong seed_1 se bao thieu pha. Neu co mat (seed_2) van duoc kiem span/gap.
-    # Lan seed_2: truyen -Expected SC1-1A,SC1-1B,SC1-1C,SC2-2A,SC2-2B,SC2-2C,SC2-2D de kiem ca 2C (dung DAU PHAY cho mang).
+    # Lan seed_2: truyen -Expected SC1-1A,SC1-1B,SC1-1C,SC2-2A,SC2-2B,SC2-2C,SC2-2D de kiem ca 2C (dung dau phay cho mang).
     else { $Expected = 'SC1-1A', 'SC1-1B', 'SC1-1C', 'SC2-2A', 'SC2-2B', 'SC2-2D' }
 }
 
@@ -108,20 +108,20 @@ if ($b1c.Count -and $b1b.Count) {
     }
 }
 
-# Moc ket thuc baseline (BASELINE,MARK): V3 (--threshold auto/--sweep) tinh nguong chi tren su kien TRUOC moc nay.
-# File WS01 (co pha SC1/SC2) phai co moc, va moc phai nam TRUOC pha tan cong dau tien (baseline -> cum bao cao -> tan cong).
+# Moc ket thuc baseline (BASELINE,MARK): V3 (--threshold auto/--sweep) tinh nguong chi tren su kien truoc moc nay.
+# File WS01 (co pha SC1/SC2) phai co moc, va moc phai nam truoc pha tan cong dau tien (baseline -> cum bao cao -> tan cong).
 $hasWs01Phase = @($marks.Phase | Where-Object { $_ -like 'SC1-*' -or $_ -like 'SC2-*' }).Count -gt 0
 if ($baselineMarks.Count) {
     $firstStart = if ($spans.Count) { $spans[0].Start } else { $null }
     foreach ($bm in $baselineMarks) {
         if ($firstStart -and $bm -ge $firstStart) {
-            $errors += "Moc BASELINE,MARK ($($bm.ToString('HH:mm:ss'))) KHONG nam truoc pha tan cong dau tien ($($firstStart.ToString('HH:mm:ss'))) -> baseline V3 se lan vao pha tan cong. Chay lai dung thu tu: soak -> moc -> cum bao cao -> tan cong."
+            $errors += "Moc BASELINE,MARK ($($bm.ToString('HH:mm:ss'))) khong nam truoc pha tan cong dau tien ($($firstStart.ToString('HH:mm:ss'))) -> baseline V3 se lan vao pha tan cong. Chay lai dung thu tu: soak -> moc -> cum bao cao -> tan cong."
         }
     }
-    if ($baselineMarks.Count -gt 1) { $warnings += "Co $($baselineMarks.Count) moc BASELINE,MARK; label_alerts lay moc SOM NHAT." }
+    if ($baselineMarks.Count -gt 1) { $warnings += "Co $($baselineMarks.Count) moc BASELINE,MARK; label_alerts lay moc som nhat." }
     Write-Host "[i] Moc ket thuc baseline: $(($baselineMarks | Sort-Object | ForEach-Object { $_.ToString('HH:mm:ss') }) -join ', ')" -ForegroundColor Cyan
 } elseif ($hasWs01Phase) {
-    $warnings += "Khong thay moc BASELINE,MARK trong file nay. V3 (--threshold auto/--sweep) se DUNG khi gan nhan. Chay Invoke-ReportBurstCluster.ps1 (ghi moc + cum bao cao) SAU soak, TRUOC tan cong."
+    $warnings += "Khong thay moc BASELINE,MARK trong file nay. V3 (--threshold auto/--sweep) se dung khi gan nhan. Chay Invoke-ReportBurstCluster.ps1 (ghi moc + cum bao cao) sau soak, truoc tan cong."
 }
 
 $spans | Format-Table Phase, @{n = 'Start'; e = { $_.Start.ToString('HH:mm:ss.fff') } }, @{n = 'End'; e = { $_.End.ToString('HH:mm:ss.fff') } }, Seconds -AutoSize | Out-String -Width 160 | Write-Host

@@ -1,18 +1,18 @@
 ﻿<#
 .SYNOPSIS
     Invoke-ITAdminActivity_1644_4724.ps1
-    Mô phỏng hoạt động quản trị HỢP LỆ của IT phòng khám (2-3 người kiêm nhiệm):
-    1. Truy vấn LDAP thuộc tính NHẠY CẢM hợp lệ (rà SPN, adminCount) để kiểm kê, vá bảo mật.
+    Mô phỏng hoạt động quản trị hợp lệ của IT phòng khám (2-3 người kiêm nhiệm):
+    1. Truy vấn LDAP thuộc tính nhạy cảm hợp lệ (rà SPN, adminCount) để kiểm kê, vá bảo mật.
        -> Sinh Event 1644 có servicePrincipalName/adminCount trong SearchFilter.
     2. Reset mật khẩu cho nhân viên quên mật khẩu (-> Event 4724 trên DC).
 .DESCRIPTION
-    1644 nhạy cảm từ IT_Admin KHỚP selection_sensitive của SC1-V4 nhưng KHÔNG khớp whitelist (chỉ neo
-    SVC_HIS_Sync + IP máy trạm HIS) -> FP CÓ CHỦ ĐÍCH: whitelist neo danh tính không nuốt mọi hoạt
+    1644 nhạy cảm từ IT_Admin khớp selection_sensitive của SC1-V4 nhưng không khớp whitelist (chỉ neo
+    SVC_HIS_Sync + IP máy trạm HIS) -> FP có chủ đích: whitelist neo danh tính không nuốt mọi hoạt
     động quản trị. Đánh đổi Precision-Recall có chủ đích (use-case tinh chỉnh whitelist - xem bảng ký hiệu
     README). Lý lẽ đầy đủ: docs/METHODOLOGY.md §6.
 .NOTES
     Tham số tự quyết (tác giả chọn): số lần truy vấn, số lần reset, tài khoản IT.
-    YÊU CẦU: chạy dưới 1 tài khoản có quyền reset mật khẩu (GRP_IT_Admin hoặc CLINIC\Administrator).
+    Yêu cầu: chạy dưới 1 tài khoản có quyền reset mật khẩu (GRP_IT_Admin hoặc CLINIC\Administrator).
     Chạy từ WS01: cùng máy với HIS client, nên chỉ danh tính tách được IT với SVC_HIS_Sync
     Nếu tài khoản không có quyền reset, phần 4724 bỏ qua, phần 1644 vẫn chạy
 #>
@@ -33,7 +33,7 @@ if ($env:USERNAME -and $AdminUser -and ($env:USERNAME -notlike "*$AdminUser*")) 
     Write-Warning "Script dang chay duoi '$env:USERNAME', khong phai $AdminUser. 1644 se mang danh tinh '$env:USERNAME'. Chay qua Invoke-ClinicNoiseSoak de co dung danh tinh IT_Admin01."
 }
 
-# 1. Truy van LDAP thuoc tinh nhay cam HOP LE (ra soat SPN, adminCount) -> 1644 khop selection_sensitive SC1-V4.
+# 1. Truy van LDAP thuoc tinh nhay cam hop le (ra soat SPN, adminCount) -> 1644 khop selection_sensitive SC1-V4.
 for ($r = 1; $r -le $QueryRounds; $r++) {
     # 1a. Ra soat tai khoan co SPN (kiem ke Kerberoastable) - viec bao mat hop le cua IT.
     $s1 = [adsisearcher]"(&(objectCategory=user)(servicePrincipalName=*))"

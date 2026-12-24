@@ -3,17 +3,10 @@ id: 11111111-0003-4004-a004-000000000025
 status: experimental
 license: "MIT"   # luat tu viet cua do an (xem CREDITS.md)
 description: >
-  V4 (toi uu ngu canh + phap ly) cho Kich ban 3. Chot chan CRITICAL, khong whitelist cho ai o cac nhanh pha hoai: doi quyen,
-  tat audit, DELETE/DROP/TRUNCATE, go chu ky so (DaKySoTT13=0), bat xp_cmdshell. Them nhanh DOC RONG benh an NEO THEO DANH TINH:
-  SELECT tren HoSoBenhAn tu principal KHAC danh tinh hop le => nghi doc trom. Hai ngoai le NEO THEO DANH TINH:
-  (1) SVC_HIS_Sync (dong bo HIS) doc rong hop le; (2) SVC_HIS_Report (dich vu bao cao) tra cuu LE 1 ho so (MaBenhAn='BA...').
-  Ngoai le neo theo DANH TINH + hinh dang tra cuu le (khong chi theo noi dung -> thuan Kerckhoffs): WHERE 1=1 / LIKE '%' hay
-  doc rong tu principal khac van bi bat. Ngoai le (2) giam FP cho tra cuu le hop le cua SVC_HIS_Report, va chinh no
-  tao DIEM MU CO CHU DICH: khi SVC_HIS_Report BI CHIEM lap tra cuu le hang loat (pha P4C), V4 bo qua -> de SC3-V3 (tan suat) bat.
-  Day la danh doi precision/recall giua V4 (neo danh tinh) va V3 (nguong). Cum tra cuu le hop le cua SVC_HIS_Report duoc
-  TACH NGOAI baseline (chay sau moc BASELINE,MARK bang Invoke-ReportBurstCluster.ps1): NEU cum vuot nguong thi V3 FP con V4
-  khong -> V4 an precision; NEU khong vuot thi V3 van 0 FP (bao dung the, khong khang dinh truoc). Recall (P4C) thi V3 bat chac chan.
-  Threat Model & hai danh tinh bi chiem: xem docs/METHODOLOGY.md muc 9. Provenance: docs/PROVENANCE_detection_rules.md.
+  V4 (ngu canh + phap ly) cho Kich ban 3. Cac nhanh pha hoai (doi server role, tat audit, DELETE/DROP/TRUNCATE, go chu ky so,
+  bat xp_cmdshell) khong mien tru ai. Nhanh doc: moi SELECT tren HoSoBenhAn bi bao, tru SVC_HIS_Sync va SVC_HIS_Report khi
+  tra cuu dung mot ho so. Diem mu: SVC_HIS_Report bi chiem roi lap tra cuu le (P4C), de SC3-V3 bat theo tan suat.
+  Threat model va danh doi V3/V4: docs/METHODOLOGY.md muc 9. Nguon: docs/PROVENANCE_detection_rules.md.
 author: "Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://learn.microsoft.com/en-us/sql/relational-databases/security/auditing/sql-server-audit-records
@@ -24,9 +17,9 @@ logsource:
   product: windows
   service: application   # 33205/15457
 detection:
-  # --- DML tren HoSoBenhAn: neo theo action_id CO CAU TRUC (do SQL Audit sinh) -> mien nhiem bien the cu phap.
+  # --- DML tren HoSoBenhAn: neo theo action_id co cau truc (do SQL Audit sinh) -> mien nhiem bien the cu phap.
   #     Vd 'DELETE dbo.HoSoBenhAn' (bo tu FROM) hay them khoang trang/xuong dong se ne duoc khop-chuoi-statement,
-  #     nhung action_id cua su kien van la 'DL' nen van bi bat. action_id SL/UP/DL XAC NHAN tren lab bang
+  #     nhung action_id cua su kien van la 'DL' nen van bi bat. action_id SL/UP/DL xac nhan tren lab bang
   #     sys.dm_audit_actions (guide §8.5); SL da dung o SC3-V3.
   dml_delete_hoso:            # xoa benh an da ky (T1485)
     EventID: 33205
@@ -37,11 +30,11 @@ detection:
     action_id: 'UP'
     object_name: 'HoSoBenhAn'
     statement_lc|contains: 'dakysott13'
-  # --- Su kien server-level (audit group CO THE khong co action_id on dinh - MS Learn: action_id co the NULL cho
+  # --- Su kien server-level (audit group co the khong co action_id on dinh - MS Learn: action_id co the NULL cho
   #     audit group) -> khop token chuan hoa tren statement_lc (be mat ne nho hon DML, ghi o muc Giới hạn).
   # Token tach rieng (khong de cum co khoang trang) de Sigma <-> KQL khop nhau: KQL (kuery) khong ho tro
   #   escape khoang trang trong wildcard, nen ca hai cung dung dieu kien "chua tat ca cac token".
-  grp_rolechange:            # leo thang: ALTER SERVER ROLE [...] ADD MEMBER - MOI server role dac quyen, khong chi sysadmin
+  grp_rolechange:            # leo thang: ALTER SERVER ROLE [...] ADD MEMBER - moi server role dac quyen, khong chi sysadmin
     EventID: 33205
     statement_lc|contains|all:
       - 'server'
@@ -59,7 +52,7 @@ detection:
       - 'state'              # them 'state' de token 'off' khong khop nham 'office'/'offset' (phai di cung STATE)
       - 'off'
   grp_auditoff_dbspec:       # tat AUDIT SPECIFICATION (server/database) - ví dụ ALTER DATABASE AUDIT SPECIFICATION [...] WITH (STATE=OFF):
-    EventID: 33205           #   tat rieng spec dang ghi 33205 cho bang benh an se mat dau doc/xoa ma KHONG dung 'server audit' -> bit lo nay
+    EventID: 33205           #   tat rieng spec dang ghi 33205 cho bang benh an se mat dau doc/xoa ma khong dung 'server audit' -> bit lo nay
     statement_lc|contains|all:
       - 'audit'
       - 'specification'
@@ -83,26 +76,21 @@ detection:
   sel_xpcmd:
     EventID: 15457
     param1|contains: 'xp_cmdshell'
-  # --- Doc rong HoSoBenhAn NEO THEO DANH TINH (exfil T1005): action_id=SL tren HoSoBenhAn tu principal KHAC danh tinh hop le.
-  #     Hai ngoai le NEO DANH TINH (khong chi theo noi dung -> thuan Kerckhoffs; WHERE 1=1 / doc rong tu principal khac van bi bat):
-  #       (1) SVC_HIS_Sync doc rong hop le;  (2) SVC_HIS_Report tra cuu LE 1 ho so (danh tinh + hinh dang MaBenhAn='BA...').
-  #     Ngoai le (2) giam FP that cho tra cuu le hop le CUA SVC_HIS_Report; va la diem mu co chu dich: SVC_HIS_Report BI CHIEM
-  #     lap tra cuu le hang loat (P4C) -> V4 bo qua -> de SC3-V3 (tan suat) bat.
+  # --- Doc benh an (T1005): moi SELECT tren HoSoBenhAn, tru hai danh tinh hop le ben duoi.
   sel_read_hoso:
     EventID: 33205
     action_id: 'SL'
     object_name: 'HoSoBenhAn'
   filter_report_identity:
     server_principal_name|endswith: 'SVC_HIS_Sync'   # tai khoan dong bo HIS, doc rong hop le
-  filter_lookup_single:                              # SVC_HIS_Report tra cuu LE 1 ho so hop le -> V4 mien tru (neo DANH TINH + hinh dang)
+  filter_lookup_single:                              # SVC_HIS_Report tra cuu 1 ho so
     server_principal_name|endswith: 'SVC_HIS_Report'
-    statement_lc|re: "mabenhan.*=.*'ba"               #   BAT BUOC co dau '=' (LIKE 'BA%' / > 'BA' KHONG co '=') -> doc rong cua SVC_HIS_Report van bi bat
+    single_record_lookup: true                       # pipeline clinic-classic-fields gan khi ca cau dung mau tra cuu 1 MaBenhAn; >=, OR, LIKE, UNION -> false
   condition: dml_delete_hoso or dml_unsign_hoso or grp_rolechange or grp_rolechange_sp or grp_auditoff or grp_auditoff_dbspec or grp_auditdrop or grp_droptable or grp_truncate or sel_xpcmd or (sel_read_hoso and not filter_report_identity and not filter_lookup_single)
 falsepositives:
   - "Bao tri CSDL co phe duyet (doi chieu lich bao tri). Moi truong hop khac deu phai dieu tra."
-  - "SVC_HIS_Report tra cuu LE 1 ho so (MaBenhAn='BA...') la hop le -> da mien tru o filter_lookup_single (neo danh tinh + hinh dang). Nhung SVC_HIS_Report DOC RONG (khong phai tra cuu le) van bi bat -> dieu tra. Tai khoan bao cao hop le KHAC (vi du cong cu BI da duyet) -> bo sung danh tinh vao filter sau khi phe duyet."
-  - "DANH DOI V3/V4 (co dieu kien, khong khang dinh truoc): cum tra cuu le hop le cua SVC_HIS_Report duoc TACH NGOAI baseline (chay sau moc BASELINE,MARK). NEU cum (co chot truoc khi chay, mac dinh 40/phut) vuot nguong -> SC3-V3 FP (chi dem), V4 mien tru theo danh tinh nen khong FP -> V4 chinh xac hon V3; NEU khong vuot -> V3 van 0 FP, bao dung the. Nguoc lai neu SVC_HIS_Report BI CHIEM lap tra cuu le hang loat (P4C) thi V4 bo qua, chi V3 bat -> V3 bu recall (chac chan)."
-  - "GIOI HAN dml_unsign_hoso: bat MOI UPDATE cham cot DaKySoTT13, gom ca thao tac KY HOP LE (set = 1). Lab khong sinh luu luong ky hop le nen FP=0 o day; nhung o moi truong that, moi lan ky se la 1 canh bao -> giam thieu bang cach whitelist DANH TINH dich vu ky so (giong filter_report_identity), KHONG loc theo gia tri (= 0/1) vi attacker co the dat gia tri khac va de ne khoang trang."
+  - "Tai khoan bao cao hop le khac (vi du cong cu bi da duyet) -> them danh tinh vao filter sau khi phe duyet."
+  - "Gioi han dml_unsign_hoso: bat moi UPDATE cham cot DaKySoTT13, gom ca thao tac ky hop le (set = 1). Lab khong sinh luu luong ky hop le nen FP=0 o day; nhung o moi truong that, moi lan ky se la 1 canh bao -> giam thieu bang cach whitelist danh tinh dich vu ky so (giong filter_report_identity), khong loc theo gia tri (= 0/1) vi attacker co the dat gia tri khac va de ne khoang trang."
 level: critical
 tags:
   - attack.defense_evasion
@@ -110,5 +98,5 @@ tags:
   - attack.t1485
   - attack.t1059.003
   - attack.t1005   # doc rong benh an = thu thap du lieu (exfil)
-# Truong action_id/object_name/statement_lc do pipeline clinic-classic-fields tach tu param1 (REPLAY_RUNBOOK §4b)
-# va statement_lc do emr-anonymize-postingest ha chu thuong (§4c). KQL dung dung cac truong nay (da dong bo .ndjson).
+# Truong action_id/object_name/statement_lc do pipeline clinic-classic-fields tach tu param1 (REPLAY_RUNBOOK muc 4.1)
+# va statement_lc do emr-anonymize-postingest ha chu thuong (muc 4.2). KQL dung dung cac truong nay (da dong bo .ndjson).

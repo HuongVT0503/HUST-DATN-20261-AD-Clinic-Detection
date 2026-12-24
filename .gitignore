@@ -5,11 +5,11 @@ __pycache__/
 03_siem_rules_v1_to_v4/elk_docker_wsl2/esdata/
 repomix-output*
 
-# Dataset .evtx KHONG commit vao repo. Phan phoi qua GitHub Release.
+# Dataset .evtx khong commit vao repo. Phan phoi qua GitHub Release.
 # Xem 04_evaluation_and_datasets/evtx_master_datasets/README_DATASET_MANIFEST.md muc 4.
 *.evtx
 *.evtx.zip
 ground_truth*
 
-# Danh tinh 205 nhan su (PII sinh luc chay) - KHONG commit (Import-ClinicADUsers.ps1 tu sinh; chi commit ban .sample_10rows).
+# Danh tinh 205 nhan su (PII sinh luc chay) - khong commit (Import-ClinicADUsers.ps1 tu sinh; chi commit ban .sample_10rows).
 clinic_200_staff_identities.csv

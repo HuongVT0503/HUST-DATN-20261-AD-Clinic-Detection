@@ -4,7 +4,7 @@
 plot_precision_recall_tradeoff.py
 
 Doc metrics_summary.csv (dau ra cua calculate_confusion_matrix.py) va ve 2 bieu do luu vao figures/:
-  1) Precision vs phase-level recall (ban lan tranh) cua cac phien ban luat - scatter, cac mo hinh do RIENG
+  1) Precision vs phase-level recall (ban lan tranh) cua cac phien ban luat - scatter, cac mo hinh do rieng
      (khong noi duong). Truc X = phase_recall_lt_rate.
   2) Cot so False Positive theo phien ban (truc quan "giam nhieu").
 
@@ -17,7 +17,7 @@ import os
 import sys
 import pandas as pd
 import matplotlib
-matplotlib.use("Agg")  # khong can GUI
+matplotlib.use("Agg")  # khong can gui
 import matplotlib.pyplot as plt
 
 plt.rcParams["font.family"] = "DejaVu Sans"  # co san trong matplotlib, du dau tieng Viet
@@ -32,13 +32,13 @@ def main():
     if not os.path.exists(args.metrics):
         sys.exit(f"[!] Khong thay {args.metrics}. Chay calculate_confusion_matrix.py truoc.")
     df = pd.read_csv(args.metrics)
-    # Truc recall cua bieu do PR = phase_recall_lt_rate (so PHA V1-evasive bat duoc / tong pha V1-evasive).
-    # KHONG dung detection_rate muc ho kich ban (V1 bat 3 pha thuong -> 1.0 du bo lot moi pha evasive) va cung
-    # KHONG dung DR_LT_rate (chi 4 muc 0/3..3/3 -> cac phien ban de chong len x=1.0, che mat khac biet that).
+    # Truc recall cua bieu do PR = phase_recall_lt_rate (so pha V1-evasive bat duoc / tong pha V1-evasive).
+    # Khong dung detection_rate muc ho kich ban (V1 bat 3 pha thuong -> 1.0 du bo lot moi pha evasive) va cung
+    # khong dung DR_LT_rate (chi 4 muc 0/3..3/3 -> cac phien ban de chong len x=1.0, che mat khac biet that).
     for c in ("rule_version", "precision", "phase_recall_lt_rate", "FP"):
         if c not in df.columns:
             sys.exit(f"[!] {args.metrics} thieu cot '{c}'. Chay lai calculate_confusion_matrix.py ban moi.")
-    # Sap theo thu tu LOGIC (V1<V2<V3<V4<...), KHONG theo ASCII: neu khong "V3+V4" ('+'=0x2B) se dung TRUOC "V4"
+    # Sap theo thu tu logic (V1<V2<V3<V4<...), khong theo ASCII: neu khong "V3+V4" ('+'=0x2B) se dung truoc "V4"
     # ('4'=0x34) -> bang/bieu do ra V1,V2,V3,V3+V4,V4. Khoa: so cua phien ban don; hang to hop xep sau, canh phien ban cuoi.
     def _vkey(v):
         s = str(v)
@@ -50,7 +50,7 @@ def main():
     os.makedirs(args.outdir, exist_ok=True)
 
     # --- Bieu do 1: Precision - phase-level recall (ban lan tranh) ---
-    # 4 phien ban (+ hang to hop neu co) la cac MO HINH DO RIENG -> scatter, KHONG noi duong:
+    # 4 phien ban (+ hang to hop neu co) la cac mo hinh do rieng -> scatter, khong noi duong:
     # duong noi tren do thi khoa hoc ham y thu tu tuyen tinh / quy dao toi uu, sai ban chat "do rieng".
     df["y"] = df["precision"].fillna(0)   # 0 canh bao: Precision khong xac dinh -> diem rong o y=0
     fig, ax = plt.subplots(figsize=(7, 5.5))

@@ -29,7 +29,7 @@ Trước 21/07/2025, Thông tư 46/2018/TT-BYT yêu cầu cơ sở phải đạt
 Thông tư 13/2025 gỡ rào cản đó nhưng kèm áp lực bảo mật:
 1. Gỡ yêu cầu mức cao, chỉ cần bảo đảm hạ tầng nền tảng (máy chủ CSDL, mạng LAN, lưu trữ sao lưu, phần mềm an toàn thông tin) và đạt an toàn hệ thống thông tin Cấp độ 2 hoặc Cấp độ 3 theo Nghị định 85/2016/NĐ-CP và Thông tư 12/2022/TT-BTTTT. Hệ quả là nhiều phòng khám chuyển sang CSDL bệnh án điện tử (`SRV02`) xác thực tập trung qua Active Directory (`DC01`) trong 2025 đến 2026, trong khi IT vẫn chỉ 2 đến 3 người kiêm nhiệm.
 2. Liên kết số định danh cá nhân (CCCD) với mỗi hồ sơ, và xác nhận bằng chữ ký số, sinh trắc học hoặc phương thức xác nhận điện tử hợp lệ. Hồ sơ bệnh án điện tử khi đó có giá trị pháp lý như bệnh án giấy theo Điều 69 Luật Khám bệnh, chữa bệnh.
-3. Toàn vẹn dữ liệu và hạn chế xóa: bệnh án đã ký xác nhận phải giữ toàn vẹn, không chỉnh sửa hay xóa vật lý trái phép; mọi đính chính thực hiện theo cơ chế ghi thêm phiên bản có lưu người sửa và thời gian. Thông tư 13/2025/TT-BYT KHÔNG tự đặt thời hạn lưu trữ; bệnh án điện tử lưu trữ theo quy định về hồ sơ bệnh án của Luật Khám bệnh, chữa bệnh hiện hành — **Điều 69 Luật số 15/2023/QH15** (Luật KBCB 2009 với Điều 59 đã hết hiệu lực từ 01/01/2024) — và văn bản hướng dẫn. Các mức tối thiểu theo quy chế lưu trữ hồ sơ bệnh án: nội trú và ngoại trú lưu ít nhất 10 năm; hồ sơ tai nạn (lao động, sinh hoạt) ít nhất 15 năm; hồ sơ người bệnh tâm thần và người bệnh tử vong ít nhất 20 năm.
+3. Toàn vẹn dữ liệu và hạn chế xóa: bệnh án đã ký xác nhận phải giữ toàn vẹn, không chỉnh sửa hay xóa vật lý trái phép; mọi đính chính thực hiện theo cơ chế ghi thêm phiên bản có lưu người sửa và thời gian. Thông tư 13/2025/TT-BYT không tự đặt thời hạn lưu trữ; bệnh án điện tử lưu trữ theo quy định về hồ sơ bệnh án của Luật Khám bệnh, chữa bệnh hiện hành — **Điều 69 Luật số 15/2023/QH15** (Luật KBCB 2009 với Điều 59 đã hết hiệu lực từ 01/01/2024) — và văn bản hướng dẫn. Các mức tối thiểu theo quy chế lưu trữ hồ sơ bệnh án: nội trú và ngoại trú lưu ít nhất 10 năm; hồ sơ tai nạn (lao động, sinh hoạt) ít nhất 15 năm; hồ sơ người bệnh tâm thần và người bệnh tử vong ít nhất 20 năm.
 
 ## 3. Ánh xạ sang CSDL và kịch bản tấn công số 3
 
@@ -49,7 +49,7 @@ Kịch bản 3 cần một mốc hành vi sinh Event ID 33205 role-change để 
 ghi quyền vĩnh viễn (ALTER SERVER ROLE sysadmin ADD MEMBER). -> chỉ dùng công cụ sẵn có của Windows/SQL (không tải hacktool ngoài), và sinh đúng một ban ghi 33205 role-change rõ ràng. 
 Nguồn: Microsoft Learn "Connect to SQL Server When System Administrators Are Locked Out".
 
-Ghi chú phạm vi: đồ án là detection engineering, telemetry cần bắt là các hành vi SAU khi kẻ tấn công đã đạt sysadmin. Quyển mô hình hóa theo ĐÚNG hướng leo thang ở trên: `SVC_HIS_Database` **không** được cấp sẵn sysadmin (chỉ có quyền ở mức database để HIS chạy), nên kẻ tấn công phải leo quyền qua single-user mode rồi mới `ALTER SERVER ROLE sysadmin ADD MEMBER`. KHÔNG dùng lối tắt "tài khoản dịch vụ bị cấp dư sẵn sysadmin" — vì thực tế cấu hình HIS không cấp dư như vậy, và chính bước leo quyền mới sinh mốc 33205 role-change để V4 bắt.
+Ghi chú phạm vi: đồ án là detection engineering, telemetry cần bắt là các hành vi sau khi kẻ tấn công đã đạt sysadmin. Quyển mô hình hóa theo đúng hướng leo thang ở trên: `SVC_HIS_Database` **không** được cấp sẵn sysadmin (chỉ có quyền ở mức database để HIS chạy), nên kẻ tấn công phải leo quyền qua single-user mode rồi mới `ALTER SERVER ROLE sysadmin ADD MEMBER`. Không dùng lối tắt "tài khoản dịch vụ bị cấp dư sẵn sysadmin" — vì thực tế cấu hình HIS không cấp dư như vậy, và chính bước leo quyền mới sinh mốc 33205 role-change để V4 bắt.
 
 ## 4. Chốt chặn trong luật V4
 
@@ -59,7 +59,7 @@ Thông tư 13/2025 thể hiện trong Detection Engineering, thể hiện trong 
 | Hành vi trên CSDL bệnh án (`SRV02`) | Tính chất theo TT13 | Dấu vết bất biến | Logic luật V4 |
 | --- | --- | --- | --- |
 | HIS đọc ghi bệnh án định kỳ và đồng bộ XML BHYT | Hợp pháp (đúng tài khoản dịch vụ của phần mềm HIS) | Event ID 33205 action SELECT hoặc INSERT từ `SVC_HIS_Sync` (HIS client ở máy trạm `WS01`) | Loại trừ theo ngữ cảnh để giảm cảnh báo giả |
-| SELECT hàng loạt bảng `HoSoBenhAn` bằng danh tính khác tài khoản HIS | Vi phạm phân quyền truy cập bệnh án | Chuỗi liên tầng 4769 (vé TGS tới `SVC_HIS_Database` do tài khoản khác `SVC_HIS_Sync` xin) rồi 33205 SELECT cụm lớn | Cảnh báo High, ngoài whitelist danh tính |
+| SELECT bảng `HoSoBenhAn` ngoài hai trường hợp hợp lệ của HIS | Vi phạm phân quyền truy cập bệnh án | 33205 action SELECT. Người rà soát đối chiếu thủ công với 4769 (vé TGS tới `SVC_HIS_Database`) theo Playbook, không có luật tương quan tự động | Cảnh báo, chỉ miễn trừ `SVC_HIS_Sync` và `SVC_HIS_Report` khi tra cứu một hồ sơ |
 | DELETE, DROP, TRUNCATE hoặc UPDATE trái phép bệnh án đã ký số | Cấm tuyệt đối (bệnh án phải lưu trữ nhiều năm) | 33205 action DELETE, hoặc statement chứa DELETE FROM HoSoBenhAn, DROP TABLE | Chốt chặn, không whitelist cho bất kỳ ai kể cả `SVC_HIS_Sync` hay `sa`, bắn CRITICAL |
 | Tắt Audit (ALTER SERVER AUDIT STATE OFF) hoặc bật `xp_cmdshell` | Cấm tuyệt đối (phá hủy lưu vết) | 33205 action đổi trạng thái Audit, và 15457 (xp_cmdshell 0 sang 1) | Chốt chặn, bắn CRITICAL tức thì |
 

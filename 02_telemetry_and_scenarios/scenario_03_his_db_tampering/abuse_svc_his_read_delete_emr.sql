@@ -9,7 +9,7 @@ SELECT SYSUTCDATETIME() AS P4_BatDau;   -- P4 (doc dump + xoa); P2 da lam o guid
 GO
 
 -- P2 (persistence) da chay o guide §7.3 qua single-user mode (ALTER SERVER ROLE sysadmin, sinh 33205 role-change 1 lan).
--- KHONG lap lai o day de tranh dem 2 lan 33205 role-change. File nay chay khi phien DA la sysadmin.
+-- Khong lap lai o day de tranh dem 2 lan 33205 role-change. File nay chay khi phien da la sysadmin.
 
 -- P4a: doc hang loat (T1005) -> dump toan bo bang, sinh 33205 SELECT lon, khac han SELECT le cua nhieu nen.
 SELECT MaBenhAn, SoCCCD, MaTheBHYT, HoTen, ChanDoanICD10, PhacDoDieuTri

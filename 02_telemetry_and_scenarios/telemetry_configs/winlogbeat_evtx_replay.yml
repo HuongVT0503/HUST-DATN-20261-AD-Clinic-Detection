@@ -21,7 +21,7 @@ setup.template.settings:
 output.elasticsearch:
   hosts: ["http://localhost:9200"]
   index: "winlogbeat-clinic-replay-%{+yyyy.MM.dd}"
-  # BAT BUOC: routing pipeline cua Winlogbeat 8 tach Sysmon/Security ra truong ECS
+  # Bat buoc: routing pipeline cua Winlogbeat 8 tach Sysmon/Security ra truong ECS
   # (process.command_line, process.parent.name, source.ip...). Thieu dong nay -> luat V1 SC1/SC3 = 0 hit.
   # Pipeline nay tu cai khi Winlogbeat ket noi ES lan dau (hoac: winlogbeat.exe setup --pipelines).
   pipeline: "winlogbeat-%{[agent.version]}-routing"

@@ -5,6 +5,7 @@
 #        1. DC01  (192.168.56.10) - Domain Controller (clinic.local)
 #        2. SRV02 (192.168.56.22) - HIS Database (MSSQL) & File Server (BenhAn$)
 #        3. WS01  (192.168.56.30) - Clinic Workstation (Patient Zero & Noise Gen)
+# Luật V3/V4 và RUNBOOK ghi IP 172.31.10.30/.10: dùng dải này thì phải đổi theo, xem AWS_EC2_3VM_DEPLOYMENT_GUIDE.md mục 0b.
 # ==============================================================================
 
 boxes = [

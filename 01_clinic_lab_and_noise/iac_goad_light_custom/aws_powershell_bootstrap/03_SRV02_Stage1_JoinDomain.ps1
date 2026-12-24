@@ -4,7 +4,7 @@
     Chạy trên máy SRV02 (Windows Server 2022 trắng). Trỏ DNS về DC01, đổi tên -> SRV02,
     gia nhập miền clinic.local rồi tự Reboot.
 .PARAMETER DC01PrivateIP
-    Địa chỉ Private IP của DC01 trong VPC (ví dụ 172.31.10.10). BẮT BUỘC truyền vào.
+    Địa chỉ Private IP của DC01 trong VPC (ví dụ 172.31.10.10). Bắt buộc truyền vào.
 .NOTES
     Bản tách tay của PLAY 3 (phần member server) trong provisioning_clinic.yml.
 #>

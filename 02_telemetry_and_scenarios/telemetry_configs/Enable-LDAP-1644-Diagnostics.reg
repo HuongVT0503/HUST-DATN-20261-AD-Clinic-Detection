@@ -8,11 +8,11 @@ Windows Registry Editor Version 5.00
 ;      Parameters. 
 ; Nguon: Microsoft - How to find expensive/inefficient/long running LDAP queries (xem keep.md).
 ; ==============================================================================
-; CANH BAO (production): ha CA BA nguong ve 1 (duoi) khien DC ghi 1644 cho GAN NHU MOI truy van LDAP
+; Canh bao (production): ha ca ba nguong ve 1 (duoi) khien DC ghi 1644 cho gan nhu moi truy van LDAP
 ;   (Windows/GPO/HIS noi bo) -> tren DC that co the gay nghen I/O dia, quay vong mat log, tang tai CPU.
-;   Gia tri =1 o day chi phuc vu LAB de bat ky thuat recon "low and slow" (von nam duoi nguong mac dinh).
-;   Tai phong kham that: BAT trong CUA SO NGAN de lay baseline (gio thap diem), roi NANG nguong len muc
-;   hop ly, HOAC chi bat tren DC phu, thay vi de =1 lau dai. Xem canh bao o Clinic_IT_Morning_Review_Playbook.md.
+;   Gia tri =1 o day chi phuc vu lab de bat ky thuat recon "low and slow" (von nam duoi nguong mac dinh).
+;   Tai phong kham that: bat trong cua so ngan de lay baseline (gio thap diem), roi nang nguong len muc
+;   hop ly, hoac chi bat tren DC phu, thay vi de =1 lau dai. Xem canh bao o Clinic_IT_Morning_Review_Playbook.md.
 ; ==============================================================================
 
 [HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\NTDS\Diagnostics]

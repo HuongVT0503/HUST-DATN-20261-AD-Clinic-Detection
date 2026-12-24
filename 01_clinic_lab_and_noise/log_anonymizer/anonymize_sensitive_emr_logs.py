@@ -3,22 +3,22 @@
 """
 anonymize_sensitive_emr_logs.py
 
-Gia danh hoa (PSEUDONYMIZATION, KHONG phai an danh hoa) CCCD / ma the BHYT / ho ten / chan doan trong file TEXT/CSV/JSON (Luat BVDLCN
-91/2025/QH15, ND 356/2025/ND-CP). Dung cho cac artifact DANG VAN BAN cua do an:
+Gia danh hoa (pseudonymization, khong phai an danh hoa) CCCD / ma the BHYT / ho ten / chan doan trong file TEXT/CSV/JSON (Luat BVDLCN
+91/2025/QH15, ND 356/2025/ND-CP). Dung cho cac artifact dang van ban cua do an:
   - CSV canh bao xuat tu Kibana truoc khi cong khai,
   - log mau dua vao phu luc quyen,
-  - bo dataset .evtx DA CONVERT ra text/JSON de phat hanh.
+  - bo dataset .evtx da CONVERT ra text/JSON de phat hanh.
 
-KHONG DUNG cho ground_truth_sql.log: REGEX_CLINICAL che gia tri lam sang dang Cot='...' trong CAU LENH, nhung KHONG che
-duoc dau ra DANG BANG cua SELECT (sqlcmd/Tee-Object in ket qua thanh cot) trong .log do. Vi vay dataset phat hanh CHI
-gom ground_truth_sql.csv (da tach ket qua), KHONG phat hanh .log. Xem METHODOLOGY.md §7 va README_DATASET_MANIFEST §4.2.
+Khong dung cho ground_truth_sql.log: REGEX_CLINICAL che gia tri lam sang dang Cot='...' trong cau lenh, nhung khong che
+duoc dau ra dang bang cua SELECT (sqlcmd/Tee-Object in ket qua thanh cot) trong .log do. Vi vay dataset phat hanh chi
+gom ground_truth_sql.csv (da tach ket qua), khong phat hanh .log. Xem METHODOLOGY.md §7 va README_DATASET_MANIFEST §4.2.
 
-LUU Y QUAN TRONG: day la GIA DANH HOA (pseudonymization), KHONG phai an danh hoa (anonymization) that su -
+Luu y quan trong: day la gia danh hoa (pseudonymization), khong phai an danh hoa (anonymization) that su -
 hash SHA-256 co salt co the bi suy nguoc neu lo salt hoac khong gian gia tri hep (vd CCCD 12 so). Phai giu salt bi mat.
-Cung chua che het du lieu phi-cau-truc tu do (vd ghi chu dieu tri dai dong) -> ghi ro gioi han nay trong quyen.
+Cung chua che het du lieu phi-cau-truc tu do (vd ghi chu dieu tri dai dong) (gioi han da biet).
 
-KHONG xu ly .evtx truc tiep. Ly do: luong nap log song (live) la .evtx -> Winlogbeat -> Elasticsearch,
-va viec an danh o luong do do ES INGEST PIPELINE 'emr-anonymize' lam (giu nguyen truong ECS cho luat
+Khong xu ly .evtx truc tiep. Ly do: luong nap log song (live) la .evtx -> Winlogbeat -> Elasticsearch,
+va viec an danh o luong do do ES ingest pipeline 'emr-anonymize' lam (giu nguyen truong ECS cho luat
 KQL chay). Chi tiet kien truc 2 lan: xem README.md cung thu muc.
 """
 import argparse
@@ -28,8 +28,8 @@ import sys
 from pathlib import Path
 
 import os
-# Salt doc tu bien moi truong EMR_ANON_SALT (KHONG hardcode: salt cong khai + CCCD khong gian hep -> de brute-force).
-# Dung CUNG 1 salt moi lan chay de con doi sanh tuong quan giua cac file. Dat truoc khi chay:
+# Salt doc tu bien moi truong EMR_ANON_SALT (khong hardcode: salt cong khai + CCCD khong gian hep -> de brute-force).
+# Dung cung 1 salt moi lan chay de con doi sanh tuong quan giua cac file. Dat truoc khi chay:
 #   Linux/macOS: export EMR_ANON_SALT="chuoi-bi-mat"   |   Windows: $env:EMR_ANON_SALT="chuoi-bi-mat"
 SALT_SECRET = os.environ.get("EMR_ANON_SALT", "")
 if not SALT_SECRET:

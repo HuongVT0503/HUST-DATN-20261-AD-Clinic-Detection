@@ -3,6 +3,7 @@
 ; Sinh viên thực hiện: Vũ Thúy Hường - MSSV: 20225135
 ; Tệp cấu hình Ansible Inventory cho kiến trúc 3 nút mạng Phòng khám (clinic.local)
 ; (Lưu ý: Nếu chạy Ansible hướng tới AWS EC2, thay 192.168.56.x bằng IP của EC2)
+; Luật V3/V4 và RUNBOOK ghi IP 172.31.10.30/.10: dùng dải 192.168.56.x thì phải đổi theo, xem guide mục 0b.
 ; ==============================================================================
 
 [default]
@@ -11,7 +12,7 @@ srv02 ansible_host=192.168.56.22 hostname=SRV02 dns_domain=dc01 dict_key=srv02
 ws01  ansible_host=192.168.56.30 hostname=WS01  dns_domain=dc01 dict_key=ws01
 
 ; ==============================================================================
-; PHÂN NHÓM VAI TRÒ HỆ THỐNG (HOST ROLE GROUPS)
+; Phân nhóm vai trò hệ thống (host role groups)
 ; ==============================================================================
 [domain]
 dc01
@@ -46,7 +47,7 @@ srv02
 ws01
 
 ; ==============================================================================
-; BIẾN MÔI TRƯỜNG TOÀN CỤC CHO MIỀN PHÒNG KHÁM ([all:vars])
+; Biến môi trường toàn cục cho miền phòng khám ([all:vars])
 ; ==============================================================================
 [all:vars]
 lab_name=GOAD-Light-Clinic-Edition

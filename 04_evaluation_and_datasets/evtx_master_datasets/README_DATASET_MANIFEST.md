@@ -13,7 +13,7 @@ Xuất thiếu bất kỳ tệp nào dưới đây sẽ làm kịch bản tươn
 | `dc01_directory_service_1644.evtx` | DC01 | Directory Service | 1644 | SC1-1B (ADSI low-and-slow) + SC1-1C (ADSI burst tần suất cao) |
 | `dc01_sysmon.evtx` | DC01 | Sysmon/Operational | 1 | đối chiếu |
 | `srv02_application_33205_15457.evtx` | SRV02 | Application | 33205, 15457 | SC3 (audit/xp_cmdshell) |
-| `srv02_security_5140_5145.evtx` | SRV02 | Security | 5140, 5145 | truy cập SMB `BenhAn$` |
+| `srv02_security_5140_5145.evtx` | SRV02 | Security | 5140, 5145 | nhiễu nền: truy cập SMB `BenhAn$` (không luật nào dùng) |
 | `srv02_sysmon_sqlservr.evtx` | SRV02 | Sysmon/Operational | 1 | SC3-P3 (sqlservr->cmd) |
 | `ws01_security.evtx` | WS01 | Security | 4624/4625 | đăng nhập máy trạm |
 | `ws01_sysmon_setspn.evtx` | WS01 | Sysmon/Operational | 1 | SC1-1A (setspn/SharpHound) |
@@ -27,6 +27,9 @@ Dữ liệu bệnh nhân là giả lập, bản phát hành công khai được 
 | --- | --- | --- | --- |
 | `ground_truth.csv` | WS01 | `timestamp,scenario,phase` (SC1/SC2, START/END) | khoảng tấn công SC1, SC2 |
 | `ground_truth_sql.log` | SRV02 | output sqlcmd chứa `SYSUTCDATETIME()` (P2/P3/P4/P4C/P5) | khoảng tấn công SC3 |
+| `ground_truth_variant.log` | SRV02 | như trên, cho biến thể tắt audit trước | mục 6b của RUNBOOK |
+
+`ground_truth.csv` còn có dòng `BASELINE,MARK` (hết nhiễu nền, dùng tính ngưỡng V3). Kèm theo là `sid_samaccountname_map.csv` (DC01, cột `SID,SamAccountName`), cần cho RUNBOOK mục 4.3; bảng chỉ chứa tài khoản giả lập của lab.
 
 Quy ước: cảnh báo trong [START,END] một pha -> TP (hoặc FN nếu bỏ lọt); ngoài khoảng -> FP.
 
@@ -44,14 +47,15 @@ Quy ước: cảnh báo trong [START,END] một pha -> TP (hoặc FN nếu bỏ 
 
 ### 4.2. Cách publish dataset
 ```bash
-# 0) KHỬ NHẬN DẠNG TRƯỚC KHI CÔNG KHAI: ground_truth_sql.log chứa KẾT QUẢ SELECT (dữ liệu bệnh án mẫu) ->
-#    KHÔNG đóng gói .log thô, và KHÔNG dựa vào anonymize_sensitive_emr_logs.py để làm sạch .log (script chỉ che
-#    giá trị dạng Cột='...' trong câu lệnh, KHÔNG che đầu ra dạng bảng của SELECT). Chỉ phát hành
-#    ground_truth_sql.csv (do convert_sqlcmd_gt_log.py tách ra - chỉ còn timestamp,scenario,phase, KHÔNG có kết quả).
+# 0) Khử nhận dạng trước khi công khai: ground_truth_sql.log chứa kết quả SELECT (dữ liệu bệnh án mẫu) ->
+#    không đóng gói .log thô, và không dựa vào anonymize_sensitive_emr_logs.py để làm sạch .log (script chỉ che
+#    giá trị dạng Cột='...' trong câu lệnh, không che đầu ra dạng bảng của SELECT). Chỉ phát hành
+#    ground_truth_sql.csv (do convert_sqlcmd_gt_log.py tách ra - chỉ còn timestamp,scenario,phase, không có kết quả).
 cd 04_evaluation_and_datasets/evtx_master_datasets
 python3 -I ../notebooks_and_scripts/convert_sqlcmd_gt_log.py ground_truth_sql.log ground_truth_sql.csv
-# 1) Gom 10 .evtx (gồm biến thể) + 3 ground truth (dạng CSV đã tách kết quả) thành 1 zip
-zip clinic-evtx-dataset-v1.0.zip *.evtx ground_truth.csv ground_truth_sql.csv ground_truth_variant.csv
+python3 -I ../notebooks_and_scripts/convert_sqlcmd_gt_log.py ground_truth_variant.log ground_truth_variant.csv --variant
+# 1) Gom 10 .evtx (gồm biến thể) + 3 ground truth (dạng CSV đã tách kết quả) + bảng SID thành 1 zip
+zip clinic-evtx-dataset-v1.0.zip *.evtx ground_truth.csv ground_truth_sql.csv ground_truth_variant.csv sid_samaccountname_map.csv
 
 # 2) Tạo release và đính file (cần gh đã đăng nhập)
 gh release create v1.0-dataset clinic-evtx-dataset-v1.0.zip \

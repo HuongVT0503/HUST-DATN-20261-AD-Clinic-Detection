@@ -13,7 +13,7 @@
     <!-- Event ID 1: ProcessCreate. Bat tat ca (exclude vai tien trinh he thong) de khong sot setspn/SharpHound/Rubeus/sqlservr->cmd. -->
     <RuleGroup name="ProcCreate_include_all_but_noise" groupRelation="or">
       <ProcessCreate onmatch="exclude">
-        <!-- Loai bot nhieu he thong, KHONG loai cac tien trinh lien quan 3 kich ban -->
+        <!-- Loai bot nhieu he thong, khong loai cac tien trinh lien quan 3 kich ban -->
         <Image condition="is">C:\Windows\System32\SearchIndexer.exe</Image>
         <Image condition="is">C:\Windows\System32\wbem\WmiPrvSE.exe</Image>
         <Image condition="is">C:\Windows\System32\CompatTelRunner.exe</Image>

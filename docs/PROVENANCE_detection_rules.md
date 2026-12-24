@@ -12,7 +12,7 @@ research.splunk.com / elastic.co ngày 24/11/2026) kèm 2 điểm lệch.
 - detection.fyi: https://detection.fyi/sigmahq/sigma/windows/process_creation/proc_creation_win_hktl_bloodhound_sharphound
 - MITRE: T1087.001/002, T1069.001/002, T1482, T1059.001
 - **Lệch:** rule gốc chỉ bắt chữ ký SharpHound (`Product`/`Company`/`Image`). Nhánh
-  `setspn -Q` trong `sc1_v1` là **tự thêm** để đại diện đường native loud, tham chiếu rule SigmaHQ "Potential SPN Enumeration Via Setspn.EXE" (id b2b8de0a-a0b5-4a59-8070-6b0a95f18da8), đã ghi trong `_upstream_reference/NOTICE.md`.
+  `setspn -Q` trong `sc1_v1` kế thừa rule SigmaHQ "Potential SPN Enumeration Via Setspn.EXE" (id b2b8de0a-a0b5-4a59-8070-6b0a95f18da8, DRL-1.1), đồ án chỉ gộp hai rule vào một file; đã ghi trong `_upstream_reference/NOTICE.md`.
 
 ### SC2-V1 (Kerberoasting RC4 0x17)
 - Nguồn: SigmaHQ `win_security_susp_rc4_kerberos.yml`, Florian Roth, 2017-02-06 (modified 2022-06-19).
@@ -35,27 +35,31 @@ research.splunk.com / elastic.co ngày 24/11/2026) kèm 2 điểm lệch.
 ## 2. Luật tự viết V2/V3/V4
 
 ### V2 (nới lỏng)
-Không phải rule công bố sẵn mà là bản "widen" có chủ đích để chứng minh FP tăng mạnh nếu làm như vậy. Cite: các id V1 ở Mục 1
+Bản nới lỏng tự viết, dùng để đo FP tăng bao nhiêu khi mở rộng điều kiện bắt. Cite: các id V1 ở Mục 1
 + Axelsson 2000 (base-rate), DOI 10.1145/357830.357849.
 
 ### V3 (ngưỡng / cửa sổ trượt)
 Viết bằng **Sigma Correlation** (`event_count`, `group-by`, `timespan`, `condition`), tương đương **Elastic Threshold rule**. Analogue thực tế (phát hiện theo bất thường thay vì chữ ký): Elastic prebuilt "Newly Observed RC4 Kerberos Service Ticket Request" (`new_terms`).
 
-**SC3 có HAI kỹ thuật đọc trộm, cần HAI mô hình khác nhau (V3 và V4 bổ trợ nhau, không thay thế):**
-- *Trích xuất LẶP từng hồ sơ dưới danh tính `SVC_HIS_Report` BỊ CHIẾM* (lặp `SELECT ... WHERE MaBenhAn='BA2026_000x'` ~80 lần): chạy dưới dịch vụ báo cáo được V4 miễn trừ cho **tra cứu lẻ** (`filter_lookup_single`: neo DANH TÍNH + hình dạng tra cứu lẻ) → **né V4**; nhưng sinh hàng chục–trăm event 33205/phút → **SC3-V3 (ngưỡng tần suất, group-by `server_principal_name`)** bắt. Đây là pha SC3-P4C — V3 bù *recall* cho điểm mù của whitelist.
-- *Đọc rộng / dump một câu* (`SELECT * ... HoSoBenhAn`, kể cả `WHERE 1=1`) từ **bất kỳ principal nào khác `SVC_HIS_Sync`** (kể cả `SVC_HIS_Report` khi KHÔNG phải tra cứu lẻ): SQL Server Audit ghi **1 event 33205 bất kể số dòng** → ngưỡng tần suất bó tay; **SC3-V4 neo DANH TÍNH** bắt. Hai ngoại lệ chỉ áp cho (`SVC_HIS_Sync` đọc rộng) và (`SVC_HIS_Report` tra cứu lẻ) → `WHERE 1=1`/`LIKE '%'` hay đọc rộng của `SVC_HIS_Report` vẫn bị bắt (thỏa Kerckhoffs: không chỉ dựa vào nội dung câu lệnh).
-- *Đánh đổi precision V4 vs V3 (có điều kiện, không khẳng định trước):* cụm tra cứu lẻ **hợp lệ** của `SVC_HIS_Report` được **tách ra NGOÀI baseline** — chạy SAU mốc kết thúc baseline (`BASELINE,MARK`) bằng `Invoke-ReportBurstCluster.ps1`, nên ngưỡng auto của V3 (= max baseline + 1) KHÔNG tự trùm lên cụm. **Nếu** cụm (cỡ chốt trước khi chạy, mặc định 40 tra cứu/phút) **vượt** ngưỡng → **SC3-V3 báo FP** (chỉ đếm số lượng), còn **SC3-V4 miễn trừ theo danh tính nên KHÔNG FP** → minh họa V4 *precision* cao hơn V3. **Nếu** cụm KHÔNG vượt ngưỡng thì **SC3-V3 vẫn 0 FP** và báo cáo đúng như vậy (không ép kết quả). Lưu ý: nếu để cụm nằm TRONG baseline (trước mốc) thì N tự cao hơn cụm → V3 không bao giờ FP ở cụm, nên bắt buộc chạy cụm sau mốc. Recall thì không phụ thuộc điều kiện này: P4C (SVC_HIS_Report **bị chiếm**) luôn chỉ V3 bắt. Kết lại: V3 ăn recall (P4C) chắc chắn; V4 ăn precision khi cụm đủ lớn vượt ngưỡng.
-- **Giới hạn trung thực:** so khớp chuỗi tĩnh trên `statement` luôn có thể bị né bằng biến thể cú pháp (ví dụ `WHERE MaBenhAn='x' OR 1=1`); nếu kẻ tấn công chiếm chính `SVC_HIS_Sync` thì lọt neo danh tính; trích xuất low-and-slow (vài hồ sơ/phút) nằm dưới cửa sổ 1 phút của V3 → cần cửa sổ dài theo ca/ngày + hồ sơ hành vi định danh (xem mục Giới hạn). Khái niệm thu thập dữ liệu: MITRE ATT&CK T1005.
+**SC3 có hai kiểu đọc trộm, mỗi kiểu cần một mô hình:**
+- *Lặp từng hồ sơ* dưới `SVC_HIS_Report` bị chiếm (pha P4C, khoảng 80 câu): từng câu là tra cứu hợp lệ nên V4 miễn trừ, V3 bắt theo số
+  sự kiện 33205 mỗi phút.
+- *Đọc cả bảng bằng một câu:* SQL Server Audit ghi 1 sự kiện 33205 bất kể số dòng, nên V3 không thấy. V4 bắt vì danh tính hoặc dạng
+  câu lệnh không nằm trong ngoại lệ.
+- FP của V3 ở cụm báo cáo, cách chọn N và điểm mù còn lại: `docs/METHODOLOGY.md` mục 4 và 9.
+- Giới hạn: kẻ chiếm `SVC_HIS_Sync` đọc được mà V4 không báo; đọc chậm vài hồ sơ mỗi phút nằm dưới ngưỡng V3, cần cửa sổ dài hơn. Phần
+  mềm HIS gửi truy vấn tham số hóa (`sp_executesql`) thì `statement` chứa `@tham_số` thay cho mã hồ sơ, khi đó phải sửa mẫu
+  `single_record_lookup`. Kỹ thuật: MITRE ATT&CK T1005.
 - https://sigmahq.io/docs/meta/correlations.html
 - https://www.elastic.co/guide/en/security/current/rules-ui-create.html
 - https://www.elastic.co/docs/reference/security/prebuilt-rules/rules/windows/credential_access_kerberos_service_ticket_rc4
 - Ngưỡng là placeholder, tune từ baseline 7 ngày (ghi số + lý do).
 
 ### EP-PS-4104 (lớp endpoint PowerShell Script Block Logging)
-Rule tự viết, dựa trên category `ps_script` của SigmaHQ và các từ khóa phát hiện phổ biến cho recon/kerberoast (adsisearcher, DirectorySearcher, servicePrincipalName, Rubeus, Invoke-Kerberoast, setspn, FromBase64String). Đây là LỚP TELEMETRY BỔ TRỢ cho SC1 (recon ADSI chạy in-process) và SC2 (kerberoast), KHÔNG phải biến thể V1–V4. Bật qua registry `EnableScriptBlockLogging=1` trên WS01. Tham chiếu: Microsoft about_Logging_Windows; MITRE T1558.003.
+Rule tự viết, dựa trên category `ps_script` của SigmaHQ và các từ khóa phát hiện phổ biến cho recon/kerberoast (adsisearcher, DirectorySearcher, servicePrincipalName, Rubeus, Invoke-Kerberoast, setspn, FromBase64String). Đây là lớp telemetry bổ trợ cho SC1 (recon ADSI chạy in-process) và SC2 (kerberoast), không phải biến thể V1–V4. Bật qua registry `EnableScriptBlockLogging=1` trên WS01. Tham chiếu: Microsoft about_Logging_Windows; MITRE T1558.003.
 
 ### V4 (ngữ cảnh + pháp lý)
-- Kerckhoffs: whitelist neo vào danh tính do KDC/DC xác thực (4769 TargetUserName, 1644 tài khoản gọi LDAP), IP máy trạm HIS chỉ là điều kiện phụ; không neo vào nội dung filter (xem Mục 5 ở dưới).
+- Whitelist ưu tiên neo vào danh tính do KDC/DC xác thực (4769 TargetUserName, 1644 tài khoản gọi LDAP), IP máy trạm HIS chỉ là điều kiện phụ; để giảm phụ thuộc vào nội dung câu lệnh (xem mục 5).
 - Funnel of Fidelity (SpecterOps, Jared Atkinson): khung "lọc từ luật lỏng -> high-fidelity".
 - Chốt chặn TT13: cấm xóa bệnh án đã ký số-> nhánh critical không whitelist cho ai
   (`docs/legal_compliance_2025_2026/Thong_Tu_13_2025_TT_BYT_BenhAnDienTu.md`).
@@ -67,16 +71,17 @@ Rule tự viết, dựa trên category `ps_script` của SigmaHQ và các từ k
 
 ## 4. Dependency ngoài (không nằm trong repo, người dựng lab tự tải)
 - SharpHound (BloodHound): https://github.com/SpecterOps/BloodHound: chỉ cần cho SC1 bản đầy đủ; SC1 tối thiểu dùng setspn native.
-- Rubeus (GhostPack): https://github.com/GhostPack/Rubeus: **KHÔNG còn dùng** trong thiết kế hiện tại. Trước đây định dùng `/tgtdeleg` cho SC2-2A để ép vé RC4, nhưng log thật (thu 15/12) cho thấy trên DC Windows Server 2022, `/tgtdeleg` nhằm tài khoản đã bật AES trả về vé 0x12 (AES), không phải 0x17 (harmj0y "Kerberoasting Revisited" cũng ghi nhận hành vi này không nhất quán giữa các bản DC: https://specterops.io/blog/2019/02/20/kerberoasting-revisited/). Thay vào đó 2A nhằm tài khoản legacy chỉ-RC4 (SVC_LIS_Lab) và xin vé bằng .NET native → vé 0x17 ổn định, không cần tool ngoài. Mọi pha SC2 (2A/2B/2C/2D) nay đều dùng .NET native.
-- Atomic Red Team: https://github.com/redcanaryco/atomic-red-team: chỉ dùng làm mẫu lệnh tham chiếu (ánh xạ T-code của baseline), KHÔNG phải runner. Tấn công hiện thực bằng script native để kiểm soát ground-truth.
+- Rubeus (GhostPack): https://github.com/GhostPack/Rubeus: không còn dùng trong thiết kế hiện tại. Trước đây định dùng `/tgtdeleg` cho SC2-2A để ép vé RC4, nhưng log thật (thu 15/12) cho thấy trên DC Windows Server 2022, `/tgtdeleg` nhằm tài khoản đã bật AES trả về vé 0x12 (AES), không phải 0x17 (harmj0y "Kerberoasting Revisited" cũng ghi nhận hành vi này không nhất quán giữa các bản DC: https://specterops.io/blog/2019/02/20/kerberoasting-revisited/). Thay vào đó 2A nhằm tài khoản legacy chỉ-RC4 (SVC_LIS_Lab) và xin vé bằng .NET native → vé 0x17 ổn định, không cần tool ngoài. Mọi pha SC2 (2A/2B/2C/2D) nay đều dùng .NET native.
+- Atomic Red Team: https://github.com/redcanaryco/atomic-red-team: chỉ dùng làm mẫu lệnh tham chiếu (ánh xạ T-code của baseline), không phải công cụ chạy. Tấn công hiện thực bằng script native để kiểm soát ground-truth.
 - Leo thang SQL (SC3 P2, single-user mode): Microsoft Learn "Connect to SQL Server When System Administrators Are Locked Out".
 
-## 5. Vì sao whitelist V4 không vi phạm Kerckhoffs
-Nguyên tắc: an toàn không được dựa vào việc kẻ tấn công không biết cơ chế.
+## 5. Vì sao whitelist V4 neo theo danh tính
+Nguyên tắc tham khảo (Kerckhoffs): luật nên còn tác dụng khi kẻ tấn công đã biết nội dung luật. V4 tiến gần nguyên tắc này bằng cách neo vào danh tính thay cho chữ ký, nhưng không đạt trọn vẹn: người biết luật và chiếm được tài khoản trong whitelist vẫn né được.
 - Mô hình lab: HIS client chạy ở máy trạm WS01 dưới `SVC_HIS_Sync`, CSDL ở SRV02 (đúng mô hình client-server của phòng khám nhỏ). Kẻ tấn công cũng xuất phát từ WS01 nên **IP không tách được hợp lệ với tấn công**; điều kiện tách là danh tính.
-- SC2-V4 (4769, do KDC sinh): `TargetUserName` là tài khoản đã được KDC xác thực khi xin vé, attacker không tự khai được. Whitelist "bỏ qua khi người xin vé là `SVC_HIS_Sync@` từ WS01" dù attacker biết vẫn không lách được, trừ khi chiếm chính `SVC_HIS_Sync` (giới hạn, xem dưới). Điều kiện IP chỉ thu hẹp: mật khẩu `SVC_HIS_Sync` bị dùng từ máy khác vẫn bị bắt.
+- SC2-V4 (4769, do KDC sinh): `TargetUserName` là tài khoản đã được KDC xác thực khi xin vé, kẻ tấn công không tự khai được. Whitelist "bỏ qua khi người xin vé là `SVC_HIS_Sync@` hoặc `SVC_HIS_Report@` từ WS01" vẫn có tác dụng khi kẻ tấn công biết luật, trừ khi họ chiếm được chính tài khoản này. Điều kiện IP chỉ thu hẹp: mật khẩu `SVC_HIS_Sync` bị dùng từ máy khác vẫn bị bắt.
 - SC1-V4 (1644): tài khoản gọi LDAP nằm ở `param17` (pipeline `clinic-classic-fields` đổi thành `SubjectUserName`), do DC ghi theo phiên đã xác thực. Áp cùng nguyên tắc với SC2-V4.
-- Giới hạn: nếu kẻ tấn công chiếm được chính `SVC_HIS_Sync` trên WS01 thì truy vấn dò quét/xin vé rơi vào whitelist của SC1-V4, SC2-V4. Lớp chặn còn lại là SC3-V4 (CRITICAL, không whitelist); hướng khắc phục là giám sát bất thường khối lượng/hành vi của chính tài khoản trong whitelist.
+- SC3-V4: ngoại lệ của `SVC_HIS_Report` gồm danh tính và mẫu câu lệnh (`single_record_lookup`), nên vẫn phụ thuộc một phần vào nội dung.
+- Giới hạn: nếu kẻ tấn công chiếm được chính `SVC_HIS_Sync` trên WS01 thì truy vấn dò quét/xin vé rơi vào whitelist của SC1-V4, SC2-V4. Lớp chặn còn lại là các nhánh phá hoại của SC3-V4 (không miễn trừ ai); hướng khắc phục là giám sát bất thường khối lượng/hành vi của chính tài khoản trong whitelist.
 
 ## 6. Kiểm tra Event 1644 có lộ danh tính không (làm 1 lần, sau khi có 1644 thật)
 - Kibana: Discover-> `event.code: "1644"`-> mở 1 document -> tab JSON -> đọc `winlog.event_data.*` xem có trường nào (SubjectUserName/User) chứa tên tài khoản không rỗng.

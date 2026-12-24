@@ -3,9 +3,9 @@ id: 11111111-0002-4004-a004-000000000024
 status: experimental
 license: "MIT"   # luat tu viet cua do an (xem CREDITS.md)
 description: >
-  V4 (toi uu ngu canh) cho Kich ban 2. Bat 4769 nham SPN cua CA 5 tai khoan dich vu (SVC_HIS_Database,
+  V4 (toi uu ngu canh) cho Kich ban 2. Bat 4769 nham SPN cua ca 5 tai khoan dich vu (SVC_HIS_Database,
   SVC_PACS_Imaging, SVC_LIS_Lab, SVC_HIS_Report, SVC_Backup_SQL) o ca 0x17 va 0x12, roi loai luu luong HIS hop le.
-  Whitelist neo vao DANH TINH nguoi xin ve (TargetUserName, do KDC xac thuc), IP chi thu hep them. Danh doi/FP cua
+  Whitelist neo vao danh tinh nguoi xin ve (TargetUserName, do KDC xac thuc), IP chi thu hep them. Danh doi/FP cua
   SVC_Monitoring (health-check cham :1433/:1434) gay FP co chu dich & vai tro mo rong 1->5 SPN: docs/METHODOLOGY.md §5 (nguon luat: PROVENANCE).
 author: "Vu Thuy Huong (20225135 - HUST)"
 references:
@@ -19,7 +19,7 @@ logsource:
 detection:
   selection_tgs_his:
     EventID: 4769
-    ServiceName|contains:            # 4769 ghi ServiceName = TEN TAI KHOAN giu SPN (khong phai chuoi 'MSSQLSvc/...')
+    ServiceName|contains:            # 4769 ghi ServiceName = ten tai khoan giu SPN (khong phai chuoi 'MSSQLSvc/...')
       - 'SVC_HIS_Database'
       - 'SVC_PACS_Imaging'
       - 'SVC_LIS_Lab'

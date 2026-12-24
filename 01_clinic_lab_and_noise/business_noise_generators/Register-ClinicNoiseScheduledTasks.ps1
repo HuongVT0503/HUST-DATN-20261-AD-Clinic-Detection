@@ -5,7 +5,7 @@
     và Monitoring health-check 2 SQL instance) vào Windows Task Scheduler trên WS01, chạy ngầm định kỳ mỗi 5 phút.
 .NOTES
     Cách capture chính là driver Invoke-ClinicNoiseSoak.ps1 (nén ca sáng/chiều/đêm + 2 tuần + sự cố
-    vào 1 đợt soak tất định). Script này là tùy chọn khi muốn nhiễu chạy NỀN liên tục.
+    vào 1 đợt soak tất định). Script này là tùy chọn khi muốn nhiễu chạy nền liên tục.
     Chạy trên WS01 (máy trạm cài HIS client), Run as administrator.
 #>
 
@@ -55,9 +55,9 @@ Register-ScheduledTask -TaskName "ClinicLab_HIS_XML_BHYT_Sync_Noise" `
                        -Description "Mo phong dong bo XML BHYT QD130/4750 va truy van le HIS_ClinicDB" `
                        -Force | Out-Null
 
-# 3. Task monitoring health-check: client HOP LE (SVC_Monitoring) xin ve cho 2 SQL instance moi chu ky.
-#    -> baseline SC2-V3 co client da-SPN (2 SPN) HOP LE, de `--threshold auto` seed_1 ra N=3. (FP=0 tren nen seed_1 la hien nhien; tach bach chi o seed_2.)
-#    LUU Y: pha nay xin :1433 nen cung sinh FP cho SC2-V4 - xem README scenario_02.
+# 3. Task monitoring health-check: client hop le (SVC_Monitoring) xin ve cho 2 SQL instance moi chu ky.
+#    -> baseline SC2-V3 co client da-SPN (2 SPN) hop le, de `--threshold auto` seed_1 ra N=3. (FP=0 tren nen seed_1 la hien nhien; tach bach chi o seed_2.)
+#    Luu y: pha nay xin :1433 nen cung sinh FP cho SC2-V4 - xem README scenario_02.
 #    Chay duoi SVC_Monitoring (khong phai SYSTEM) de TargetUserName = SVC_Monitoring. Can "Log on as a batch job" cho SVC_Monitoring tren WS01.
 $MonUser = "CLINIC\SVC_Monitoring"
 $MonPass = "Password123!"

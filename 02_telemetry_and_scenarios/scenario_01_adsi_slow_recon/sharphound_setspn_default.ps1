@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
     sharphound_setspn_default.ps1
-    Kich ban 1A (DEFAULT / loud): do quet Active Directory bang CHU KY cong cu mac dinh
+    Kich ban 1A (DEFAULT / loud): do quet Active Directory bang chu ky cong cu mac dinh
     de luat V1 (SC1-V1) bat trung. Day la "giai phap hien co" de so sanh.
 .DESCRIPTION
     Cach 1 (mac dinh): setspn.exe -Q */* (native RSAT, khong tool ngoai) -> SC1-V1 bat chuoi nay.
@@ -20,16 +20,16 @@ Write-Host "[*] [SC1-1A DEFAULT] Do quet AD bang chu ky mac dinh (muc tieu: V1 b
 
 # --- Dieu kien tien quyet: setspn.exe phai co san ---
 # setspn.exe la cong cu san cua Windows Server (RSAT AD DS tools), da duoc 06_WS01_Stage2_InitWorkstation.ps1
-# bao dam cai dat o buoc dung lab. KHONG cai dat trong script tan cong nay: thoi gian tai/cai RSAT (30-60s)
+# bao dam cai dat o buoc dung lab. Khong cai dat trong script tan cong nay: thoi gian tai/cai RSAT (30-60s)
 # neu lot vao giua moc START/END se lam phong cua so ground truth SC1-1A va lech interval gan nhan.
-# Thieu setspn -> dung ngay, KHONG ghi moc ground truth (tranh tao mot cua so tan cong rong).
+# Thieu setspn -> dung ngay, khong ghi moc ground truth (tranh tao mot cua so tan cong rong).
 if (-not (Get-Command setspn.exe -ErrorAction SilentlyContinue)) {
     throw "Khong tim thay setspn.exe tren WS01. Chay lai 06_WS01_Stage2_InitWorkstation.ps1 de cai RSAT AD DS tools truoc khi chay kich ban nay."
 }
 
-# Ghi moc ground truth ra CSV de gan nhan .evtx (chi SAU khi da chac chan co setspn).
+# Ghi moc ground truth ra CSV de gan nhan .evtx (chi sau khi da chac chan co setspn).
 "$(Get-Date -Format 'o'),SC1-1A,START" | Add-Content -Path $GtFile
-Write-Host "    BAT DAU (ghi lai lam ground truth): $(Get-Date -Format 'o')" -ForegroundColor Yellow
+Write-Host "    bat dau (ghi lai lam ground truth): $(Get-Date -Format 'o')" -ForegroundColor Yellow
 
 # --- Cach 1 (mac dinh): setspn native ---
 Write-Host "[1] setspn -Q */* (liet ke SPN toan rung) -> chu ky SC1-V1 bat." -ForegroundColor Gray
@@ -49,5 +49,5 @@ if (Test-Path $SharpHound) {
 
 "$(Get-Date -Format 'o'),SC1-1A,END" | Add-Content -Path $GtFile
 
-Write-Host "    KET THUC: $(Get-Date -Format 'o')" -ForegroundColor Yellow
+Write-Host "    ket thuc: $(Get-Date -Format 'o')" -ForegroundColor Yellow
 Write-Host "[+] [SC1-1A] Xong. Kiem tra WS01 -> Sysmon Event ID 1 co ban ghi setspn.exe (va SharpHound.exe neu chay)." -ForegroundColor Green

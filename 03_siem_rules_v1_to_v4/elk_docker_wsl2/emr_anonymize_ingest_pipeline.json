@@ -1,6 +1,7 @@
 {
   "description": "emr-anonymize: che (redact) CCCD/BHYT/ten benh nhan trong log truoc khi luu index. Tuan thu Luat BVDLCN 91/2025/QH15 & ND 356/2025/ND-CP. Giu nguyen cac truong ECS phuc vu phat hien.",
   "_comment_cach_dung": [
+    "0) Tao pipeline clinic-classic-fields truoc (clinic_classic_fields_pipeline.json), vi pipeline nay goi no o buoc dau.",
     "1) Tao pipeline:  PUT _ingest/pipeline/emr-anonymize  voi noi dung file nay (bo cac khoa _comment_*).",
     "   Hoac dung Kibana: Stack Management -> Ingest Pipelines -> Import.",
     "2) Tro Winlogbeat toi pipeline (winlogbeat.yml):",
@@ -8,10 +9,16 @@
     "       hosts: ['http://localhost:9200']",
     "       pipeline: 'emr-anonymize'",
     "   Pipeline nay goi tiep 'winlogbeat-8.12.2-routing' o cuoi -> van co ECS (process.*, source.ip). Doi version neu doi .env.",
-    "   -> Day la cach 'goi an danh hoa trong winlogbeat config' (winlogbeat KHONG chay Python; no goi ingest pipeline).",
-    "3) Pipeline nay REDACT (thay bang token). Neu can hash+salt doi chieu cho file text/CSV/JSON thi dung anonymize_sensitive_emr_logs.py."
+    "   -> Day la cach 'goi an danh hoa trong winlogbeat config' (winlogbeat khong chay Python; no goi ingest pipeline).",
+    "3) Pipeline nay redact (thay bang token). Neu can hash+salt doi chieu cho file text/CSV/JSON thi dung anonymize_sensitive_emr_logs.py."
   ],
   "processors": [
+    {
+      "pipeline": {
+        "name": "clinic-classic-fields",
+        "description": "Tach param1..param17 thanh statement/SearchFilter/action_id... truoc khi che va ha chu thuong. Phai PUT pipeline nay truoc."
+      }
+    },
     {
       "gsub": {
         "field": "message",
@@ -19,7 +26,7 @@
         "replacement": "<CCCD_REDACTED>",
         "ignore_missing": true,
         "if": "ctx.event?.code == '33205'",
-        "description": "Che so CCCD 12 chu so trong message, CHI event 33205 (SQL audit). Khong duoc bo dieu kien nay: 4624/4625 co Logon GUID toan so 0 (00000000-0000-0000-0000-000000000000) tinh co khop dung pattern 12 chu so bat dau '0' -> co the redact nham hang nghin dong neu khong co dieu kien 'if' nay."
+        "description": "Che so CCCD 12 chu so trong message, chi event 33205 (SQL audit). Khong duoc bo dieu kien nay: 4624/4625 co Logon GUID toan so 0 (00000000-0000-0000-0000-000000000000) tinh co khop dung pattern 12 chu so bat dau '0' -> co the redact nham hang nghin dong neu khong co dieu kien 'if' nay."
       }
     },
     {
@@ -48,7 +55,7 @@
         "pattern": "\\b0\\d{11}\\b",
         "replacement": "<CCCD_REDACTED>",
         "ignore_missing": true,
-        "description": "Che CCCD trong truong statement cua 33205 neu Winlogbeat tach rieng"
+        "description": "Che CCCD trong truong statement cua 33205 (do clinic-classic-fields tach ra)"
       }
     },
     {
@@ -81,7 +88,7 @@
         "field": "winlog.event_data.statement",
         "target_field": "winlog.event_data.statement_lc",
         "ignore_missing": true,
-        "description": "Ban chu thuong cho luat V4 (SC1/SC3). Dat SAU redact de _lc da che. BAN LIVE BAT BUOC co buoc nay, neu khong KQL SC3_V4 ra 0 hit."
+        "description": "Ban chu thuong cho luat V4 (SC1/SC3). Dat sau buoc che de ban _lc cung da duoc che."
       }
     },
     {
@@ -89,7 +96,7 @@
         "field": "winlog.event_data.SearchFilter",
         "target_field": "winlog.event_data.SearchFilter_lc",
         "ignore_missing": true,
-        "description": "Ban chu thuong cho SC1_V4 (khop *serviceprincipalname*...). Ban LIVE bat buoc, neu khong SC1_V4 ra 0 hit."
+        "description": "Ban chu thuong cho SC1_V4 (khop *serviceprincipalname*...)."
       }
     },
     {
@@ -97,7 +104,7 @@
         "field": "winlog.event_data.ScriptBlockText",
         "target_field": "winlog.event_data.ScriptBlockText_lc",
         "ignore_missing": true,
-        "description": "Ban chu thuong cho EP-PS-4104. O ban LIVE, routing pipeline (goi ngay sau) moi doi ten ScriptBlockText -> powershell.file.script_block_text; o day truong goc con nguyen nen lowercase truc tiep duoc. Ban LIVE bat buoc, neu khong EP-PS-4104 ra 0 hit."
+        "description": "Ban chu thuong cho EP-PS-4104. Routing pipeline (goi ngay sau) moi doi ten ScriptBlockText -> powershell.file.script_block_text; o day truong goc con nguyen nen lowercase truc tiep duoc."
       }
     },
     {

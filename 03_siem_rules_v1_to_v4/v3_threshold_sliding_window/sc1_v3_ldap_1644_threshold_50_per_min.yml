@@ -1,7 +1,7 @@
 # [SC1-V3] Nguong tan suat truy van LDAP 1644 (Sigma Correlation).
 # Do quet sinh nhieu 1644 tu 1 nguon trong cua so thoi gian; HIS hop le chi le te.
 # Provenance: Sigma Correlation spec (event_count/group-by/timespan); tuong duong Elastic Threshold rule.
-# Nguong 50/phut la PLACEHOLDER - phai tune tu baseline 1644 that cua HIS, ghi lai so + ly do.
+# Nguong 50/phut la placeholder - phai tune tu baseline 1644 that cua HIS, ghi lai so + ly do.
 # Nap kem sc1_v2 (correlation tham chieu rule theo id). Chi tiet: xem docs/PROVENANCE_detection_rules.md.
 title: "[SC1-V3] Do quet LDAP qua nguong tan suat 1644 (placeholder 50/phut/nguon)"
 license: "MIT"   # luat tu viet cua do an (Sigma Correlation; xem CREDITS.md)
@@ -16,12 +16,12 @@ correlation:
     - 11111111-0001-4002-a002-000000000011   # sc1_v2_ldap_1644_all_queries
   group-by:
     - IpAddress        # neu 1644 khong co IpAddress dang field, xem muc 8.1 playbook
-  # PHAM VI: luat chi ap cho nguon KHONG phai Domain Controller. DC tu truy van LDAP noi bo tan suat cao,
+  # Pham vi: luat chi ap cho nguon khong phai Domain Controller. DC tu truy van LDAP noi bo tan suat cao,
   #   khong thuoc moi de doa "may tram quet LDAP" -> loai DC01 (172.31.10.10). KQL saved query da them
   #   `not source.ip: 172.31.10.10`, va offline dung `--exclude-source-ip 172.31.10.10` -> luat va cham nhan nhat quan.
   timespan: 1m
   condition:
-    gte: 50            # PLACEHOLDER - GIU NGUYEN giua cac seed; N thuc thi truyen qua --threshold. Tune tu baseline
+    gte: 50            # placeholder - giu NGUYEN giua cac seed; N thuc thi truyen qua --threshold. Tune tu baseline
 level: high
 tags:
   - attack.discovery

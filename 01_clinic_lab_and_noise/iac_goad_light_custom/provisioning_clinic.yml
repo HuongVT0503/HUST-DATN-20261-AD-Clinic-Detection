@@ -8,16 +8,17 @@
 #        - PLAY 4: Cài đặt MS SQL Server, HIS_ClinicDB, Audit 33205 & Share \\SRV02\BenhAn$
 #        - PLAY 5: Phân quyền giao ca trên WS01 và cài sqlcmd
 #        - PLAY 6: Triển khai Sysmon trên cả 3 nút (DC01, SRV02, WS01)
-# LƯU Ý: PLAY 6 nạp sysmon_clinic_config.xml (đã có sẵn cấu hình trong telemetry_configs/). Kiểm file không rỗng trước khi
+# Lưu ý: PLAY 6 nạp sysmon_clinic_config.xml (đã có sẵn cấu hình trong telemetry_configs/). Kiểm file không rỗng trước khi
 #        chạy thật, nếu không Sysmon sẽ không sinh Event ID 1 (ProcessCreate) cho 3 kịch bản.
-# BẢN CHUẨN: bộ script PowerShell trong aws_powershell_bootstrap/ (01..06) là đường triển khai ĐÃ KIỂM THỬ và là
+# Bản chuẩn: bộ script PowerShell trong aws_powershell_bootstrap/ (01..06) là đường triển khai đã kiểm thử và là
 #        nguồn tham chiếu chính. File Ansible này mirror ý đồ đó; nếu có khác biệt, lấy theo bộ PowerShell.
-# CẢNH BÁO (prod): các ngưỡng LDAP =1 ở PLAY 2 là cấu hình LAB (bắt recon low-and-slow); trên DC thật sẽ nghẽn log,
+# IP: luật V3/V4 và RUNBOOK ghi 172.31.10.30/.10; chạy bằng Vagrant (192.168.56.x) thì phải đổi theo, xem guide mục 0b.
+# Cảnh báo (prod): các ngưỡng LDAP =1 ở PLAY 2 là cấu hình lab (bắt recon low-and-slow); trên DC thật sẽ nghẽn log,
 #        chỉ bật trong cửa sổ ngắn rồi nâng ngưỡng (xem Enable-LDAP-1644-Diagnostics.reg).
 # ==============================================================================
 
 # ==============================================================================
-# PLAY 1: KHỞI TẠO FOREST CLINIC.LOCAL TRÊN MÁY CHỦ DC01
+# PLAY 1: Khởi tạo forest CLINIC.LOCAL trên máy chủ DC01
 # (Kế thừa và tùy biến từ ansible/roles/domain_controller của GOAD-Light)
 # ==============================================================================
 - name: "[PLAY 1] Cài đặt AD-Domain-Services và khởi tạo Forest clinic.local trên DC01"
@@ -60,7 +61,7 @@
       delay: 15
 
 # ==============================================================================
-# PLAY 2: KHỞI TẠO 205 ĐỊNH DANH Y TẾ, LỖ HỔNG KERBEROAST & TELEMETRY TRÊN DC01
+# PLAY 2: Khởi tạo 205 định danh Y tế, lỗ hổng kerberoast & telemetry trên DC01
 # (Kế thừa từ ansible/roles/ad & vulns/kerberoast + Bổ sung Telemetry 1644/4769)
 # ==============================================================================
 - name: "[PLAY 2] Khởi tạo 205 nhân sự phòng khám, SVC_HIS_Database và bật Audit 1644/4769"
@@ -99,7 +100,7 @@
         wevtutil sl "Directory Service" /ms:536870912
 
 # ==============================================================================
-# PLAY 3: ĐƯA MÁY CHỦ BỆNH ÁN (SRV02) VÀ MÁY TRẠM (WS01) GIA NHẬP MIỀN
+# PLAY 3: Đưa máy chủ bệnh án (SRV02) và máy trạm (WS01) gia nhập miền
 # (Kế thừa và tùy biến từ ansible/roles/member_server của GOAD-Light)
 # ==============================================================================
 - name: "[PLAY 3] Cấu hình DNS và đưa SRV02, WS01 gia nhập miền clinic.local"
@@ -121,14 +122,14 @@
         reboot: yes
 
 # ==============================================================================
-# PLAY 4: CẤU HÌNH MÁY CHỦ BỆNH ÁN SRV02 (SMB SHARE BenhAn$ & MS SQL SERVER HIS)
+# PLAY 4: Cấu hình máy chủ bệnh án SRV02 (SMB share BenhAn$ & MS SQL SERVER HIS)
 # (Kế thừa từ ansible/roles/smb & mssql + Bổ sung CSDL Bệnh án & SQL Audit 33205)
 # ==============================================================================
 - name: "[PLAY 4] Triển khai SMB Share \\\\SRV02\\BenhAn$, MS SQL Server, CSDL HIS_ClinicDB và SQL Audit 33205"
   hosts: srv02
   gather_facts: no
   tasks:
-    - name: "Thêm CHỈ SVC_HIS_Database (over-privilege có chủ đích cho leo thang SC3) + nhóm IT vào Local Administrators SRV02; KHÔNG thêm SVC_HIS_Sync (chỉ đọc)"
+    - name: "Thêm chỉ SVC_HIS_Database (over-privilege có chủ đích cho leo thang SC3) + nhóm IT vào Local Administrators SRV02; không thêm SVC_HIS_Sync (chỉ đọc)"
       ansible.windows.win_shell: |
         Add-LocalGroupMember -Group "Administrators" -Member "CLINIC\{{ his_sql_svc_account }}", "CLINIC\GRP_IT_Admin" -ErrorAction SilentlyContinue
 
@@ -164,7 +165,7 @@
         wevtutil sl Application /ms:536870912
 
 # ==============================================================================
-# PLAY 5: CẤU HÌNH MÁY TRẠM PHÒNG KHÁM WS01 VÀ TRIỂN KHAI SYSMON TRÊN 3 NÚT
+# PLAY 5: Cấu hình máy trạm phòng khám WS01 và triển khai SYSMON trên 3 nút
 # ==============================================================================
 - name: "[PLAY 5] Cấp quyền đăng nhập đổi ca cho Y Bác sĩ trên WS01 và cài công cụ kiểm thử"
   hosts: ws01

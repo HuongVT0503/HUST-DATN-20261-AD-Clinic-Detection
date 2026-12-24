@@ -29,14 +29,14 @@ TN được định nghĩa cho đủ 4 ô của ma trận nhầm lẫn, nhưng k
 
 ## 3. Vì sao dùng PR curve chứ không ROC
 
-Với dữ liệu cực kì mất cân bằng (tấn công hiếm, nền hợp lệ áp đảo), đường ROC dễ gây hiểu nhầm vì FPR được chia cho mẫu số TN khổng lồ. Đường Precision-Recall phản ánh đúng hơn vì Precision dựa trên tỉ lệ TP trong số cảnh báo đẩy ra. Đây là lý do tôi trình bày sự dịch chuyển V1 đến V4 trên không gian PR. Source:
+Với dữ liệu cực kì mất cân bằng (tấn công hiếm, nền hợp lệ áp đảo), đường ROC dễ gây hiểu nhầm vì FPR được chia cho mẫu số TN khổng lồ. Đường Precision-Recall phản ánh đúng hơn vì Precision dựa trên tỉ lệ TP trong số cảnh báo đẩy ra. Vì vậy tôi đặt 4 phiên bản luật lên cùng mặt phẳng Precision–Recall. Mỗi phiên bản chỉ có một điểm nên biểu đồ là scatter, không phải đường PR. Nguồn:
 
 - J. Davis and M. Goadrich, "The Relationship Between Precision-Recall and ROC Curves", ICML 2006, pp. 233-240. DOI: 10.1145/1143844.1143874. Link PDF: https://www.biostat.wisc.edu/~page/rocpr.pdf
 - T. Saito and M. Rehmsmeier, "The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets", PLOS ONE 10(3): e0118432, 2015. DOI: 10.1371/journal.pone.0118432. Link: https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0118432
 
 Trong SOC thường ưu tiên Recall hơn Precision (bỏ lọt tấn công nguy hiểm hơn báo thừa), nên khi tổng hợp có thể cân nhắc F-beta với beta > 1 thay vì F1.
 
-## 4. lý thuyết ma trận nhầm lẫn và bối cảnh SOC
+## 4. Lý thuyết ma trận nhầm lẫn và bối cảnh SOC
 
 - Confusion Matrix, Precision, Recall: định nghĩa gốc theo tài liệu scikit-learn Model evaluation (https://scikit-learn.org/stable/modules/model_evaluation.html).
 - Alert fatigue và lọc cảnh báo: W. U. Hassan et al., "NoDoze: Combatting Threat Alert Fatigue with Automated Provenance Triage", NDSS 2019. Link: https://www.ndss-symposium.org/ndss-paper/nodoze-combatting-threat-alert-fatigue-with-automated-provenance-triage/

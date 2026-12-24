@@ -36,8 +36,8 @@ Tôi chọn **viết lại các cấu hình lỗ hổng trọng tâm của GOAD-
 
 > Lấy vai trò DC01 và SRV02 của GOAD-Light, gộp về một miền duy nhất `clinic.local`
 > (bỏ miền con dc02/north và quan hệ trust), rồi thêm một máy trạm WS01 làm máy phòng khám
-> (Patient Zero và nơi sinh lưu lượng nền). Đây đúng với kiến trúc 3 nút trong PGNV
-> (Nội dung 3): DC01, SRV02 (HIS: SQL + SMB), WS01.
+> (Patient Zero và nơi sinh lưu lượng nền). Đây đúng với kiến trúc 3 nút của đồ án:
+> DC01, SRV02 (HIS: SQL + SMB), WS01.
 
 3 máy là 3 máy riêng biệt, không gộp DC và SRV vào chung một node.
 
@@ -69,4 +69,4 @@ Những thứ tôi **thêm vào** mà GOAD-Light gốc không có (vì gốc là
 ## Ghi chú SQL Server Edition & Audit (nơi các file bootstrap trỏ về)
 - **Edition:** SQL Server Express đủ cho lab (hỗ trợ Server Audit). **Database Audit Specification** chỉ chạy từ **SQL 2016 SP1 trở lên**; nếu `CREATE DATABASE AUDIT SPECIFICATION` báo `Msg 33075: Granular auditing is not available`, đổi sang **SQL Server Developer Edition** (miễn phí cho lab).
 - **Instance:** phải là DEFAULT instance `MSSQLSERVER` trên cổng 1433 để khớp SPN `MSSQLSvc/SRV02.clinic.local:1433`. Gói choco mặc định cài instance `SQLEXPRESS` -> dùng ConfigurationFile `.ini` với `INSTANCENAME="MSSQLSERVER"`.
-- **sysadmin:** `SQLSYSADMINACCOUNTS` chỉ nên là `CLINIC\Administrator` (người cài = DBA). KHÔNG đặt `BUILTIN\Administrators`, nếu không `SVC_HIS_Database` (là local admin để phục vụ leo thang SC3) sẽ thành sysadmin ngay từ đầu và vô hiệu hóa cả `DENY DELETE` lẫn bước leo thang single-user mode.
+- **sysadmin:** `SQLSYSADMINACCOUNTS` chỉ nên là `CLINIC\Administrator` (người cài = DBA). Không đặt `BUILTIN\Administrators`, nếu không `SVC_HIS_Database` (là local admin để phục vụ leo thang SC3) sẽ thành sysadmin ngay từ đầu và vô hiệu hóa cả `DENY DELETE` lẫn bước leo thang single-user mode.

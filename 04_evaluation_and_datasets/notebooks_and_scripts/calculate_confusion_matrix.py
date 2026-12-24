@@ -3,29 +3,29 @@
 """
 calculate_confusion_matrix.py
 
-Tu cac file canh bao DA GAN NHAN (output cua label_alerts_from_ground_truth.py), tinh chi so cho V1-V4.
+Tu cac file canh bao da gan nhan (output cua label_alerts_from_ground_truth.py), tinh chi so cho V1-V4.
 
-ĐINH NGHIA (2 muc, khong tron lan):
+Dinh nghia (2 muc, khong tron lan):
   - Muc canh bao (alert-level): TP, FP dem theo tung canh bao (sau gom 5min).  Precision = TP / (TP + FP).
   - Muc su kien (event-level): TP_events, FP_events = tong cot n_events; precision_event = TP_ev/(TP_ev+FP_ev).
-      Bao SONG SONG de khong che bung no FP cua V2 (gom 5min nen nhieu HIS). Lap luan "FP V2 tang gap doi"
+      Bao song song de khong che bung no FP cua V2 (gom 5min nen nhieu HIS). Lap luan "FP V2 tang gap doi"
       chi dung o event-level. V3 la correlation (khong co n_events thuc) -> event-level = NaN, va hang to hop
-      lan V3 cung = NaN (KHONG ep V3 thanh 1 su kien roi cong tron don vi voi so su kien tho cua V4).
+      lan V3 cung = NaN (khong ep V3 thanh 1 su kien roi cong tron don vi voi so su kien tho cua V4).
   - Muc kich ban : Detection Rate (DR) = so kich ban co >=1 canh bao TP / tong so kich ban.
       DR_T  = DR tinh rieng ban thuong        (pha SC1-1A, SC2-2A, SC3-P3)
-      DR_LT = DR tinh rieng cac PHA LAN TRANH (vuot luat mac dinh V1; xem ghi chu BAN_LAN_TRANH ben duoi)
-  - phase_recall_lt_rate = so PHA LAN TRANH bat duoc / tong pha lan tranh co chay -> TRUC X bieu do PR
+      DR_LT = DR tinh rieng cac pha lan tranh (vuot luat mac dinh V1; xem ghi chu BAN_LAN_TRANH ben duoi)
+  - phase_recall_lt_rate = so pha lan tranh bat duoc / tong pha lan tranh co chay -> truc X bieu do PR
       (min hon DR_LT chi 4 muc 0/3..3/3, va khong lan 3 pha thuong nhu phase_recall tong).
-  - phase_recall_rate = so PHA tan cong (ca thuong + evasive) bat duoc / tong pha -> chi tham khao.
+  - phase_recall_rate = so pha tan cong (ca thuong + evasive) bat duoc / tong pha -> chi tham khao.
   - TN khong dua vao cong thuc (xem docs/academic_references/Base_Rate_Fallacy_Axelsson1999.md).
 
-LUU Y: detection_rate (muc HO kich ban) KHONG dung lam truc recall cua bieu do PR: V1 bat 3 pha thuong
-  -> detection_rate = 3/3 = 1.0 du bo lot MOI pha evasive. Bieu do PR ve theo phase_recall_lt_rate.
+Luu y: detection_rate (muc ho kich ban) khong dung lam truc recall cua bieu do PR: V1 bat 3 pha thuong
+  -> detection_rate = 3/3 = 1.0 du bo lot moi pha evasive. Bieu do PR ve theo phase_recall_lt_rate.
   --skip-phases: pha khong chay lan nay (vd seed_1 khong chay SC2-2C) -> loai khoi mau so, khong tinh "bo lot".
-  --combine V3 V4: them 1 hang danh gia TO HOP chay song song; TP khu trung theo pha, FP giu hop (xem --combine).
+  --combine V3 V4: them 1 hang danh gia to hop chay song song; TP khu trung theo pha, FP giu hop (xem --combine).
 
-ĐAU VAO:  --labeled  cac CSV co cot rule_version, label, matched_scenario.
-ĐAU RA:   --out      metrics_summary.csv (plot_precision_recall_tradeoff.py doc file nay).
+Dau vao:  --labeled  cac CSV co cot rule_version, label, matched_scenario.
+Dau ra:   --out      metrics_summary.csv (plot_precision_recall_tradeoff.py doc file nay).
 
 Vi du:
   python3 -I calculate_confusion_matrix.py --labeled ../alerts_exported_csv/v*_sc*_labeled.csv \
@@ -40,17 +40,17 @@ def fam(x):
     return str(x).split("-")[0].strip().upper()
 
 
-# BAN_LAN_TRANH = "pha lan tranh" = VUOT QUA luat mac dinh V1 (khong nhat thiet stealth). Dinh nghia: README (C3 §3.4).
+# BAN_LAN_TRANH = "pha lan tranh" = vuot qua luat mac dinh V1 (khong nhat thiet stealth). Dinh nghia: docs/METHODOLOGY.md muc 3.
 BAN_THUONG = {"SC1-1A", "SC2-2A", "SC3-P3"}
 BAN_LAN_TRANH = {"SC1-1B", "SC1-1C", "SC2-2B", "SC2-2C", "SC2-2D", "SC3-P2", "SC3-P4", "SC3-P4C", "SC3-P5"}
 
 
 def dedup_tp_across_versions(g):
-    """Hang TO HOP (vd V3+V4 song song): mot pha bi NHIEU phien ban bat se co TP o moi phien ban -> dem nhieu lan
-    lam phong TP alert-level. Khu trung CHI GIUA CAC PHIEN BAN: voi moi pha, neu nhieu phien ban cung co TP thi GIU
-    TP cua MOT phien ban (phien ban nhieu dong TP nhat o pha do, de khong mat vi du pha dai sinh 2 canh bao hop le),
-    bo TP cua phien ban khac. KHONG dung drop_duplicates (se gop ca 2 canh bao hop le trong CUNG mot phien ban).
-    FP giu HOP (union). Tra ve (df_da_khu_trung, so_dong_TP_bi_loai). Dung CHUNG cho bang tong hop va bang chi tiet."""
+    """Hang to hop (vd V3+V4 song song): mot pha bi nhieu phien ban bat se co TP o moi phien ban -> dem nhieu lan
+    lam phong TP alert-level. Khu trung chi giua cac phien ban: voi moi pha, neu nhieu phien ban cung co TP thi giu
+    TP cua mot phien ban (phien ban nhieu dong TP nhat o pha do, de khong mat vi du pha dai sinh 2 canh bao hop le),
+    bo TP cua phien ban khac. Khong dung drop_duplicates (se gop ca 2 canh bao hop le trong cung mot phien ban).
+    FP giu hop (union). Tra ve (df_da_khu_trung, so_dong_TP_bi_loai). Dung chung cho bang tong hop va bang chi tiet."""
     tp_mask = g["label"] == "TP"
     tp_rows = g[tp_mask]
     keep_idx = []
@@ -78,16 +78,16 @@ def main():
     ap.add_argument("--by-scenario-out", default="metrics_by_scenario.csv",
                     help="Bang chi tiet theo (phien ban, kich ban): so canh bao, TP, FP, phat hien T/LT?")
     ap.add_argument("--by-phase-out", default="metrics_by_phase.csv",
-                    help="Ma tran phat hien theo tung PHA: version x pha -> yes/no (bo sung canh bang tong hop).")
+                    help="Ma tran phat hien theo tung pha: version x pha -> yes/no (bo sung canh bang tong hop).")
     ap.add_argument("--skip-phases", nargs="*", default=None,
-                    help="Pha KHONG chay trong lan thu nay (vd seed_1 khong chay SC2-2C) -> loai khoi mau so "
+                    help="Pha khong chay trong lan thu nay (vd seed_1 khong chay SC2-2C) -> loai khoi mau so "
                          "phase_recall de khong bi tinh la 'bo lot'.")
     ap.add_argument("--combine", nargs="*", default=None,
-                    help="Danh gia TO HOP cac phien ban chay song song (vd --combine V3 V4): them 1 hang. "
-                         "TP khu trung CHI GIUA CAC PHIEN BAN (pha bi nhieu phien ban bat chi tinh TP cua 1 phien "
-                         "ban, giu phien ban nhieu canh bao nhat o pha do; KHONG gop 2 canh bao hop le trong cung "
-                         "1 phien ban). Cot TP_overlap_removed = so TP trung giua phien ban bi loai. FP giu HOP. "
-                         "Event-level (TP_events/FP_events) tinh tren union TRUOC khu trung.")
+                    help="Danh gia to hop cac phien ban chay song song (vd --combine V3 V4): them 1 hang. "
+                         "TP khu trung chi giua cac phien ban (pha bi nhieu phien ban bat chi tinh TP cua 1 phien "
+                         "ban, giu phien ban nhieu canh bao nhat o pha do; khong gop 2 canh bao hop le trong cung "
+                         "1 phien ban). Cot TP_overlap_removed = so TP trung giua phien ban bi loai. FP giu hop. "
+                         "Event-level (TP_events/FP_events) tinh tren union truoc khu trung.")
     args = ap.parse_args()
 
     frames = []
@@ -107,11 +107,11 @@ def main():
     scen_set = set(s.upper() for s in args.scenario_list) if args.scenario_list else None
     total_scen = len(scen_set) if scen_set else args.scenarios
     skip = {s.strip().upper() for s in (args.skip_phases or [])}
-    # Tap PHA tan cong (mau so cho phase_recall); loc theo scenario_list + loai pha khong chay (skip).
+    # Tap pha tan cong (mau so cho phase_recall); loc theo scenario_list + loai pha khong chay (skip).
     all_attack = {p for p in (BAN_THUONG | BAN_LAN_TRANH)
                   if (not scen_set or fam(p) in scen_set) and p not in skip}
     n_phase = len(all_attack)
-    # Tap pha LAN TRANH thuc su co chay (mau so cho phase_recall muc pha ban lan tranh - truc X bieu do PR).
+    # Tap pha lan tranh thuc su co chay (mau so cho phase_recall muc pha ban lan tranh - truc X bieu do PR).
     lt_run = {p for p in BAN_LAN_TRANH if p in all_attack}
     n_lt = len(lt_run)
 
@@ -120,11 +120,11 @@ def main():
 
     def metrics_row(ver, g, dedup_tp=False):
         tp_overlap_removed = 0
-        # ĐO SONG SONG EVENT-LEVEL: tinh TRUOC khi khu trung, tren TOAN BO g (union). alert-level (tp/fp ben duoi)
-        #   gom 5min CO THE CHE bung no FP cua V2 (nen HIS day su kien nhung gom lai con it canh bao). Muc su kien
-        #   la TONG VOLUME that su (analyst thay het su kien ca hai luat khop) nen KHONG khu trung.
-        # V3 la luat CORRELATION (alert-level san), KHONG co so su kien thuc (n_events): moi "canh bao" tom tat N su
-        #   kien nen KHONG the ep thanh 1 roi cong tron voi so su kien tho cua V4 (tron don vi -> vo nghia toan hoc,
+        # Do song song event-level: tinh truoc khi khu trung, tren toan bo g (union). alert-level (tp/fp ben duoi)
+        #   gom 5min co the che bung no FP cua V2 (nen HIS day su kien nhung gom lai con it canh bao). Muc su kien
+        #   la tong volume that su (analyst thay het su kien ca hai luat khop) nen khong khu trung.
+        # V3 la luat correlation (alert-level san), khong co so su kien thuc (n_events): moi "canh bao" tom tat N su
+        #   kien nen khong the ep thanh 1 roi cong tron voi so su kien tho cua V4 (tron don vi -> vo nghia toan hoc,
         #   trai nguyen tac Precision_Recall_Alert_Level_Granularity.md). -> alert-only version & to hop lan V3: event-level = NaN.
         ne_raw = pd.to_numeric(g["n_events"], errors="coerce") if "n_events" in g.columns else None
         if ne_raw is not None and not ne_raw.isna().any():
@@ -134,7 +134,7 @@ def main():
         else:
             tp_ev = fp_ev = precision_event = float("nan")   # alert-only (V3) hoac to hop lan V3 -> khong dinh nghia
         if dedup_tp:
-            g, tp_overlap_removed = dedup_tp_across_versions(g)   # dung CHUNG ham voi bang chi tiet theo kich ban
+            g, tp_overlap_removed = dedup_tp_across_versions(g)   # dung chung ham voi bang chi tiet theo kich ban
         tp = int((g["label"] == "TP").sum())
         fp = int((g["label"] == "FP").sum())
         if tp + fp != len(g):
@@ -165,7 +165,7 @@ def main():
             "DR_LT_rate": round(len(det_lt) / total_scen, 4),
             "phase_recall": f"{len(phases & all_attack)}/{n_phase}",
             "phase_recall_rate": round(len(phases & all_attack) / n_phase, 4) if n_phase else float("nan"),
-            # Truc X bieu do PR: recall muc PHA cua rieng ban lan tranh (min hon DR_LT 4 muc, khong lan pha thuong).
+            # Truc X bieu do PR: recall muc pha cua rieng ban lan tranh (min hon DR_LT 4 muc, khong lan pha thuong).
             "phase_recall_lt": f"{len(phases & lt_run)}/{n_lt}",
             "phase_recall_lt_rate": round(len(phases & lt_run) / n_lt, 4) if n_lt else float("nan"),
             "phases_detected": ",".join(sorted(phases)),
@@ -178,7 +178,7 @@ def main():
         unknown_phases |= unk
         rows.append(row)
 
-    # Hang TO HOP (vd V3+V4 chay song song): hop canh bao cua cac phien ban duoc chon.
+    # Hang to hop (vd V3+V4 chay song song): hop canh bao cua cac phien ban duoc chon.
     comb = [v.strip().upper() for v in args.combine] if args.combine else None
     comb_name = "+".join(comb) if comb else None
 
@@ -197,7 +197,7 @@ def main():
         print(f"[!] Pha la (khong thuoc ban thuong lan lan tranh), khong tinh vao DR_T/DR_LT: "
               f"{', '.join(sorted(unknown_phases))}. Kiem matched_scenario / BAN_LAN_TRANH.")
 
-    # Sap theo thu tu LOGIC (V1<V2<V3<V4<...), KHONG theo ASCII: "V3+V4" ('+'=0x2B) khong duoc dung truoc "V4".
+    # Sap theo thu tu logic (V1<V2<V3<V4<...), khong theo ASCII: "V3+V4" ('+'=0x2B) khong duoc dung truoc "V4".
     def _vkey(s):
         s = str(s)
         if "+" in s:
@@ -216,8 +216,8 @@ def main():
         det = []
         for ver in versions:
             base = sel(ver)
-            # Hang TO HOP: PHAI khu trung TP y het bang tong hop, neu khong tong 3 dong SC1+SC2+SC3 cua V3+V4
-            # o bang chi tiet se LECH voi TP cua V3+V4 o bang tong hop (loi doi chieu hoi dong de bat).
+            # Hang to hop: phai khu trung TP y het bang tong hop, neu khong tong 3 dong SC1+SC2+SC3 cua V3+V4
+            # o bang chi tiet se lech voi TP cua V3+V4 o bang tong hop (loi doi chieu hoi dong de bat).
             if comb and ver == comb_name:
                 base, _ = dedup_tp_across_versions(base)
             for sc in sorted(scen_set) if scen_set else sorted(set(data["scenario"].dropna().map(fam))):
@@ -235,10 +235,10 @@ def main():
         print(det.to_string(index=False))
         print(f"[+] Da ghi {args.by_scenario_out}")
     elif args.by_scenario_out:
-        # Khong co cot 'scenario' (vd lop EP-PS-4104 gan nhan khong ghi scenario) -> KHONG tao file am tham.
+        # Khong co cot 'scenario' (vd lop EP-PS-4104 gan nhan khong ghi scenario) -> khong tao file am tham.
         print(f"[!] Bo qua --by-scenario-out {args.by_scenario_out}: input khong co cot 'scenario' "
-              f"(lop endpoint bao cao nhu MOT lop, khong tach theo kich ban). Khong ghi file.")
-    # Ma tran phat hien theo tung PHA (phase-level): DR theo ho kich ban che mat dong gop tung phien ban
+              f"(lop endpoint bao cao nhu mot lop, khong tach theo kich ban). Khong ghi file.")
+    # Ma tran phat hien theo tung pha (phase-level): DR theo ho kich ban che mat dong gop tung phien ban
     # (vd V3 bat SC3-P4C ma V4 bo lot, nhung ca hai van 3/3 o muc kich ban).
     all_phases = sorted(p for p in (BAN_THUONG | BAN_LAN_TRANH) if p in all_attack)
     pm = []

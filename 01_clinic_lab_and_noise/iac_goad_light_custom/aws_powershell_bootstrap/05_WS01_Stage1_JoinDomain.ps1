@@ -4,7 +4,7 @@
     Chạy trên máy WS01 (Windows Server 2022 trắng, đóng vai máy trạm phòng khám).
     Trỏ DNS về DC01, đổi tên -> WS01, gia nhập miền clinic.local rồi tự Reboot.
 .PARAMETER DC01PrivateIP
-    Private IP của DC01 (ví dụ 172.31.10.10). BẮT BUỘC truyền vào.
+    Private IP của DC01 (ví dụ 172.31.10.10). Bắt buộc truyền vào.
 .NOTES
     Giống hệt 03_SRV02_Stage1 nhưng đổi tên máy thành WS01.
 #>

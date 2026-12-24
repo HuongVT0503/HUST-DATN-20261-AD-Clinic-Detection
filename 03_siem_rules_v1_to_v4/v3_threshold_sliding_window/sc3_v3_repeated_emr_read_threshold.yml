@@ -1,10 +1,10 @@
-# [SC3-V3] Nguong TRICH XUAT LAP benh an (nhieu 33205 SELECT tren HoSoBenhAn / cua so / principal).
-# Ky thuat ne tranh: attacker lap SELECT ... WHERE MaBenhAn='BA2026_000x' qua tung ho so.
-#   Moi cau CO 'WHERE MaBenhAn =' -> khop mau tra cuu le cua HIS -> NE duoc luat noi dung/danh tinh SC3-V4.
+# [SC3-V3] Nguong trich xuat lap benh an (nhieu 33205 SELECT tren HoSoBenhAn / cua so / principal).
+# Ky thuat ne tranh: ke tan cong lap SELECT ... WHERE MaBenhAn='BA2026_000x' qua tung ho so.
+#   Chay duoi SVC_HIS_Report, moi cau dung mau tra cuu 1 ho so -> SC3-V4 mien tru.
 #   Nhung sinh hang chuc-tram event 33205/phut -> nguong tan suat bat duoc. Khac tra cuu le hop le (tan suat thap).
 # Bu voi SC3-V4: V4 bat dump don le (WHERE 1=1), V3 bat trich xuat lap tan suat cao. Gioi han low-and-slow + vai tro V3/V4: docs/METHODOLOGY.md.
 # Provenance: 33205 (Microsoft Learn); nguong = Sigma Correlation event_count; thu thap du lieu: MITRE T1005.
-# gte la PLACEHOLDER - tune tu baseline SELECT le hop le (quy tac N = max_baseline + 1, chot tren seed_1, ap nguyen sang seed_2).
+# gte la placeholder - tune tu baseline SELECT le hop le (quy tac N = max_baseline + 1, chot tren seed_1, ap nguyen sang seed_2).
 title: "[SC3-V3 base] 33205 SELECT tren HoSoBenhAn"
 license: "MIT"   # luat tu viet cua do an (Sigma Correlation; xem CREDITS.md)
 id: 11111111-0003-4003-a003-000000000033
@@ -22,13 +22,13 @@ detection:
   condition: selection
 level: informational
 ---
-title: "[SC3-V3] Trich xuat LAP HoSoBenhAn qua nguong 33205 SELECT (placeholder)"
+title: "[SC3-V3] Trich xuat lap HoSoBenhAn qua nguong 33205 SELECT (placeholder)"
 id: 11111111-0003-4003-a003-000000000023
 license: "MIT"   # luat tu viet cua do an (Sigma Correlation; xem CREDITS.md)
 status: experimental
 description: >
   Bat khi so su kien 33205 SELECT tren dbo.HoSoBenhAn tu cung mot principal vuot nguong trong cua so.
-  Nham ky thuat trich xuat lap tung ho so (moi cau co WHERE MaBenhAn= nen ne duoc luat noi dung/danh tinh SC3-V4).
+  Nham ky thuat trich xuat lap tung ho so (tung cau rieng le duoc SC3-V4 mien tru).
 author: "Vu Thuy Huong (20225135 - HUST)"
 correlation:
   type: event_count
@@ -38,7 +38,7 @@ correlation:
     - server_principal_name
   timespan: 1m
   condition:
-    gte: 50   # PLACEHOLDER - GIU NGUYEN giua cac seed; N thuc thi truyen qua --threshold. Tune tu baseline (max_baseline + 1), chot tren seed_1
+    gte: 50   # placeholder - giu NGUYEN giua cac seed; N thuc thi truyen qua --threshold. Tune tu baseline (max_baseline + 1), chot tren seed_1
 level: high
 tags:
   - attack.collection

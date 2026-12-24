@@ -1,0 +1,32 @@
+title: "[SC3-V2] Bat moi truy cap CSDL benh an - ban noi long"
+id: 11111111-0003-4002-a002-000000000013
+status: experimental
+license: "MIT"   # luat tu viet cua do an (xem CREDITS.md)
+description: >
+  V2 (noi long) cho Kich ban 3: bat moi 33205 doc/ghi HoSoBenhAn va 15457, khong loc nguon.
+  Hau qua: moi lan HIS tra cuu benh an deu bi bat -> FP tang (base-rate).
+# Provenance: 33205/15457 (Microsoft Learn, NetSPI PowerUpSQL); nen sqlservr->shell: Elastic "Execution via MSSQL xp_cmdshell" + Splunk "Windows Sqlservr Spawning Shell" d33aac9f.
+# Phan noi long la tu viet. 
+author: "Vu Thuy Huong (20225135 - HUST)"
+references:
+  - https://learn.microsoft.com/en-us/sql/relational-databases/security/auditing/sql-server-audit-records
+  - https://research.splunk.com/endpoint/d33aac9f-030c-4830-8701-0c2dd75bb6cb/
+  - https://www.elastic.co/guide/en/security/current/execution-via-mssql-xp-cmdshell-stored-procedure.html
+date: 2026/11/16
+logsource:
+  product: windows
+  service: application   # 33205/15457 nam o Application log
+detection:
+  selection_sql_audit:
+    EventID: 33205
+  selection_xpcmd:
+    EventID: 15457
+  condition: selection_sql_audit or selection_xpcmd
+falsepositives:
+  - "Moi SELECT/INSERT hop le cua SVC_HIS_Sync khi dong bo va SVC_HIS_Report tra cuu le."
+level: medium
+tags:
+  - attack.execution
+  - attack.t1059.003
+  - attack.t1005
+  - attack.t1485

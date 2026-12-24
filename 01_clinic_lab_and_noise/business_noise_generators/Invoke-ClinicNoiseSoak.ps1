@@ -10,7 +10,7 @@
     Đồng bộ HIS chạy ở WS01 (không phải SRV02): kết nối máy trạm -> SRV02 là mạng thật nên dùng Kerberos (có 4769 tới
     SVC_HIS_Database); chạy loopback trên SRV02 sẽ dùng NTLM/shared memory, không sinh 4769 hợp lệ để đo FP SC2.
 .NOTES
-    Chạy TRƯỚC khi tấn công, bằng CLINIC\Administrator (Run as administrator). Xem guide §6.
+    Chạy trước khi tấn công, bằng CLINIC\Administrator (Run as administrator). Xem guide §6.
 #>
 
 param(
@@ -24,7 +24,7 @@ param(
 $ErrorActionPreference = "Continue"
 $root = $PSScriptRoot
 $machine = $env:COMPUTERNAME
-Write-Host "==== SOAK NHIEU tren $machine (seed $Seed) ====" -ForegroundColor Cyan
+Write-Host "==== soak nhieu tren $machine (seed $Seed) ====" -ForegroundColor Cyan
 
 if ($machine -eq "WS01") {
     # 1. Giao ca: nen 3 ca x 2 tuan -> 6 lan chay, 1 su co khoa tai khoan o ca dem tuan 2
@@ -45,7 +45,7 @@ if ($machine -eq "WS01") {
     $secPass = ConvertTo-SecureString "Password123!" -AsPlainText -Force
     $cred    = New-Object System.Management.Automation.PSCredential("CLINIC\SVC_HIS_Sync", $secPass)
     $runs = @(
-        @{ Name = "chu ky le";  Args = @("-SyncCycles","80","-Seed","$Seed");                 Log = "C:\Users\Public\his_sync_cycles.log" },   # 80 (tang mat do): nen nhieu LDAP/4769/33205 le hop le hon -> tune nguong V3 (SC1/SC2/SC3) sat baseline that, tach ro voi pha tan cong
+        @{ Name = "chu ky le";  Args = @("-SyncCycles","80","-Seed","$Seed");                 Log = "C:\Users\Public\his_sync_cycles.log" },   # 80 chu ky: du mau nen de tinh nguong V3
         @{ Name = "cuoi ngay";  Args = @("-SyncCycles","3","-Seed","$($Seed + 7)","-EndOfDayRun");   Log = "C:\Users\Public\his_sync_endofday.log" }
     )
     foreach ($r in $runs) {
@@ -55,7 +55,7 @@ if ($machine -eq "WS01") {
             Start-Process powershell.exe -Credential $cred -WorkingDirectory $root -WindowStyle Hidden -Wait `
                 -ArgumentList $argList -RedirectStandardOutput $r.Log -ErrorAction Stop
             if (Select-String -Path $r.Log -SimpleMatch "[LOI SQL]" -Quiet) {
-                Write-Warning "HIS sync chay nhung truy van SQL LOI -> khong co 33205 hop le. Xem $($r.Log), sua xong moi tan cong."
+                Write-Warning "HIS sync chay nhung truy van SQL loi -> khong co 33205 hop le. Xem $($r.Log), sua xong moi tan cong."
             }
             Write-Host "    Xong. Log: $($r.Log)" -ForegroundColor Gray
         } catch {
@@ -64,10 +64,8 @@ if ($machine -eq "WS01") {
         }
     }
 
-    # 2b. Tra cuu LE hop le cua dich vu bao cao SVC_HIS_Report (33205 SL) - nhieu NEN cho SC3-V3/V4.
-    #     CHI chay NHIP THUONG o day (vao baseline). CUM BAO CAO (burst) da TACH RA ngoai baseline:
-    #     chay bang Invoke-ReportBurstCluster.ps1 SAU khi soak xong (script do ghi moc BASELINE,MARK truoc, roi
-    #     chay cum, roi cho; cum nam SAU moc nen khong lan vao nguong V3). KHONG ghi ground truth (hop le).
+    # 2b. SVC_HIS_Report tra cuu le, nhip thuong (thuoc baseline SC3). Cum bao cao chay rieng sau soak bang
+    #     Invoke-ReportBurstCluster.ps1 (guide 6.5). Khong ghi ground truth.
     if (-not $SkipReport) {
         $reportScript = Join-Path $root "Invoke-HISReportLookup_33205.ps1"
         $secPassR = ConvertTo-SecureString "Password123!" -AsPlainText -Force
@@ -79,15 +77,15 @@ if ($machine -eq "WS01") {
             Start-Process powershell.exe -Credential $credR -WorkingDirectory $root -WindowStyle Hidden -Wait `
                 -ArgumentList $argListR -RedirectStandardOutput $rLog -ErrorAction Stop
             Write-Host "    Xong. Log: $rLog" -ForegroundColor Gray
-            Write-Host "    [!] CUM BAO CAO (burst) KHONG chay o day. Sau khi soak xong, chay:" -ForegroundColor Yellow
-            Write-Host "        Invoke-ReportBurstCluster.ps1   (ghi moc BASELINE,MARK -> cho -> cum bao cao -> cho -> moi tan cong)" -ForegroundColor Yellow
+            Write-Host "    [!] Khi soak xong tren ca WS01 va SRV02, chay tiep:" -ForegroundColor Yellow
+            Write-Host "        Invoke-ReportBurstCluster.ps1   (ghi moc baseline + cum bao cao, guide 6.5)" -ForegroundColor Yellow
         } catch {
             Write-Warning "Khong chay duoc duoi SVC_HIS_Report: $($_.Exception.Message)"
             Write-Warning "Can: SVC_HIS_Report co quyen log on + login SQL (Init_HIS_EMR_Schema muc 1c/4c). Hoac bo qua: -SkipReport."
         }
     }
 
-    # 3. IT admin hop le (1644 nhay cam + 4724) - chay DUOI DANH TINH IT_Admin01, khong phai Administrator,
+    # 3. IT admin hop le (1644 nhay cam + 4724) - chay duoi danh tinh IT_Admin01, khong phai Administrator,
     #    de 1644 nhay cam mang dung danh tinh IT (ngoai whitelist SC1-V4), tach bach voi nhieu/attacker.
     if (-not $SkipITAdmin) {
         Write-Host "`n--- Hoat dong quan tri IT hop le (1644 nhay cam + 4724) duoi IT_Admin01 ---" -ForegroundColor White
@@ -108,9 +106,8 @@ if ($machine -eq "WS01") {
         Write-Host "`n[bo qua] IT admin (tai khoan chua co quyen reset)." -ForegroundColor DarkGray
     }
 
-    # 4. Monitoring health-check HOP LE duoi danh tinh CLINIC\SVC_Monitoring: xin ve cho 2 SQL instance moi chu ky.
-    #    -> baseline SC2-V3 co 1 client da-SPN (2 SPN rieng biet) HOP LE, nen `--threshold auto` seed_1 ra N=3.
-    #    LUU Y: FP=0 tren chinh nen seed_1 la hien nhien (N=max+1); tach bach chi chung minh duoc o seed_2. KHONG ghi ground_truth (la nen).
+    # 4. Monitoring health-check hop le duoi danh tinh CLINIC\SVC_Monitoring: xin ve cho 2 SQL instance moi chu ky.
+    #    Nen da-SPN cho nguong SC2-V3 (docs/METHODOLOGY.md muc 5). Khong ghi ground truth.
     #    (Pha nay xin :1433 nen cung sinh FP cho SC2-V4 - xem README scenario_02.)
     if (-not $SkipMonitoring) {
         Write-Host "`n--- Monitoring health-check 2 SQL instance duoi SVC_Monitoring (nen SC2-V3) ---" -ForegroundColor White
@@ -144,4 +141,4 @@ else {
     Write-Warning "May '$machine' khong phai WS01/SRV02. Driver chi chay tren 2 may nay."
 }
 
-Write-Host "`n==== HOAN TAT SOAK NHIEU tren $machine ====" -ForegroundColor Cyan
+Write-Host "`n==== hoan tat soak nhieu tren $machine ====" -ForegroundColor Cyan

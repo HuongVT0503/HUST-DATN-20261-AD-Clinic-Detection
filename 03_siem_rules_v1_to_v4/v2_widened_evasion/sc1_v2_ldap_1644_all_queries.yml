@@ -3,7 +3,7 @@ id: 11111111-0001-4002-a002-000000000011
 status: experimental
 license: "MIT"   # luat 1644 tu viet cua do an (xem CREDITS.md)
 description: >
-  V2 (noi long) cho Kich ban 1: bo phu thuoc chu ky cong cu, bat MOI Event 1644 de
+  V2 (noi long) cho Kich ban 1: bo phu thuoc chu ky cong cu, bat moi Event 1644 de
   bat duoc ca pha 1B (ADSI low-and-slow) ma V1 bo lot. La buoc chung minh base-rate.
 # Provenance: khong phai rule cong bo san. Tu viet, mo rong tu nen telemetry 1644 (Microsoft).
 # Ly do noi long -> FP tang: Axelsson 1999 (base-rate fallacy). Chi tiet: xem docs/PROVENANCE_detection_rules.md.

@@ -1,14 +1,14 @@
-# [SC2-V3] Kerberoast sweep: dem SO SPN RIENG BIET moi client (TargetUserName) xin ve (4769) trong cua so truot.
+# [SC2-V3] Kerberoast sweep: dem so SPN rieng biet moi client (TargetUserName) xin ve (4769) trong cua so truot.
 #   ServiceName = dich vu bi xin; HIS hop le = 1 SPN -> duoi nguong, khong bao oan.
-#   `gte` la PLACEHOLDER: GIU NGUYEN qua cac seed (hash luat on dinh), nguong thuc thi truyen qua `--threshold auto`.
+#   `gte` la placeholder: giu NGUYEN qua cac seed (hash luat on dinh), nguong thuc thi truyen qua `--threshold auto`.
 #   Vai tro V3 vs V1/V4, cach lay baseline N, quy trinh threshold: xem docs/METHODOLOGY.md muc 4 va 5; REPLAY_RUNBOOK muc 6.
-# Provenance: base sc2_v2 (SigmaHQ 496a0e47-...); analogue Elastic "Kerberos Traffic from Unusual Process".
+# Provenance: tham chieu id cua sc2_v2 (ke thua SigmaHQ 496a0e47-..., DRL-1.1); analogue Elastic "Kerberos Traffic from Unusual Process".
 title: "[SC2-V3] Kerberoast sweep: so SPN rieng biet moi client xin ve (value_count, nguong tu baseline)"
-license: "MIT"   # luat tu viet cua do an (Sigma Correlation; base selection SigmaHQ DRL-1.1, phan dem tan suat tu viet; xem CREDITS.md)
+license: "MIT"   # luat tu viet cua do an (chi co phan correlation; rule nen sc2_v2 giu DRL-1.1, file nay tham chieu qua id, khong chep selection)
 id: 11111111-0002-4003-a003-000000000022
 status: experimental
 description: >
-  Bat khi MOT client (TargetUserName) xin ve TGS cho SO LUONG SPN (ServiceName) RIENG BIET vuot nguong
+  Bat khi mot client (TargetUserName) xin ve TGS cho so luong SPN (ServiceName) rieng biet vuot nguong
   trong cua so thoi gian - dac trung cua kerberoast sweep. Bat ca RC4 lan AES (khong phu thuoc encryption-type).
 author: "Vu Thuy Huong (20225135 - HUST)"
 correlation:
@@ -19,7 +19,7 @@ correlation:
     - TargetUserName
   timespan: 10m
   condition:
-    gte: 3             # PLACEHOLDER - GIU NGUYEN, khong sua giua cac seed. N thuc thi truyen qua `--threshold`. Vd nen chi co HIS (1 SPN) -> auto=2; co client hop le cham 2 dich vu -> auto=3.
+    gte: 3             # placeholder - giu NGUYEN, khong sua giua cac seed. N thuc thi truyen qua `--threshold`. Vd nen chi co HIS (1 SPN) -> auto=2; co client hop le cham 2 dich vu -> auto=3.
     field: ServiceName
 level: high
 tags:

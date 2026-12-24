@@ -5,8 +5,8 @@ license: "MIT"   # luat tu viet cua do an (xem CREDITS.md)
 description: >
   V4 (toi uu ngu canh phong kham) cho Kich ban 1. Bat 1644 khi truy van LDAP chua thuoc tinh
   nhay cam (servicePrincipalName, adminCount=1, UAC khong pre-auth, description chua 'Pass'),
-  roi loai tru luu luong hop le cua HIS. Whitelist neo vao DANH TINH (SVC_HIS_Sync) + IP may tram HIS
-  (WS01), khong neo vao noi dung filter -> thoa Kerckhoffs. Chi tiet: xem docs/PROVENANCE_detection_rules.md.
+  roi loai tru luu luong hop le cua HIS. Whitelist neo vao danh tinh (SVC_HIS_Sync) + IP may tram HIS
+  (WS01), khong dua vao noi dung filter. Chi tiet: xem docs/PROVENANCE_detection_rules.md.
 author: "Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://techcommunity.microsoft.com/t5/core-infrastructure-and-security/how-to-find-expensive-inefficient-and-long-running-ldap-queries/ba-p/257859
@@ -26,14 +26,14 @@ detection:
       - '4194304'          # UF_DONT_REQUIRE_PREAUTH (AS-REP roast)
       - 'description=*Pass'
   filter_his_identity_source:
-    # whitelist: chi bo qua khi CA HAI dung (tai khoan HIS VA tu may tram HIS).
+    # whitelist: chi bo qua khi ca hai dung (tai khoan HIS va tu may tram HIS).
     # Danh tinh la dieu kien tach chinh (IT/attacker cung o WS01); IP chi thu hep pham vi whitelist.
     SubjectUserName: 'SVC_HIS_Sync'
     IpAddress: '172.31.10.30'     # WS01 - ghim IP tinh, xem AWS_EC2_3VM_DEPLOYMENT_GUIDE.md muc 1.2
   condition: selection_1644 and selection_sensitive and not filter_his_identity_source
 # Tang Precision so voi V2 = bo loc thuoc tinh nhay cam; whitelist neo danh tinh SVC_HIS_Sync@WS01.
-# Ca kiem thu whitelist + FP chu dich cua IT_Admin (use-case tinh chinh whitelist, xem bang ky hieu README): docs/METHODOLOGY.md §6.
-# Lap luan Kerckhoffs: docs/PROVENANCE_detection_rules.md muc 5.
+# Ca kiem thu whitelist + FP chu dich cua IT_Admin : docs/METHODOLOGY.md §6.
+# Ly do neo theo danh tinh: docs/PROVENANCE_detection_rules.md muc 5.
 level: high
 tags:
   - attack.discovery

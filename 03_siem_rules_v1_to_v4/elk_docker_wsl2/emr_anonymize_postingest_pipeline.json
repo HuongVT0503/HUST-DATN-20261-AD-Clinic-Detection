@@ -1,8 +1,8 @@
 {
-  "description": "emr-anonymize-postingest: ban rut gon cua emr-anonymize, dung qua _update_by_query SAU khi pipeline clinic-classic-fields da tach statement/SearchFilter tu param1..17 (xem REPLAY_RUNBOOK muc 4c). KHONG forward sang routing pipeline (khac emr_anonymize_ingest_pipeline.json, pipeline do danh cho luc nap moi/live, khi message co san tren may DC/SQL that).",
+  "description": "emr-anonymize-postingest: ban rut gon cua emr-anonymize, dung qua _update_by_query sau khi pipeline clinic-classic-fields da tach statement/SearchFilter tu param1..17 (xem REPLAY_RUNBOOK muc 4.2). Khong forward sang routing pipeline (khac emr_anonymize_ingest_pipeline.json, pipeline do danh cho luc nap moi/live, khi message co san tren may DC/SQL that).",
   "_comment_cach_dung": [
-    "Ly do can ban rieng: tren may phan tich (khong phai DC/SQL) khong co truong 'message' va 'winlog.event_data.statement' luc nap -> pipeline emr-anonymize goc chay luc nap se KHONG tim thay gi de che (gsub ignore_missing=true, khong loi nhung cung khong lam gi).",
-    "Statement/SearchFilter chi xuat hien SAU khi chay clinic-classic-fields (REPLAY_RUNBOOK muc 4b). Vi vay an danh phai chay SAU buoc do, 1 lan, bang _update_by_query (xem muc 4c).",
+    "Ly do can ban rieng: tren may phan tich (khong phai DC/SQL) khong co truong 'message' va 'winlog.event_data.statement' luc nap -> pipeline emr-anonymize goc chay luc nap se khong tim thay gi de che (gsub ignore_missing=true, khong loi nhung cung khong lam gi).",
+    "Statement/SearchFilter chi xuat hien sau khi chay clinic-classic-fields (REPLAY_RUNBOOK muc 4.1). Vi vay an danh phai chay sau buoc do, 1 lan, bang _update_by_query (xem muc 4.2).",
     "Tao pipeline: PUT _ingest/pipeline/emr-anonymize-postingest voi noi dung file nay (bo cac khoa _comment_*)."
   ],
   "processors": [
@@ -13,7 +13,7 @@
         "replacement": "<CCCD_REDACTED>",
         "ignore_missing": true,
         "if": "ctx.event?.code == '33205'",
-        "description": "Che so CCCD 12 chu so trong message, CHI event 33205 (SQL audit). Khong duoc chay tren moi event: 4624/4625 co Logon GUID toan so 0 (ví dụ 00000000-0000-0000-0000-000000000000) tinh co khop dung pattern 12 chu so bat dau '0' -> co the redact nham hang nghin dong neu khong co dieu kien nay."
+        "description": "Che so CCCD 12 chu so trong message, chi event 33205 (SQL audit). Khong duoc chay tren moi event: 4624/4625 co Logon GUID toan so 0 (ví dụ 00000000-0000-0000-0000-000000000000) tinh co khop dung pattern 12 chu so bat dau '0' -> co the redact nham hang nghin dong neu khong co dieu kien nay."
       }
     },
     {
@@ -73,7 +73,7 @@
         "field": "winlog.event_data.statement",
         "target_field": "winlog.event_data.statement_lc",
         "ignore_missing": true,
-        "description": "Ban chu thuong cho luat V4: wildcard KQL phan biet hoa thuong con SQL/LDAP thi khong. Dat CUOI de sao chep noi dung da che."
+        "description": "Ban chu thuong cho luat V4: wildcard KQL phan biet hoa thuong con SQL/LDAP thi khong. Dat cuoi de sao chep noi dung da che."
       }
     },
     {

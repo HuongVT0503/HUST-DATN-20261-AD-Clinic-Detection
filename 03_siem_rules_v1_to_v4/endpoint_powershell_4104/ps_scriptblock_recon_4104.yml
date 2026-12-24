@@ -1,8 +1,8 @@
 # [EP-PS] Lop ENDPOINT bo tro: PowerShell Script Block Logging (Event 4104).
 # Ly do them: SC1 recon ADSI va SC2 kerberoast co the chay IN-PROCESS trong powershell.exe (khong sinh process con -> Sysmon 1 bo lot).
-#   4104 ghi lai NOI DUNG script -> bat duoc recon/kerberoast du khong co tien trinh con. Bo sung cho SC1/SC2, KHONG thay the.
+#   4104 ghi lai noi dung script -> bat duoc recon/kerberoast du khong co tien trinh con. Bo sung cho SC1/SC2, khong thay the.
 # Bat logging: registry EnableScriptBlockLogging=1 (da them o 06_WS01_Stage2_InitWorkstation.ps1). Kenh: Microsoft-Windows-PowerShell/Operational.
-# GIOI HAN: chi bat khi da bat Script Block Logging truoc do; attacker co the hon hop/che giau chuoi (ví dụ noi chuoi, ma hoa nhieu lop).
+# Gioi han: chi bat khi da bat Script Block Logging truoc do; attacker co the hon hop/che giau chuoi (ví dụ noi chuoi, ma hoa nhieu lop).
 # Provenance: SigmaHQ category ps_script + cac tu khoa phat hien pho bien (adsisearcher/Rubeus/Invoke-Kerberoast); xem docs/PROVENANCE_detection_rules.md, NOTICE.
 title: "[EP-PS-4104] PowerShell recon/kerberoast qua Script Block Logging"
 license: "MIT"   # luat tu viet cua do an (dua tren category ps_script SigmaHQ + tu khoa pho bien; xem CREDITS.md, NOTICE)
@@ -35,16 +35,14 @@ detection:
       - 'SVC_HIS_Sync'      # tac vu dong bo HIS tu dong (Invoke-HISXmlSync goi [adsisearcher]) -> nen, loai de khoi tu ban vao chan
       - 'SVC_Monitoring'    # health-check SQL (Invoke-MonitoringHealthCheck goi KerberosRequestorSecurityToken) -> cung khop selection, la nen hop le
   condition: selection and not filter_automated_sync
-# LUU Y 1: Sigma 'contains' khong phan biet hoa thuong (tot); ban KQL phai dung ScriptBlockText_lc (da xu ly o pipeline).
-# LUU Y 2 (DANH TINH 4104): Event 4104 KHONG ghi ten tai khoan trong EventData; danh tinh chi nam o SID (Security.UserID) trong header .evtx.
-#   Khi replay OFFLINE bang winlogbeat tren may KHONG join mien clinic.local, SID mien khong phan giai duoc -> winlog.user.name co the TRONG,
-#   lam filter nay vo tac dung (toan bo Invoke-HISXmlSync/health-check thanh FP). PHAI replay kenh PowerShell/Operational tren may DA JOIN mien
-#   (hoac enrich SID->ten o pipeline). Runbook §6.2 co buoc kiem winlog.user.name truoc khi tinh metric EP.
-# 4104 cua IT_Admin01 (ra soat SPN hop le) KHONG loai - de thanh canh bao ra soat dau gio nhu 1644 (Playbook Nhom 2), nhat quan voi SC1.
-# Day la lop BO TRO: do nhieu con cao (moi script co tu khoa deu dinh), bao cao TACH RIENG, KHONG gop vao Precision loi cua SC1/SC2.
+# Luu y 1: Sigma 'contains' khong phan biet hoa thuong (tot); ban KQL phai dung ScriptBlockText_lc (da xu ly o pipeline).
+# Luu y 2: 4104 chi mang SID, khong co ten tai khoan. Replay ngoai mien thi winlog.user.name trong va filter nay mat tac dung,
+#   nen phai chay pipeline clinic-sid-enrich (REPLAY_RUNBOOK muc 4.3) truoc khi xuat canh bao.
+# 4104 cua IT_Admin01 (ra soat SPN hop le) khong loai - de thanh canh bao ra soat dau gio nhu 1644 (Playbook Nhom 2), nhat quan voi SC1.
+# Day la lop bo tro: do nhieu con cao (moi script co tu khoa deu dinh), bao cao tach rieng, khong gop vao Precision loi cua SC1/SC2.
 falsepositives:
   - "Script quan tri hop le co dung ADSI/setspn (ví dụ IT_Admin ra soat SPN) -> xu ly nhu canh bao ra soat dau gio, doi chieu danh tinh/thoi diem."
-  - "Tac vu tu dong SVC_HIS_Sync (dong bo HIS) va SVC_Monitoring (health-check SQL) -> da loai o filter_automated_sync; neu winlog.user.name trong (SID chua phan giai khi replay offline) thi filter mat tac dung -> xem LUU Y 2."
+  - "Tac vu tu dong SVC_HIS_Sync (dong bo HIS) va SVC_Monitoring (health-check SQL) -> da loai o filter_automated_sync; neu winlog.user.name trong (SID chua phan giai khi replay offline) thi filter mat tac dung -> xem Luu y 2."
 level: medium
 tags:
   - attack.discovery

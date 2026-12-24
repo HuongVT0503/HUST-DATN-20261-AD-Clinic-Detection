@@ -22,7 +22,7 @@ net user Administrator $AdminPass | Out-Null
 # 2. Đổi hostname thành DC01; reboot rồi chạy lại script này (lần 2 bỏ qua bước đổi tên)
 if ($env:COMPUTERNAME -ne "DC01") {
     Rename-Computer -NewName "DC01" -Force
-    Write-Host "[+] Đã đổi hostname thành DC01. Máy reboot sau 10 giây; RDP lại (Administrator / $AdminPass) rồi CHẠY LẠI script này." -ForegroundColor Yellow
+    Write-Host "[+] Đã đổi hostname thành DC01. Máy reboot sau 10 giây; RDP lại (Administrator / $AdminPass) rồi chạy lại script này." -ForegroundColor Yellow
     Start-Sleep -Seconds 10
     Restart-Computer -Force
     exit
