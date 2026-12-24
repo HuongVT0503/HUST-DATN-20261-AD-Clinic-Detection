@@ -255,7 +255,7 @@ sqlcmd -S localhost -E -C -i .\variant_disable_audit_first.sql | Tee-Object C:\g
 net stop MSSQLSERVER ; net start MSSQLSERVER       # tro lai multi-user
 wevtutil epl Application "C:\evtx\srv02_application_variant_audit_first.evtx"
 ```
-> File biến thể tách 2 mốc `VARIANT_P2` (thêm role) và `VARIANT_AUDITOFF` (tắt audit), cách nhau `WAITFOR DELAY 5s`, để mục 6b khẳng định đúng lệnh tắt audit sinh cảnh báo.
+> File biến thể tách 2 mốc `VARIANT_P2` (thêm role) và `VARIANT_AUDITOFF` (tắt audit), cách nhau `WAITFOR DELAY 20s` (> 2×pad 5s), để mục 6b khẳng định đúng lệnh tắt audit sinh cảnh báo, không bị gán nhầm sang pha thêm role.
 Ground truth: `C:\ground_truth.csv` (WS01, SC1/SC2) + `C:\ground_truth_sql.log` (SRV02, SC3) + `C:\ground_truth_variant.log` (SRV02, biến thể SC3).
 
 Kiểm mốc ngay sau khi tấn công xong, trước khi xuất log (script chỉ đọc file):

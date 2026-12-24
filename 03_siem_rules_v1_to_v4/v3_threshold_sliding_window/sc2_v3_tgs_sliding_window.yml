@@ -6,7 +6,8 @@
 # Provenance: base sc2_v2 (SigmaHQ 496a0e47-...); nguong = Sigma Correlation value_count.
 # Analogue thuc te: Elastic prebuilt "Kerberos Traffic from Unusual Process" / phat hien kerberoast theo so SPN.
 # gte la PLACEHOLDER - CHUA CHOT. Chay baseline bang `--threshold auto` (seed_1) de lay N (= max SPN rieng biet/client o nen + 1),
-#   N do GHI vao RULE_VERSION.txt/ghi chu seed - KHONG sua gia tri `gte` trong file nay (giu placeholder de hash luat
+#   N do GHI vao ghi chu seed cua ban (vd seed_1/README_seed.md) - KHONG ghi tay vao RULE_VERSION.txt (file checksum
+#   do save_rule_version.py tu sinh) va KHONG sua gia tri `gte` trong file nay (giu placeholder de hash luat
 #   khong doi giua 2 seed; nguong thuc thi do `--threshold` quyet dinh, xem REPLAY_RUNBOOK muc 6). KHONG chot so tay truoc khi chay lab. PROD phai tune lai tu baseline that.
 #
 # PHAM VI: V3 bat KIEU SWEEP (nhieu SPN) - pha SC2-2D. Kerberoast 1-SPN don le (2A/2B/2C) KHONG phai hien tuong

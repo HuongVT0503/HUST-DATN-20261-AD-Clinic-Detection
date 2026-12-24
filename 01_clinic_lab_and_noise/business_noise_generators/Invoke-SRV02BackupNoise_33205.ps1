@@ -20,11 +20,16 @@ param(
     [string]$TargetServer = "SRV02.clinic.local",
     [string]$Database     = "HIS_ClinicDB",
     [string]$BackupDir    = "C:\SQLBackup",
-    [switch]$WithIncident                      # bat: 1 lan backup loi roi chay lai
+    [switch]$WithIncident,                     # bat: 1 lan backup loi roi chay lai
+    [int]$Seed = 1                             # seed_1 (hieu chinh) vs seed_2 (danh gia) -> REALIZATION KHAC NHAU
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-Write-Host "[*] Mo phong backup CSDL benh an dem (33205 BACKUP_RESTORE)..." -ForegroundColor Cyan
+# -Seed: so lan backup phu + nhip doi theo seed -> nen 33205 cua SC3-V3 la LAN RUT DOC LAP giua seed_1/seed_2,
+#   de nguong N tune o seed_1 duoc kiem tra tren realization khac o seed_2 (khong phai chay lai cung hang so).
+$rng = [System.Random]::new($Seed)
+$ExtraBackups = $rng.Next(0, 3)               # 0..2 backup ad-hoc them (vd backup log/phan vung) tuy seed
+Write-Host "[*] Mo phong backup CSDL benh an dem (33205 BACKUP_RESTORE), Seed=$Seed, +$ExtraBackups backup phu..." -ForegroundColor Cyan
 
 if (-not (Test-Path $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null }
 $SqlConn = "tcp:$TargetServer,1433"
@@ -43,5 +48,13 @@ $OutBak = Join-Path $BackupDir ("{0}_{1:yyyyMMdd_HHmmss}.bak" -f $Database, (Get
 $qOk = "BACKUP DATABASE [$Database] TO DISK = N'$OutBak' WITH INIT, STATS = 10;"
 sqlcmd -S $SqlConn -E -C -Q $qOk 2>$null | Out-Null
 Write-Host "   Backup thanh cong -> $OutBak (Event 33205 BACKUP hop le)." -ForegroundColor Green
+
+# 3. Backup phu ad-hoc (so luong tuy Seed) -> nen 33205 bien thien giua cac seed.
+for ($i = 1; $i -le $ExtraBackups; $i++) {
+    Start-Sleep -Seconds $rng.Next(1, 5)
+    $OutExtra = Join-Path $BackupDir ("{0}_adhoc{1}_{2:yyyyMMdd_HHmmss}.bak" -f $Database, $i, (Get-Date))
+    sqlcmd -S $SqlConn -E -C -Q "BACKUP DATABASE [$Database] TO DISK = N'$OutExtra' WITH INIT, STATS = 10;" 2>$null | Out-Null
+    Write-Host "   [phu $i/$ExtraBackups] Backup -> $OutExtra (33205 hop le)." -ForegroundColor DarkGreen
+}
 
 Write-Host "`n[+] Hoan tat mo phong backup dem!" -ForegroundColor Cyan

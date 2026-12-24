@@ -12,8 +12,9 @@ Dung:
   python3 convert_sqlcmd_gt_log.py ground_truth_sql.log ground_truth_sql.csv
   python3 convert_sqlcmd_gt_log.py ground_truth_variant.log ground_truth_variant.csv --variant
 
---variant: ep tat ca nhan thanh scenario "SC3-VAR-AUDITFIRST" (dung cho bien the SC3 "tat audit truoc"),
-bo qua ten nhan that trong file (vd "VARIANT_BatDau").
+--variant: dung cho bien the SC3 "tat audit truoc", GIU 2 pha con rieng:
+  VARIANT_P2 -> SC3-VAR-P2 (them role) ; VARIANT_AUDITOFF -> SC3-VAR-AUDITOFF (tat audit).
+  Nhan "VARIANT" tron (ban cu, khong pha con) -> SC3-VAR-AUDITFIRST (tuong thich nguoc).
 """
 import re
 import csv

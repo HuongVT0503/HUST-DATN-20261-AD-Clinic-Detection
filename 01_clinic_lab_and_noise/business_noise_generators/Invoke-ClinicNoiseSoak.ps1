@@ -99,13 +99,13 @@ if ($machine -eq "WS01") {
         $monCred   = New-Object System.Management.Automation.PSCredential("CLINIC\SVC_Monitoring", $monPass)
         $monLog    = "C:\Users\Public\sql_monitoring_healthcheck.log"
         try {
-            $monArgs = @("-NoProfile","-ExecutionPolicy","Bypass","-File","`"$monScript`"","-Cycles","3")
+            $monArgs = @("-NoProfile","-ExecutionPolicy","Bypass","-File","`"$monScript`"","-Cycles","3","-Seed","$Seed")
             Start-Process powershell.exe -Credential $monCred -WorkingDirectory $root -WindowStyle Hidden -Wait `
                 -ArgumentList $monArgs -RedirectStandardOutput $monLog -ErrorAction Stop
-            Write-Host "    Xong (danh tinh SVC_Monitoring). Log: $monLog" -ForegroundColor Gray
+            Write-Host "    Xong (danh tinh SVC_Monitoring, Seed=$Seed). Log: $monLog" -ForegroundColor Gray
         } catch {
             Write-Warning "Khong chay duoc duoi SVC_Monitoring ($($_.Exception.Message)); chay tam duoi tai khoan hien tai (TargetUserName se khac SVC_Monitoring)."
-            & $monScript -Cycles 3
+            & $monScript -Cycles 3 -Seed $Seed
         }
     } else {
         Write-Host "`n[bo qua] Monitoring health-check." -ForegroundColor DarkGray
@@ -115,7 +115,7 @@ elseif ($machine -eq "SRV02") {
     # Backup dem chay tai may chu CSDL duoi admin hien tai (33205 BACKUP, khong can Kerberos).
     if (-not $SkipBackup) {
         Write-Host "`n--- Backup dem (co su co roi chay lai) ---" -ForegroundColor White
-        & (Join-Path $root "Invoke-SRV02BackupNoise_33205.ps1") -WithIncident
+        & (Join-Path $root "Invoke-SRV02BackupNoise_33205.ps1") -WithIncident -Seed $Seed
     } else {
         Write-Host "`n[bo qua] Backup noise." -ForegroundColor DarkGray
     }
