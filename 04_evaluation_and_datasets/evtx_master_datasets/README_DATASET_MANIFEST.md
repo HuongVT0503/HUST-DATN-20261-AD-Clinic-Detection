@@ -26,7 +26,7 @@ Dữ liệu bệnh nhân là giả lập, bản phát hành công khai được 
 | File | Máy | Nội dung | Gán nhãn |
 | --- | --- | --- | --- |
 | `ground_truth.csv` | WS01 | `timestamp,scenario,phase` (SC1/SC2, START/END) | khoảng tấn công SC1, SC2 |
-| `ground_truth_sql.log` | SRV02 | output sqlcmd chứa `SYSDATETIME()` (P3/P2+P4/P5) | khoảng tấn công SC3 |
+| `ground_truth_sql.log` | SRV02 | output sqlcmd chứa `SYSUTCDATETIME()` (P2/P3/P4/P4C/P5) | khoảng tấn công SC3 |
 
 Quy ước: cảnh báo trong [START,END] một pha -> TP (hoặc FN nếu bỏ lọt); ngoài khoảng -> FP.
 
@@ -44,13 +44,18 @@ Quy ước: cảnh báo trong [START,END] một pha -> TP (hoặc FN nếu bỏ 
 
 ### 4.2. Cách publish dataset
 ```bash
-# 1) Gom 9 .evtx + 2 ground truth (đã ẩn danh nếu cần) thành 1 zip
+# 0) KHỬ NHẬN DẠNG TRƯỚC KHI CÔNG KHAI: ground_truth_sql.log chứa KẾT QUẢ SELECT (dữ liệu bệnh án mẫu) ->
+#    KHÔNG đóng gói .log thô, và KHÔNG dựa vào anonymize_sensitive_emr_logs.py để làm sạch .log (script chỉ che
+#    giá trị dạng Cột='...' trong câu lệnh, KHÔNG che đầu ra dạng bảng của SELECT). Chỉ phát hành
+#    ground_truth_sql.csv (do convert_sqlcmd_gt_log.py tách ra - chỉ còn timestamp,scenario,phase, KHÔNG có kết quả).
 cd 04_evaluation_and_datasets/evtx_master_datasets
-zip clinic-evtx-dataset-v1.0.zip *.evtx ground_truth.csv ground_truth_sql.log
+python3 -I ../notebooks_and_scripts/convert_sqlcmd_gt_log.py ground_truth_sql.log ground_truth_sql.csv
+# 1) Gom 10 .evtx (gồm biến thể) + 3 ground truth (dạng CSV đã tách kết quả) thành 1 zip
+zip clinic-evtx-dataset-v1.0.zip *.evtx ground_truth.csv ground_truth_sql.csv ground_truth_variant.csv
 
 # 2) Tạo release và đính file (cần gh đã đăng nhập)
 gh release create v1.0-dataset clinic-evtx-dataset-v1.0.zip \
   --title "Clinic EVTX dataset v1.0" \
-  --notes "9 tệp .evtx (3 máy) + ground truth. Dữ liệu giả lập, đã ẩn danh. Xem README_DATASET_MANIFEST.md."
+  --notes "10 tệp .evtx (3 máy, gồm biến thể SC3) + ground truth (CSV đã tách kết quả). Dữ liệu giả lập, đã khử nhận dạng. Xem README_DATASET_MANIFEST.md."
 ```
 > Giới hạn: ≤2GB/tệp cho release, đủ rộng cho dataset lab. Nếu dataset lớn hơn, tách nhiều zip theo máy.

@@ -94,7 +94,7 @@
         # Parity voi 02_DC01_Stage2: User Account Management cho 4740 (khoa tai khoan) + 4724 (reset mat khau) - nhieu nen
         auditpol /set /subcategory:"User Account Management" /success:enable /failure:enable
         # Nguong khoa tai khoan de su co go sai sinh duoc 4740 (khong dat thi chi co 4625 lap lai)
-        net accounts /lockoutthreshold:5 /lockoutduration:15 /lockoutwindow:15
+        net accounts /lockoutthreshold:5 /lockoutduration:30 /lockoutwindow:30
         wevtutil sl Security /ms:536870912
         wevtutil sl "Directory Service" /ms:536870912
 
@@ -149,7 +149,7 @@
         @(
           '[OPTIONS]', 'ACTION="Install"', 'FEATURES=SQLENGINE',
           'INSTANCENAME="MSSQLSERVER"', 'INSTANCEID="MSSQLSERVER"',
-          'SECURITYMODE="SQL"', 'SAPWD="Password123!"', 'TCPENABLED="1"',
+          'SECURITYMODE="SQL"', 'SAPWD="Str0ng!sa_Clinic#2026_Xk9x"', 'TCPENABLED="1"',   # sa manh, khong dung boi kich ban (tat ca Windows auth) - tranh backdoor "sa yeu"
           'SQLSYSADMINACCOUNTS="CLINIC\Administrator"',
           'IACCEPTSQLSERVERLICENSETERMS="True"', 'QUIET="True"', 'UPDATEENABLED="False"'
         ) | Set-Content -Path $SqlIni -Encoding ASCII

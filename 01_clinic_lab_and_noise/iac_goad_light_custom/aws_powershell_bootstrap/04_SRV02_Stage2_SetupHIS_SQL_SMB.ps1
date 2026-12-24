@@ -8,8 +8,11 @@
     - Cài Sysmon.
 .NOTES
     Bản tách tay của PLAY 4 trong provisioning_clinic.yml.
-    SQL cài ở Mixed Mode (/SECURITYMODE=SQL, có tài khoản sa); nhiễu và kịch bản đều nối bằng
-    Windows auth. Nếu muốn full Server Audit chuẩn hơn thì cân nhắc SQL Developer Edition
+    SQL cài ở Mixed Mode (/SECURITYMODE=SQL) vì SQL Express cần Mixed Mode cho setup; NHƯNG toàn bộ nhiễu
+    và kịch bản CHỈ nối bằng Windows auth (-E), KHÔNG dùng `sa`/SQL auth. Vì vậy `sa` đặt MẬT KHẨU MẠNH
+    riêng (KHÔNG trùng Password123! của SVC_HIS_Database) để không tạo backdoor "sa yếu" — nhất quán với tiền đề
+    Threat Model ở scenario_03/README (điểm tựa là foothold Windows-auth + quyền local-admin, KHÔNG phải sa yếu).
+    Nếu muốn full Server Audit chuẩn hơn thì cân nhắc SQL Developer Edition
     (miễn phí cho lab) thay cho Express, xem ghi chú trong keep.md.
 #>
 
@@ -45,7 +48,7 @@ FEATURES=SQLENGINE
 INSTANCENAME="MSSQLSERVER"
 INSTANCEID="MSSQLSERVER"
 SECURITYMODE="SQL"
-SAPWD="Password123!"
+SAPWD="Str0ng!sa_Clinic#2026_Xk9x"   # sa KHONG duoc dung boi bat ky kich ban/nhieu nao (tat ca Windows auth -E); dat manh de khong thanh backdoor "sa yeu"
 TCPENABLED="1"
 SQLSYSADMINACCOUNTS="CLINIC\Administrator"
 IACCEPTSQLSERVERLICENSETERMS="True"

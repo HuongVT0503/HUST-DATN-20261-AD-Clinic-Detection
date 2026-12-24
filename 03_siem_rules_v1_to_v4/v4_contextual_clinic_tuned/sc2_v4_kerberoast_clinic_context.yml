@@ -10,7 +10,7 @@ description: >
   (TargetUserName, do KDC xac thuc, attacker khong gia duoc), IP chi thu hep them. LUU Y FP: SVC_Monitoring health-check
   moi chu ky xin ve CA :1433 (ServiceName=SVC_HIS_Database) lan :1434 (ServiceName=SVC_HIS_Report) -> khi mo ra 5 SPN,
   CA HAI deu khop va khong bi filter, nen FP tang gap doi so voi khi chi canh HIS core (3 chu ky x 2 SPN). Day la danh
-  doi co chu dich (bit lo kerberoast > FT them tu 1 client giam sat da biet), xu ly o UC02. Chi tiet: docs/PROVENANCE_detection_rules.md.
+  doi co chu dich (bit lo kerberoast > FP them tu 1 client giam sat da biet), xu ly o UC02. Chi tiet: docs/PROVENANCE_detection_rules.md.
 author: "Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/security/win_security_susp_rc4_kerberos.yml

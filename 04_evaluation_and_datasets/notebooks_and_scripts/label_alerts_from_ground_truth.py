@@ -131,6 +131,54 @@ def apply_threshold(alerts, time_col, group_col, n, window, quiet=False, distinc
     return out
 
 
+def collapse_to_alerts(alerts, time_col, group_col, window, quiet=False):
+    """Gom su kien trong cung cua so [t0, t0+window] thanh 1 CANH BAO (alert-level), cho V1/V2/V4 de dong nhat
+    don vi do voi V3 va de Precision khong bi so vong lap script tan cong thao tung.
+    PHAI goi SAU label_rows: gom theo (label, matched_scenario, cot nhom) nen su kien nen dau cua so KHONG keo
+    ca pha tan cong thanh FP, va cac pha khac nhau khong bi gop. group_col nhan nhieu cot cach nhau boi dau phay
+    (vd SC1: account,source.ip). Giu n_events de doi chieu cach dem theo su kien. Xem docs/METHODOLOGY.md muc 1."""
+    gcols = [c.strip() for c in str(group_col).split(",") if c.strip()] if group_col else []
+    missing = [c for c in gcols if c not in alerts.columns]
+    if missing:
+        # KHONG thoat: gom theo (label, matched_scenario) van tach TP/FP va cac pha. Chi mat kha nang tach
+        # 2 thuc the khac nhau trong cung pha (hiem trong lab 1 ke tan cong). Bao de nguoi chay chon lai cot.
+        print(f"[!] --collapse-group thieu cot {missing} (vd 33205/1644 khong co source.ip) -> gom theo "
+              f"(label,matched_scenario){'+'+'+'.join(c for c in gcols if c not in missing) if any(c not in missing for c in gcols) else ''}. "
+              f"Cot dang co: {list(alerts.columns)}")
+        gcols = [c for c in gcols if c not in missing]
+    w = pd.Timedelta(window)
+    df = alerts.dropna(subset=[time_col]).sort_values(time_col)
+    na = alerts[alerts[time_col].isna()].copy()     # dong khong co thoi gian -> giu, se thanh FP
+    key_cols = [c for c in ["label", "matched_scenario"] if c in df.columns] + gcols
+    groups = df.groupby(key_cols, dropna=False) if key_cols else [("ALL", df)]
+    rows = []
+    for _, g in groups:
+        g = g.sort_values(time_col).reset_index(drop=True)
+        ts = g[time_col].tolist()
+        i = 0
+        while i < len(ts):
+            j = i
+            while j < len(ts) and ts[j] <= ts[i] + w:
+                j += 1
+            r = g.iloc[i].copy()           # moc canh bao = su kien dau cua so (trong cung nhan+pha+nhom)
+            r["n_events"] = j - i
+            rows.append(r)
+            i = j
+    out = pd.DataFrame(rows, columns=list(alerts.columns) + ["n_events"])
+    if len(na):
+        na["n_events"] = 1
+        out = pd.concat([out, na], ignore_index=True)
+    if not quiet:
+        print(f"[+] Gom alert-level: {len(df)} su kien -> {len(out)} canh bao "
+              f"(cua so {window}, nhom theo {'+'.join(key_cols) if key_cols else 'tat ca'}).")
+    return out
+
+
+def first_attack_start(intervals):
+    """Moc bat dau pha tan cong SOM NHAT -> baseline chi lay tren cua so soak TRUOC moc nay (tranh data leakage)."""
+    return min(st for _, st, _ in intervals)
+
+
 def label_rows(alerts, intervals, time_col, match_scenario, attack_ip=None):
     """Gan TP/FP: canh bao roi trong [START-pad, END+pad] (cung nhom kich ban neu match_scenario) -> TP.
     attack_ip: canh bao trong khoang nhung source.ip khac may tan cong la nhieu nen -> FP."""
@@ -182,13 +230,16 @@ def sweep(alerts, intervals, args):
     if args.group_col and args.group_col not in alerts.columns:
         sys.exit(f"[!] Khong co cot '{args.group_col}'. Cac cot dang co: {list(alerts.columns)}")
     base = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
-    benign = base[base["label"] == "FP"]   # DC01 (hoac IP loai tru) da bi loai o main() truoc khi vao day
+    # BASELINE lay tren cua so SOAK THUAN TRUOC pha tan cong dau tien (khong dung nhan ground truth xuyen suot
+    # ca tap -> tranh bi quy data leakage). Chi tinh nguong N tren phan nen sach nay.
+    t0 = first_attack_start(intervals)
+    benign = alerts[alerts[args.time_col] < t0]
     attack = base[base["label"] == "TP"]
     dc = getattr(args, "distinct_col", None)
     b_max = max_count_in_window(benign, args.time_col, args.group_col, args.window, dc)
     a_max = max_count_in_window(attack, args.time_col, args.group_col, args.window, dc)
     unit = f"{dc} rieng biet" if dc else "su kien"
-    print(f"[+] Su kien: {len(base)} (trong khoang tan cong: {len(attack)}, nen/baseline: {len(benign)})")
+    print(f"[+] Su kien: {len(base)} (trong khoang tan cong: {len(attack)}, baseline SOAK truoc tan cong [< {t0}]: {len(benign)})")
     print(f"[+] Cua so {args.window}, nhom theo {args.group_col or 'tat ca'} (dem {unit}):")
     print(f"    max BASELINE / 1 cua so / 1 nhom = {b_max}")
     print(f"    max TAN CONG / 1 cua so / 1 nhom = {a_max}")
@@ -233,6 +284,14 @@ def main():
                     help="V3 value_count: dem SO GIA TRI RIENG BIET cua cot nay trong cua so thay vi dem su kien (vd winlog.event_data.ServiceName cho kerberoast sweep SC2).")
     ap.add_argument("--sweep", default=None,
                     help="V3: thu nguong trong khoang (vd 1-30), in bang + baseline roi thoat, KHONG ghi --out.")
+    ap.add_argument("--collapse-window", default=None,
+                    help="V1/V2/V4 (alert-level): gom su kien trong 1 cua so (vd 5min) cung (nhan,pha,nhom) thanh 1 CANH BAO "
+                         "-> dong nhat don vi do voi V3, Precision khong bi so vong lap thao tung. KHONG dung voi --threshold "
+                         "(V3 da alert-level). Chon cua so TRUOC khi xem so; gom chay SAU khi gan nhan.")
+    ap.add_argument("--collapse-group", default="source.ip",
+                    help="Cot gom nhom khi --collapse-window, nhieu cot cach nhau boi dau phay. Chon dung kich ban (truong "
+                         "33205/1644 khong co source.ip se bao loi): SC1 'source.ip' (hoac 'winlog.event_data.SubjectUserName,source.ip'); "
+                         "SC2 'winlog.event_data.TargetUserName'; SC3 'winlog.event_data.server_principal_name'; 4104 'winlog.user.name'.")
     args = ap.parse_args()
 
     if not args.sweep and not args.out:
@@ -264,10 +323,12 @@ def main():
 
     if args.threshold:
         if str(args.threshold).lower() == "auto":
-            benign = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
-            benign = benign[benign["label"] == "FP"]   # IP loai tru da bo o main()
+            # Baseline = cua so soak THUAN TRUOC pha tan cong dau tien (khong dung nhan ground truth xuyen suot
+            # ca tap -> tranh data leakage). N = max baseline + 1.
+            t0 = first_attack_start(intervals)
+            benign = alerts[alerts[args.time_col] < t0]
             n = max_count_in_window(benign, args.time_col, args.group_col, args.window, args.distinct_col) + 1
-            print(f"[+] V3 nguong auto = max baseline + 1 = {n}")
+            print(f"[+] V3 nguong auto = max baseline (soak truoc tan cong, < {t0}) + 1 = {n}")
         else:
             n = int(args.threshold)
         alerts = apply_threshold(alerts, args.time_col, args.group_col, n, args.window, distinct_col=args.distinct_col)
@@ -279,7 +340,11 @@ def main():
     else:
         alerts["rule_version"] = "UNKNOWN"
 
+    # Gan nhan TRUOC roi moi gom alert-level: neu gom truoc, su kien nen o dau cua so se gan nham ca pha tan cong
+    # thanh FP va lam mat pha. --collapse-window (V1/V2/V4) khong di cung --threshold (V3 da alert-level).
     alerts = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
+    if args.collapse_window and not args.threshold:
+        alerts = collapse_to_alerts(alerts, args.time_col, args.collapse_group, args.collapse_window)
     alerts.to_csv(args.out, index=False)
 
     n_tp = int((alerts["label"] == "TP").sum()); n_fp = int((alerts["label"] == "FP").sum())

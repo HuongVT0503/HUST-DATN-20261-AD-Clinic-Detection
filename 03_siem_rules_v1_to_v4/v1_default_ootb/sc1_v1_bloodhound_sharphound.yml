@@ -1,12 +1,14 @@
 title: "[SC1-V1] Phat hien do quet AD qua chu ky SharpHound/SetSPN mac dinh"
 id: 11111111-0001-4001-a001-000000000001
 status: stable
+license: "DRL-1.1"   # ke thua tu SigmaHQ (Detection Rule License 1.1) - ghi ngay trong header cho chat che
 description: >
   V1 (out-of-the-box), ke thua tu SigmaHQ proc_creation_win_hktl_bloodhound_sharphound.yml.
   Bat Sysmon Event ID 1 khi CommandLine co chu ky SharpHound/BloodHound hoac setspn -Q */*.
 author: "Florian Roth (Nextron Systems); tuy bien cho lab phong kham boi Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_creation/proc_creation_win_hktl_bloodhound_sharphound.yml
+  - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_creation/proc_creation_win_setspn_spn_enumeration.yml   # id b2b8de0a-...: nhanh setspn -Q
   - https://github.com/SpecterOps/BloodHound
 date: 2026/11/15
 logsource:

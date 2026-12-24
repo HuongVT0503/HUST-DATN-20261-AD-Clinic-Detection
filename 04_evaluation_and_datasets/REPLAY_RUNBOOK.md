@@ -53,7 +53,7 @@ copy ..\..\04_evaluation_and_datasets\evtx_master_datasets\*.evtx C:\evtx\
 # LƯU Ý: KHÔNG nạp biến thể SC3 "tắt audit trước" vào index chính này (sẽ đếm SC3 hai lần, làm bẩn Precision/DR).
 #        Biến thể chạy ở mục 6b, vào index RIÊNG.
 ```
-Nạp lại từ đầu: `curl -X DELETE "localhost:9200/_data_stream/winlogbeat-clinic-replay-*"` + xóa `evtx-registry.yml` (registry nhớ vị trí đã đọc). Nếu ES ngắt giữa chừng (Winlogbeat báo `retry`), event gửi lại có thể trùng → nạp lại từ đầu, kiểm trùng ở mục 3.
+Nạp lại từ đầu: `curl -X DELETE "http://localhost:9200/winlogbeat-clinic-replay-*"` + xóa `evtx-registry.yml` (registry nhớ vị trí đã đọc). (LƯU Ý: `winlogbeat_evtx_replay.yml` đặt `setup.ilm.enabled: false` + `index: winlogbeat-clinic-replay-%{+yyyy.MM.dd}` nên đây là INDEX thường theo ngày, KHÔNG phải data stream — lệnh `DELETE /_data_stream/...` sẽ trả 404; xóa theo pattern index như trên.) Nếu ES ngắt giữa chừng (Winlogbeat báo `retry`), event gửi lại có thể trùng → nạp lại từ đầu, kiểm trùng ở mục 3.
 
 ## 3. Xác nhận log đã vào index
 ```bash
@@ -75,7 +75,7 @@ python3 -I -c "import json,sys;d=json.load(open(sys.argv[1]));[d.pop(k) for k in
 | curl -s -X PUT "localhost:9200/_ingest/pipeline/clinic-classic-fields" -H 'Content-Type: application/json' --data-binary @-
 curl -s -X POST "localhost:9200/winlogbeat-clinic-replay-*/_update_by_query?pipeline=clinic-classic-fields&conflicts=proceed&q=event.code:(1644%20OR%2033205)"
 curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:winlog.event_data.SearchFilter"   # = số 1644
-curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:winlog.event_data.action_id"      # = số 33205
+curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:winlog.event_data.action_id"      # <= số 33205 (KHÔNG đòi bằng: sự kiện audit-group đổi role/tắt audit có action_id NULL, xem guide §8.5)
 ```
 
 ### 4.2. Ẩn danh dataset replay (bắt buộc cho đồ án — chạy SAU 4.1, một lần)
@@ -86,7 +86,9 @@ Giới hạn trung thực của bộ regex ẩn danh (**chỉ của pipeline ing
 cd 03_siem_rules_v1_to_v4/elk_docker_wsl2
 python3 -I -c "import json,sys;d=json.load(open(sys.argv[1]));[d.pop(k) for k in list(d) if k.startswith('_comment')];print(json.dumps(d))" emr_anonymize_postingest_pipeline.json \
 | curl -s -X PUT "localhost:9200/_ingest/pipeline/emr-anonymize-postingest" -H 'Content-Type: application/json' --data-binary @-
-curl -s -X POST "localhost:9200/winlogbeat-clinic-replay-*/_update_by_query?pipeline=emr-anonymize-postingest&conflicts=proceed"
+curl -s -X POST "localhost:9200/winlogbeat-clinic-replay-*/_update_by_query?pipeline=emr-anonymize-postingest&conflicts=proceed&q=event.code:(1644%20OR%2033205%20OR%204104)"
+#   q= giới hạn CHỈ 3 event.code mà pipeline xử lý (1644/33205/4104). KHÔNG có q= thì ES đọc+ghi đè cả chục nghìn
+#   doc 4624/4625/4769/Sysmon vô can trên heap 1.5GB (máy 8GB) -> dễ timeout/OOM.
 # Xác nhận pipeline ĐÃ CHẠY: khi gsub 0 match (bình thường), đếm *REDACTED* sẽ = 0 nên KHÔNG chứng minh được gì.
 #   Thứ chứng minh pipeline chạy là các trường *_lc đã được tạo (từng cặp phải bằng nhau và > 0):
 for F in statement statement_lc SearchFilter SearchFilter_lc ScriptBlockText ScriptBlockText_lc; do
@@ -96,6 +98,13 @@ done
 curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=winlog.event_data.statement:*REDACTED*"; echo
 ```
 Nếu cặp `*_lc` nào = 0 thì luật V4 / `EP-PS-4104` tương ứng sẽ ra 0 cảnh báo — kiểm lại 4.1/4.2 trước khi sang mục 5.
+
+**Bẫy `ignore_above` với `ScriptBlockText_lc` (BẮT BUỘC kiểm cho EP-PS-4104):** `ScriptBlockText` của script tấn công SC1/SC2 dài ~1.600–2.500 ký tự. Nếu `ScriptBlockText_lc` bị ánh xạ là `keyword` với `ignore_above` mặc định (~1024) thì các giá trị dài **không được index** → `_exists_:ScriptBlockText_lc` sẽ **NHỎ HƠN** `_exists_:ScriptBlockText` (không phải chỉ khi = 0), và `EP-PS-4104` bỏ lọt. Kiểm mapping thực tế rồi sửa nếu cần:
+```bash
+# So 2 số: ScriptBlockText vs ScriptBlockText_lc (phải BẰNG nhau; _lc nhỏ hơn = bị ignore_above cắt)
+curl -s "localhost:9200/winlogbeat-clinic-replay-*/_mapping/field/winlog.event_data.ScriptBlockText_lc?pretty" | grep -A3 ignore_above
+```
+Nếu `_lc` nhỏ hơn: đặt mapping `ScriptBlockText_lc` kiểu `text` (hoặc `keyword` với `ignore_above` đủ lớn, vd 32766) qua dynamic template / index template rồi nạp lại từ đầu (mục 2). Giá trị `param1` của 33205 cũng theo nguyên lý này (xem Phụ lục B) — đó là lý do tách trường ở 4.1.
 
 **Dương tính giả của regex khử nhận dạng (đã xử lý trong pipeline):** gsub CCCD nếu không giới hạn `"if": "ctx.event?.code == '33205'"` sẽ chạy trên mọi event — và Logon GUID toàn số 0 `{00000000-0000-0000-0000-000000000000}` (phổ biến ở 4624 logon SYSTEM) khớp nhầm pattern CCCD. Cơ chế: regex `\b0\d{11}\b` khớp trúng **nhóm 12 ký tự cuối** của GUID (dấu `-` và `}` đóng vai ranh giới từ `\b`) → redact nhầm hàng nghìn dòng. Pipeline hiện tại đã thêm `if` giới hạn chỉ chạy trên `event.code == 33205`. Nếu đã lỡ chạy bản cũ (không có `if`) → xóa data stream, nạp lại từ đầu (mục 2) với pipeline mới (giá trị gốc đã mất, không `_update_by_query` sửa lại được).
 
@@ -123,9 +132,10 @@ python3 -I save_rule_version.py ../seed_2 --compare ../seed_1   # seed 2: báo l
 5. Mở lần lượt **13 saved query** (12 luật V1–V4 cho SC1/SC2/SC3 + lớp endpoint `EP_PS_ScriptBlock_Recon_Kerberoast_4104`) → ghi số hit → Share → **CSV Reports** → tải về, đặt tên trong `../seed_1/alerts_exported_csv/`:
    - 12 luật chính: `alerts_v{1..4}_sc{1..3}.csv`.
    - Lớp endpoint (tệp thứ 13): `alerts_ep_ps_4104.csv`.
-6. **Kiểm cắt cụt CSV:** Kibana CSV Reports mặc định giới hạn `xpack.reporting.csv.maxSizeBytes` (10 MB) và cắt im lặng. Với mỗi file (đặc biệt V2 cố tình bùng nổ FP, kèm cột `message`), đối chiếu **số dòng dữ liệu trong CSV** phải bằng **số hit trên Discover**:
+6. **Kiểm cắt cụt CSV:** Kibana CSV Reports mặc định giới hạn `xpack.reporting.csv.maxSizeBytes` (10 MB) và cắt im lặng. Với mỗi file (đặc biệt V2 cố tình bùng nổ FP, kèm cột `message`/`ScriptBlockText`/`statement`), đối chiếu **số bản ghi CSV** phải bằng **số hit trên Discover**. KHÔNG dùng `wc -l`: các cột `message`/`ScriptBlockText`/`statement` chứa ký tự xuống dòng `\n` TRONG 1 ô nên `wc -l` đếm dòng vật lý ≠ số bản ghi (sẽ vọt cao giả). Dùng trình đọc CSV đúng chuẩn:
    ```bash
-   for f in ../seed_1/alerts_exported_csv/*.csv; do echo -n "$f: "; echo $(($(wc -l < "$f") - 1)); done
+   for f in ../seed_1/alerts_exported_csv/*.csv; do echo -n "$f: "; \
+     python3 -I -c "import sys,pandas as pd; print(len(pd.read_csv(sys.argv[1])))" "$f"; done
    ```
    Nếu lệch (CSV ít hơn hit) → bị cắt: tăng `maxSizeBytes` trong `kibana.yml` rồi xuất lại, hoặc thu hẹp khoảng thời gian/bớt cột `message`.
 7. **V3:** saved query V3 chỉ lọc nền; ngưỡng áp trong script ở mục 6 (`--threshold/--window/--group-col`). Không dùng Elastic Threshold rule vì Alerting cần bật security, và rule chỉ chạy trên dữ liệu "now", không quét log replay quá khứ.
@@ -146,26 +156,50 @@ pip install pandas matplotlib
 ```bash
 cd 04_evaluation_and_datasets/notebooks_and_scripts
 export SEED=../seed_1               # đổi thành ../seed_2 khi chạy seed đánh giá (xem 6.5)
+# MỖI SEED có ground truth RIÊNG (mốc tấn công khác nhau) -> để trong $SEED/, KHÔNG dùng chung
+# ../evtx_master_datasets/ (nếu dùng chung, seed_2 sẽ bị chấm bằng mốc của seed_1 -> 0% TP / 100% FP).
 # ground_truth.csv (WS01) không header -> script tự nhận. ground_truth_sql.log (đầu ra sqlcmd,
 # encoding UTF-8/UTF-16 + BOM tùy Windows) -> convert bằng script, không sửa tay:
-python3 -I convert_sqlcmd_gt_log.py ../evtx_master_datasets/ground_truth_sql.log ../evtx_master_datasets/ground_truth_sql.csv
-GT="../evtx_master_datasets/ground_truth.csv ../evtx_master_datasets/ground_truth_sql.csv"
+python3 -I convert_sqlcmd_gt_log.py $SEED/ground_truth_sql.log $SEED/ground_truth_sql.csv
+GT="$SEED/ground_truth.csv $SEED/ground_truth_sql.csv"
+# --collapse-window: GOM event-level -> alert-level cho V1/V2/V4 (đồng nhất đơn vị đo với V3, và Precision
+#   KHÔNG bị số vòng lặp trong script tấn công thao túng). Cửa sổ 5min chọn TRƯỚC khi xem số. GOM CHẠY SAU
+#   KHI GÁN NHÃN (label-first): sự kiện nền đầu cửa sổ KHÔNG kéo cả pha tấn công thành FP.
+#   Cột nhóm KHÁC nhau theo kịch bản (33205/1644 không có source.ip -> nhóm theo định danh của nguồn tương ứng).
+#   Giữ cột n_events để đối chiếu cách đếm event.
 for V in v1 v2 v4; do for S in 1 2 3; do
   # --attack-ip: chỉ tính TP khi vé/truy vấn đến từ WS01 (loại nhiễu nền từ DC01/SRV02 rơi trùng cửa sổ).
-  #   SC1-V1 là Sysmon (không có source.ip) nên bỏ qua; SC1 (V2/V4) và SC2 (mọi bản, đều dựa 4769 có source.ip) thì áp.
-  IP=""
+  #   SC1-V1 là Sysmon (không có source.ip) nên bỏ qua; SC1 (V2/V4) và SC2 (đều dựa 4769 có source.ip) thì áp.
+  IP=""; GRP="source.ip"
   if   [ $S = 1 ] && [ $V != v1 ]; then IP="--attack-ip 172.31.10.30";
   elif [ $S = 2 ];                 then IP="--attack-ip 172.31.10.30"; fi
+  # Cột gom nhóm theo kịch bản (nhiều cột cách nhau bởi dấu phẩy): SC2 theo TargetUserName (tránh trộn SVC_HIS_Sync
+  # với tài khoản bị chiếm); SC1 V2/V4 theo SubjectUserName + source.ip (chỉ source.ip sẽ gộp 1644 hợp lệ của
+  # SVC_HIS_Sync và IT_Admin cùng từ WS01 -> làm FP thấp hơn thật); SC3 theo server_principal_name (33205 không có
+  # source.ip); SC1-V1 Sysmon không có source.ip -> để trống (gom theo label+matched_scenario; script cảnh báo & bỏ cột thiếu).
+  # LƯU Ý SC3-V2: alert CSV có cả 5140/5145 (SMB) KHÔNG có server_principal_name -> nhóm theo SubjectUserName + source.ip
+  #   của SMB (xem nhánh dưới). KIỂM danh sách cột trong CSV xuất từ Kibana TRƯỚC khi chấm; chốt cột nhóm trước khi xem số.
+  if   [ $S = 2 ]; then GRP="winlog.event_data.TargetUserName";
+  elif [ $S = 3 ] && [ $V = v2 ]; then GRP="winlog.event_data.server_principal_name,winlog.event_data.SubjectUserName,source.ip";
+  elif [ $S = 3 ]; then GRP="winlog.event_data.server_principal_name";
+  elif [ $S = 1 ] && [ $V = v1 ]; then GRP="";
+  elif [ $S = 1 ]; then GRP="winlog.event_data.SubjectUserName,source.ip"; fi
   python3 -I label_alerts_from_ground_truth.py $IP --alerts $SEED/alerts_exported_csv/alerts_${V}_sc${S}.csv \
     --force-version ${V^^} --scenario SC${S} --match-scenario --pad 5s --ground-truth $GT \
+    --collapse-window 5min ${GRP:+--collapse-group $GRP} \
     --out $SEED/alerts_${V}_sc${S}_labeled.csv
 done; done
 # Lớp bổ trợ endpoint EP-PS-4104 (tệp thứ 13): bắt recon/kerberoast qua PowerShell ScriptBlock trên WS01
 # -> chấm với ground truth WS01 (SC1+SC2), KHÔNG --match-scenario vì lớp này phủ cả SC1 lẫn SC2.
 # File đặt tên KHÔNG có "_sc" nên không lọt vào ma trận V1-V4 ở 6.4; báo cáo riêng như lớp phụ trợ.
 python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/alerts_ep_ps_4104.csv \
-  --force-version EP --pad 5s --ground-truth ../evtx_master_datasets/ground_truth.csv \
+  --force-version EP --pad 5s --ground-truth $SEED/ground_truth.csv \
+  --collapse-window 5min --collapse-group winlog.user.name \
   --out $SEED/ep_ps_4104_labeled.csv
+# Precision/Recall cho lớp EP-PS-4104 (báo cáo RIÊNG, không trộn vào ma trận V1-V4):
+python3 -I calculate_confusion_matrix.py --labeled $SEED/ep_ps_4104_labeled.csv \
+  --scenario-list SC1 SC2 --versions EP --out $SEED/metrics_ep_ps_4104.csv \
+  --by-scenario-out $SEED/ep_by_scenario.csv --by-phase-out $SEED/ep_by_phase.csv
 ```
 > **Giới hạn phương pháp gán nhãn theo cửa sổ (ghi vào Chương Thiết kế):** `--attack-ip` loại được nhiễu từ máy KHÁC, nhưng không tách được nhiễu hợp lệ phát từ **chính WS01** rơi vào cửa sổ tấn công. Ví dụ SC1-1B kéo dài vài phút: mọi 1644 nền do Windows trên WS01 tự sinh trong khoảng đó sẽ bị tính TP thay vì FP (làm phồng Precision của V2); tương tự vé 4769 hợp lệ phát từ WS01 trong cửa sổ SC2. Đây là giới hạn cố hữu của static labeling theo thời gian, cần nêu rõ trong báo cáo (không che bằng cách chọn IP).
 
@@ -199,15 +233,19 @@ Ghi chú thiết kế V3 (để ở đây, không nhồi vào comment lệnh):
 ### 6.4. Ma trận nhầm lẫn + đồ thị
 ```bash
 # Glob *_sc*_labeled.csv lấy đúng 12 file version×scenario; loại ep_ps_4104_labeled.csv và v4_variant_labeled.csv (không có "_sc").
+# --combine V3 V4: thêm hàng đánh giá TỔ HỢP chạy song song (khuyến nghị vận hành trong Playbook).
+# seed_1 KHÔNG chạy SC2-2C -> thêm "--skip-phases SC2-2C" để không tính 2C là bỏ lọt (seed_2 BỎ cờ này).
 python3 -I calculate_confusion_matrix.py --labeled $SEED/*_sc*_labeled.csv \
-  --scenario-list SC1 SC2 SC3 --versions V1 V2 V3 V4 --out $SEED/metrics_summary.csv \
+  --scenario-list SC1 SC2 SC3 --versions V1 V2 V3 V4 --combine V3 V4 --skip-phases SC2-2C \
+  --out $SEED/metrics_summary.csv \
   --by-scenario-out $SEED/metrics_by_scenario.csv --by-phase-out $SEED/metrics_by_phase.csv
 python3 -I plot_precision_recall_tradeoff.py --metrics $SEED/metrics_summary.csv --outdir $SEED/figures
 ```
-`calculate_confusion_matrix.py` xuất 3 file (phải truyền đủ `--out`, `--by-scenario-out`, `--by-phase-out` vào `$SEED/`, nếu không 2 file sau rơi vào thư mục mã nguồn và bị ghi đè giữa các seed): `metrics_summary.csv`, `metrics_by_scenario.csv`, `metrics_by_phase.csv`. Precision đếm theo cảnh báo; Detection Rate đếm theo kịch bản, tách `DR_T` (bản thường) và `DR_LT` (bản lẩn tránh) — định nghĩa ở đầu script. `$SEED/metrics_summary.csv` + 2 ảnh trong `$SEED/figures/` là số liệu thật (Chương Kết quả).
+`calculate_confusion_matrix.py` xuất 3 file (phải truyền đủ `--out`, `--by-scenario-out`, `--by-phase-out` vào `$SEED/`, nếu không 2 file sau rơi vào thư mục mã nguồn và bị ghi đè giữa các seed): `metrics_summary.csv`, `metrics_by_scenario.csv`, `metrics_by_phase.csv`. Sau khi gom alert-level ở 6.2, **Precision đếm theo CẢNH BÁO (alert-level, đồng nhất cả V1-V4)**; Detection Rate đếm theo kịch bản (`DR_T` bản thường, `DR_LT` bản lẩn tránh); **trục X biểu đồ PR = `phase_recall_lt_rate`** (tỉ lệ pha lẩn tránh bắt được, mịn hơn `DR_LT`). Hàng `V3+V4` cộng cảnh báo 2 phiên bản (hành vi bị cả hai bắt đếm 2 lần — nêu rõ trong quyển). `$SEED/metrics_summary.csv` + ảnh trong `$SEED/figures/` là số liệu thật (Chương Kết quả).
 
 ### 6.5. Chạy nhiều seed (tránh ghi đè, giữ seed độc lập)
-- Mỗi seed: một index sạch (xóa data stream, mục 2), `.evtx`/ground truth/CSV để riêng trong `seed_1/`, `seed_2/`. Toàn bộ mục 6 ghi vào `$SEED/` nên **đổi `export SEED=../seed_2` là đủ**, không ghi đè seed_1.
+- Mỗi seed: một index sạch (xóa index theo pattern, mục 2), `.evtx`/ground truth/CSV để riêng trong `seed_1/`, `seed_2/`. Ground truth (`ground_truth.csv`, `ground_truth_sql.log`) của mỗi seed PHẢI nằm trong `$SEED/` (mục 6.2 đã trỏ `$SEED/`). Toàn bộ mục 6 ghi vào `$SEED/` nên **đổi `export SEED=../seed_2` là đủ**, không ghi đè seed_1.
+- **SC2-2C chỉ chạy ở seed_2:** seed_1 thêm `--skip-phases SC2-2C` (mục 6.4); seed_2 bỏ cờ đó. Bảng theo pha ghi rõ 2C lấy từ seed_2.
 - **Ngưỡng V3:** seed_1 dùng `--threshold auto`, ghi lại N in ra. **Seed_2 dùng đúng N đó: thay `--threshold auto` bằng `--threshold <N>`** — không chạy `auto` lại trên tập test (tránh rò rỉ dữ liệu).
 - **KHÔNG sửa `gte` trong file luật V3 giữa 2 seed** (nếu sửa, `save_rule_version.py --compare` ở seed_2 báo lệch hash và dừng). Giữ `gte` là placeholder; ngưỡng thực thi do `--threshold` quyết định (script không đọc `gte` từ yml). Ghi N đã chốt vào **ghi chú seed của bạn** (ví dụ `seed_1/README_seed.md`) — **không ghi tay vào `RULE_VERSION.txt`** (file checksum do `save_rule_version.py` tự sinh/đọc; gõ nhầm dấu cách có thể hỏng parser `--compare`).
 
@@ -220,17 +258,21 @@ Mục đích: chứng minh dù kẻ tấn công tắt audit TRƯỚC thì chính
 
 Chạy đầy đủ như một dataset con (vào **index riêng**), gồm cả bước tách trường và ẩn danh:
 ```bash
-# 1) Nạp srv02_application_variant_audit_first.evtx vào INDEX RIÊNG (data stream khác, xem mục 2).
-# 2) Chạy LẠI 4.1 (clinic-classic-fields) và 4.2 (emr-anonymize-postingest) trên index riêng đó
+# 1) Nạp srv02_application_variant_audit_first.evtx vào INDEX RIÊNG. BẪY TEMPLATE: winlogbeat_evtx_replay.yml chỉ
+#    gắn index template cho pattern winlogbeat-clinic-replay-*. Nếu nạp vào index tên KHÁC (vd winlogbeat-clinic-variant-*)
+#    thì mapping Winlogbeat KHÔNG tự áp -> dùng lại pattern winlogbeat-clinic-replay-variant-* (vẫn khớp template),
+#    HOẶC copy index template sang pattern mới trước khi nạp. Đặt EVTX_FILE + index qua -E khi chạy winlogbeat (mục 2).
+# 2) Chạy LẠI 4.1 (clinic-classic-fields) và 4.2 (emr-anonymize-postingest, kèm q= 1644/33205/4104) trên index riêng đó
 #    -> thiếu 4.1 thì không có action_id/statement; thiếu 4.2 thì không có statement_lc -> SC3_V4 ra 0 hit.
-# 3) Mở Kibana, chạy saved query SC3_V4 trên index riêng -> xuất alerts_v4_variant.csv vào seed hiện tại.
+# 3) Kibana → Data Views: TẠO data view mới cho index riêng (vd winlogbeat-clinic-replay-variant-*, time field @timestamp),
+#    rồi chạy saved query SC3_V4 trên data view đó -> xuất alerts_v4_variant.csv vào seed hiện tại.
 cd 04_evaluation_and_datasets/notebooks_and_scripts
 # convert --variant giữ 2 pha con: SC3-VAR-P2 (thêm role) và SC3-VAR-AUDITOFF (tắt audit), cách nhau 20s
 # (> 2*pad) để cửa sổ ±5s không chồng -> cảnh báo tắt audit không bị gán nhầm sang pha thêm role.
-python3 -I convert_sqlcmd_gt_log.py ../evtx_master_datasets/ground_truth_variant.log ../evtx_master_datasets/ground_truth_variant.csv --variant
+python3 -I convert_sqlcmd_gt_log.py $SEED/ground_truth_variant.log $SEED/ground_truth_variant.csv --variant
 python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/alerts_v4_variant.csv \
   --force-version V4 --scenario SC3 --match-scenario --pad 5s \
-  --ground-truth ../evtx_master_datasets/ground_truth_variant.csv \
+  --ground-truth $SEED/ground_truth_variant.csv \
   --out $SEED/v4_variant_labeled.csv
 ```
 **Khẳng định:** mở `$SEED/v4_variant_labeled.csv`, phải có ≥1 dòng `label=TP` với `matched_scenario = SC3-VAR-AUDITOFF` → chính lệnh TẮT AUDIT sinh cảnh báo, không phải nhờ lệnh thêm-role ở `SC3-VAR-P2` (2 pha đã tách mốc 20s).

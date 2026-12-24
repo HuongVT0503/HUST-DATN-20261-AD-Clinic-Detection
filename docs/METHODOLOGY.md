@@ -1,0 +1,73 @@
+# METHODOLOGY — cơ sở phương pháp luận & giới hạn thiết kế
+
+Tài liệu DUY NHẤT gom các lập luận phương pháp luận, quy ước đo lường và giới hạn thiết kế của đồ án.
+Mục đích: comment trong code/luật chỉ giải thích NGẮN logic của đoạn đó rồi dẫn về đây, tránh lặp lại
+cùng một đoạn giải thích ở nhiều file. (Số liệu cụ thể TP/FP/Precision/Recall là placeholder tới khi chạy replay thật.)
+
+## 1. Đơn vị đo: alert-level (đồng nhất V1–V4)
+- Precision/Recall đo ở **mức cảnh báo (alert-level)** cho CẢ V1/V2/V4 lẫn V3. V1/V2/V4 xuất event-level từ Kibana
+  Discover rồi được **gom thành cảnh báo** bằng `label_alerts_from_ground_truth.py --collapse-window` (cùng luật,
+  cùng nhóm source.ip/tài khoản, trong một cửa sổ cố định CHỌN TRƯỚC khi xem số). V3 vốn đã alert-level qua `apply_threshold()`.
+- Lý do: nếu để event-level, `TP` (và Precision) bị **số vòng lặp trong script tấn công** thao túng (vd `QueryCount`
+  ở SC1-1B, `WHILE <= 80` ở SC3-P4C): tăng vòng lặp làm Precision tăng ảo mà chất lượng luật không đổi. Gom alert-level
+  khử hẳn lỗ này. Vẫn giữ cột `n_events` để đối chiếu cách đếm theo sự kiện.
+
+## 2. Trục của biểu đồ Precision–Recall
+- Trục X = `phase_recall_lt_rate` = (số PHA lẩn tránh bắt được)/(tổng pha lẩn tránh có chạy). KHÔNG dùng
+  `detection_rate` mức họ kịch bản (V1 bắt 3 pha thường → 1.0 dù bỏ lọt mọi pha lẩn tránh), cũng KHÔNG dùng
+  `DR_LT_rate` (chỉ 4 mức 0/3..3/3 → các phiên bản chồng lên x=1.0, che khác biệt thật).
+- 4 phiên bản (+ hàng tổ hợp V3+V4) là các **mô hình đo RIÊNG, không phải tiến hóa đơn điệu** → vẽ scatter,
+  KHÔNG nối đường (đường nối hàm ý thứ tự/quỹ đạo tối ưu).
+
+## 3. Thuật ngữ "pha lẩn tránh" (V1-evasive)
+- "Lẩn tránh" ở đây (giữ nguyên vì nằm trong tên đề tài) = **vượt qua luật mặc định V1**, KHÔNG có nghĩa là kín đáo/stealth.
+  Nhiều pha rất ồn ào (SC3-P2 dừng SQL về single-user, SC3-P4 DELETE, SC3-P5 tắt audit) nhưng V1 (chỉ canh
+  `sqlservr->cmd` / chữ ký SharpHound) không bắt. Định nghĩa đầy đủ ở quyển C3 §3.4.
+
+## 4. Ngưỡng V3 (N) và baseline
+- N = max baseline + 1. **Baseline chỉ lấy trên cửa sổ soak THUẦN TRƯỚC pha tấn công đầu tiên** (không dùng nhãn
+  ground truth xuyên suốt cả tập → tránh bị quy data leakage). `--threshold auto` tính N ở seed_1; seed_2 dùng đúng N đó.
+- FP = 0 trên CHÍNH nền seed_1 là **hiển nhiên theo định nghĩa** (N = max nền + 1), KHÔNG chứng minh gì. Bằng chứng
+  "tách bạch" chỉ có ở seed_2 dùng N của seed_1 trên một lần rút độc lập.
+- `apply_threshold()` là cửa sổ trượt CÓ NÉN CẢNH BÁO (khi đạt ngưỡng thì nhảy qua hết cửa sổ, `i=j` — suppression/cooldown),
+  nêu rõ định nghĩa thuật toán trong quyển, không gọi trần là "sliding window".
+
+## 5. SC2 — nền đa-SPN & vai trò V3 vs V4
+- Nền hợp lệ: `Invoke-MonitoringHealthCheck_4769.ps1` (SVC_Monitoring) xin vé cho các SQL instance. Trần cấu trúc
+  số SPN riêng biệt của nền = số SQL instance; `-Seed` chỉ biến thiên REALIZATION dưới trần đó (số chu kỳ, tập SPN
+  mỗi chu kỳ), KHÔNG biến trần thành hằng số — đây là **kịch bản kiểm chứng cơ chế `value_count`**, không bọc bằng
+  ngôn từ thống kê. Nếu seed_1 rút toàn k=1 thì N=2 và seed_2 có thể nổ FP — thừa nhận thẳng.
+- V4 canh cả 5 service-SPN đã biết nên bắt 2A–2D; **V3 không thêm pha so với V4 trên tập này**. Vai trò riêng của V3
+  (chiều khác, không trùng V4): phát hiện theo **tần suất/số SPN riêng biệt** → bắt sweep cả **SPN LẠ ngoài 5 cái**
+  (tài khoản dịch vụ mới whitelist V4 chưa liệt kê). Đây là lập luận phòng thủ đa tầng V3 ∥ V4.
+
+## 6. SC1-V4 — ca kiểm thử whitelist (functional verification)
+- Phần lớn mức giảm FP của SC1-V4 đến từ `selection_sensitive` (chỉ 1644 chứa servicePrincipalName/adminCount…).
+  Khối whitelist `filter_his_identity_source` được kiểm chứng **chức năng** bằng 1 ca kiểm thử CHỦ ĐỘNG (HIS phân giải
+  SPN dưới SVC_HIS_Sync@WS01). Client Kerberos thật thường tự ghép SPN từ tên máy, không truy vấn LDAP tìm SPN →
+  đây là test case chủ đích, KHÔNG trộn vào "mức giảm FP thực nghiệm". CHƯA chạy lab → chờ số thực nghiệm.
+
+## 7. Khử nhận dạng — 2 làn tách bạch
+- (a) Đường nạp ELK: Ingest Pipeline `emr-anonymize-postingest` redact **định danh trực tiếp** (CCCD/BHYT/họ tên literal)
+  ngay trong index — PoC theo lược đồ lab (regex tên hard-code cho dữ liệu giả lập; thật cần tên cột/NER).
+- (b) `anonymize_sensitive_emr_logs.py` (`REGEX_CLINICAL`, giả danh hóa/pseudonymization): **chỉ** che giá trị ở dạng
+  `Cột='giá trị'` trong TEXT câu lệnh (INSERT/UPDATE, vd `ChanDoanICD10=N'...'`). **KHÔNG** xử lý được đầu ra DẠNG BẢNG
+  của SELECT trong `ground_truth_sql.log` (vd dòng `BA2026_0001  J20.9  Khang sinh 7 ngay`) → KHÔNG dựa vào script này để làm sạch `.log` đó.
+- **Chính sách phát hành:** CHỈ phát hành `ground_truth_sql.csv` (timestamp,scenario,phase — không chứa kết quả lâm sàng),
+  KHÔNG phát hành `ground_truth_sql.log` thô.
+- Trường lâm sàng (ChanDoanICD10/PhacDoDieuTri) là KẾT QUẢ SELECT, không nằm trong `statement` đã index (statement chỉ là
+  TEXT câu lệnh) → KHÔNG thêm regex ICD vào pipeline live vì sẽ cắt nhầm mã hồ sơ
+  (vd `BA2026` chứa chuỗi khớp mẫu ICD) và hỏng token phát hiện.
+
+## 8. Threats to Validity (đưa thành mục riêng trong quyển)
+- **Nén thời gian:** soak nén 6 ca + 80 chu kỳ vào ~30–45' (HIS nghỉ 0.8–2.5s) → phóng đại mật độ nền
+  1644/4769/33205 hàng chục lần so với thật; tấn công chạy tốc độ thật. Ngưỡng N từ tập nén chỉ có nghĩa NỘI BỘ lab.
+- **klist purge mỗi chu kỳ** (HIS sync): buộc 4769 mới mỗi chu kỳ để nền SC2 có mật độ đo được, nhưng cũng **thổi FP
+  của SC2-V2** → tỉ lệ giảm FP của V4 so với V2 trông đẹp hơn thật. Artifact đo-đạc, HIS thật thì cache vé.
+- **Gán nhãn theo cửa sổ:** `--attack-ip` loại nhiễu từ máy khác, nhưng nhiễu hợp lệ phát từ chính WS01 rơi vào
+  cửa sổ tấn công vẫn bị tính TP (phồng Precision của V2). Giới hạn cố hữu của static labeling theo thời gian.
+
+## 9. Threat Model (SC3)
+- Giả định kẻ tấn công đã có **local admin trên SRV02** (foothold Windows-auth qua tài khoản bị chiếm, KHÔNG phải
+  sa yếu — `sa` đặt mật khẩu mạnh, không kịch bản nào dùng). Giả định kẻ tấn công **chưa phá agent/kênh thu thập log
+  cấp OS** (Winlogbeat/Windows Event Log còn nguyên) — nêu rõ giới hạn này trong quyển.

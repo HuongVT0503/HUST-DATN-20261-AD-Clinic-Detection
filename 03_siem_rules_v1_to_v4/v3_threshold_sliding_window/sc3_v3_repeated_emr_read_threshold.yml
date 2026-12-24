@@ -2,8 +2,7 @@
 # Ky thuat ne tranh: attacker lap SELECT ... WHERE MaBenhAn='BA2026_000x' qua tung ho so.
 #   Moi cau CO 'WHERE MaBenhAn =' -> khop mau tra cuu le cua HIS -> NE duoc luat noi dung/danh tinh SC3-V4.
 #   Nhung sinh hang chuc-tram event 33205/phut -> nguong tan suat bat duoc. Khac tra cuu le hop le (tan suat thap).
-# LUU Y: nguong 1 phut KHONG bat duoc 1 cau dump don le (WHERE 1=1 / khong WHERE) -> do la viec cua SC3-V4 (noi dung/danh tinh).
-#        Cung KHONG bat duoc trich xuat nho giot low-and-slow (xem muc Giới hạn) -> can cua so dai theo ca/ngay.
+# Bu voi SC3-V4: V4 bat dump don le (WHERE 1=1), V3 bat trich xuat lap tan suat cao. Gioi han low-and-slow + vai tro V3/V4: docs/METHODOLOGY.md.
 # Provenance: 33205 (Microsoft Learn); nguong = Sigma Correlation event_count; thu thap du lieu: MITRE T1005.
 # gte la PLACEHOLDER - tune tu baseline SELECT le hop le (quy tac N = max_baseline + 1, chot tren seed_1, ap nguyen sang seed_2).
 title: "[SC3-V3 base] 33205 SELECT tren HoSoBenhAn"

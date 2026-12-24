@@ -8,12 +8,10 @@
     2. Cuối ngày: đồng bộ incremental các bệnh án CẬP NHẬT TRONG NGÀY (báo cáo BHYT, SELECT có WHERE theo NgayCapNhat) + xuất XML BHYT hàng loạt qua \\SRV02\BenhAn$ (33205 SELECT cụm lớn + 5140/5145 cụm lớn).
     3. Truy vấn LDAP phòng ban hợp lệ, tần suất thấp (Event 1644 nền)
     4. Khởi động (CA KIỂM THỬ chủ động cho whitelist SC1-V4): truy vấn LDAP tìm tài khoản giữ SPN MSSQLSvc
-       của SQL service -> Event 1644 CÓ servicePrincipalName (thuộc tính nhạy cảm) từ danh tính SVC_HIS_Sync @ WS01
-       -> kỳ vọng KHỚP whitelist SC1-V4 (filter_his_identity_source) = True Negative. Mục đích: cho khối whitelist
-       có đầu vào kích hoạt. CHƯA chạy lại lab -> chờ số thực nghiệm, không khẳng định "đã chứng minh".
+       -> Event 1644 CÓ servicePrincipalName từ danh tính SVC_HIS_Sync @ WS01 -> kỳ vọng True Negative.
+       (Lập luận whitelist/Kerckhoffs + trạng thái "chờ số": docs/METHODOLOGY.md mục 6.)
 .NOTES
-    - Vé 4769 hợp lệ này là traffic để đo FP của SC2 và kiểm whitelist SC2-V4 (neo danh tính SVC_HIS_Sync + IP máy trạm HIS). Kerberoast từ cùng WS01 nhưng bằng tài khoản khác thì không
-      khớp whitelist -> tách hợp lệ/tấn công theo danh tính do KDC xác thực, không theo enc-type.
+    - Vé 4769 hợp lệ này là traffic để đo FP của SC2 và kiểm whitelist SC2-V4 (neo danh tính SVC_HIS_Sync + IP máy trạm HIS).
     - Phải chạy từ máy KHÁC SRV02. Chạy ngay trên SRV02 = loopback -> NTLM/shared memory, không có 4769.
     - Chu kỳ "cuối ngày" tạo nền SELECT hợp lệ CHẠY DƯỚI SVC_HIS_Sync -> SC3-V4 loại theo DANH TÍNH (principal = SVC_HIS_Sync), không phải theo có/không có WHERE
     - Seed cố định: số hồ sơ tra cứu, thứ tự, jitter đều phát từ seed -> tái lập được
@@ -49,13 +47,9 @@ function Invoke-HisQuery([string]$Query) {
     return $false
 }
 
-# 0. [KHOI DONG] CA KIEM THU CHU DONG cho whitelist SC1-V4: truy van LDAP tim tai khoan giu SPN MSSQLSvc cua
-#    SQL service (vd cong cu kiem ke/soat cau hinh HIS). Chay duoi SVC_HIS_Sync @ WS01 -> sinh 1644 CO
-#    servicePrincipalName (khop selection_sensitive) tu dung danh tinh+IP whitelist -> ky vong True Negative.
-#    MUC DICH: dua mot ban ghi 1644 nhay cam HOP LE vao de khoi whitelist filter_his_identity_source co dau vao
-#    kich hoat (khong con la nhanh khong bao gio chay). CHUA chay lai lab -> con la cho-cho so thuc nghiem; dung
-#    noi "da chung minh". LUU Y: client Kerberos thuong tu ghep SPN tu ten may roi xin ve, KHONG can LDAP tim SPN,
-#    nen day la ca kiem thu chu dinh dat vao, khong phai nghiep vu HIS dien hinh.
+# 0. [KHOI DONG] CA KIEM THU CHU DONG cho whitelist SC1-V4: truy van LDAP tim tai khoan giu SPN MSSQLSvc
+#    (chay duoi SVC_HIS_Sync @ WS01) -> 1644 CO servicePrincipalName tu dung danh tinh+IP -> ky vong True Negative.
+#    Day la ca kiem thu chu dinh dat vao (client Kerberos thuong tu ghep SPN, khong can LDAP) -> xem docs/METHODOLOGY.md muc 6.
 # PS gotcha: dung ${TargetServer} vi "$TargetServer:1433" se bi doc nhu bien co scope/drive -> rong.
 $spnSearcher = [adsisearcher]"(&(objectClass=user)(servicePrincipalName=MSSQLSvc/${TargetServer}:1433))"
 $spnSearcher.PageSize = 1

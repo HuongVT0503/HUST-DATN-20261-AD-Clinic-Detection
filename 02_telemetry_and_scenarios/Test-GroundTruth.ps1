@@ -40,7 +40,10 @@ if (-not $Expected) {
     $variantPhases = @($marks.Phase | Where-Object { $_ -like 'SC3-VARIANT*' } | Select-Object -Unique)
     if ($variantPhases.Count) { $Expected = $variantPhases }   # bien the SC3 "tat audit truoc": VARIANT_P2 + VARIANT_AUDITOFF
     elseif ($marks.Phase -like 'SC3-*') { $Expected = 'SC3-P2', 'SC3-P3', 'SC3-P4', 'SC3-P4C', 'SC3-P5' }
-    else { $Expected = 'SC1-1A', 'SC1-1B', 'SC2-2A', 'SC2-2B', 'SC2-2C', 'SC2-2D' }
+    # SC2-2C chi chay o lan danh gia (seed_2), KHONG chay o seed_1 (xem AWS_..GUIDE §7.2) -> KHONG dua vao
+    # danh sach bat buoc mac dinh, neu khong seed_1 se bao thieu pha. Neu co mat (seed_2) van duoc kiem span/gap.
+    # Lan seed_2: truyen -Expected SC1-1A SC1-1B SC2-2A SC2-2B SC2-2C SC2-2D de kiem ca 2C.
+    else { $Expected = 'SC1-1A', 'SC1-1B', 'SC2-2A', 'SC2-2B', 'SC2-2D' }
 }
 
 $errors = @(); $warnings = @(); $spans = @()

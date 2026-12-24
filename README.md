@@ -102,7 +102,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 │   ├── ad_identity_200_users/                # Danh sách CSV & script khởi tạo 200 nhân sự y tế + Service Accounts
 │   ├── his_mssql_database/                   # Schema CSDL bệnh án, SMB Share và cấu hình SQL Audit (Event 33205)
 │   ├── business_noise_generators/            # Script PowerShell giả lập giao ca trực & đồng bộ XML BHYT định kỳ
-│   └── log_anonymizer/                       # Script Python ẩn danh hóa dữ liệu nhạy cảm trước khi nạp SIEM
+│   └── log_anonymizer/                       # Script Python GIẢ danh hóa file log/dataset TRƯỚC KHI CÔNG KHAI (không phải đường nạp SIEM)
 │
 ├── 02_telemetry_and_scenarios/               # [PHẦN 2] Cấu hình thu thập Log & 3 kịch bản kiểm thử lẩn tránh
 │   ├── telemetry_configs/                    # Cấu hình Sysmon, Registry bật LDAP 1644 và Winlogbeat replay
@@ -146,7 +146,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 ### tạo Bộ Script Sinh Nhiễu Nghiệp vụ Phòng khám (Phần 1B)
 - [x] `Invoke-DoctorShiftChange_4624_4625.ps1` mô phỏng y bác sĩ đăng nhập/đăng xuất vào giờ giao ca (7h, 12h, 17h) kèm tỷ lệ 5% gõ sai mật khẩu.
 - [x] `Invoke-HISXmlSync_QD130_QD4750.ps1` mô phỏng tk dịch vụ truy vấn CSDL và trích xuất tệp XML BHYT 5 phút/lần qua SMB Share `\\SRV02\BenhAn$`.
-- [x] `anonymize_sensitive_emr_logs.py` để băm/GIẢ danh hóa (pseudonymization, không phải ẩn danh thật) trường thông tin nhạy cảm của bệnh nhân trong log trước khi đưa vào SIEM.
+- [x] `anonymize_sensitive_emr_logs.py` để băm/GIẢ danh hóa (pseudonymization, không phải ẩn danh thật) trường thông tin nhạy cảm trong **file log/dataset TRƯỚC KHI CÔNG KHAI** (vd `ground_truth_sql.log`). Đây là 1 trong **2 làn khử nhận dạng tách bạch**: (a) đường nạp ELK dùng Ingest Pipeline `emr-anonymize-postingest` (redact định danh trực tiếp ngay trong index — xem REPLAY_RUNBOOK mục 4.2); (b) script Python này có `REGEX_CLINICAL` che giá trị lâm sàng ở dạng `Cột='...'` trong câu lệnh (không che được đầu ra dạng bảng của SELECT trong `.log` — nên dataset phát hành chỉ gồm `ground_truth_sql.csv` đã tách kết quả). KHÔNG nằm trên đường nạp SIEM.
 
 ### 3 kịch bản tấn công lẩn tránh & cấu hình Telemetry (Phần 2)
 - [x] Cấu hình `Enable-LDAP-1644-Diagnostics.reg` trên Domain Controller và `sysmon_clinic_config.xml` trên máy chủ HIS.
@@ -160,7 +160,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 
 ### tự động hóa đo lường & vẽ biểu đồ (Phần 3B)
 - [x] Hoàn thiện `calculate_confusion_matrix.py` tự động đọc dữ liệu từ `alerts_exported_csv/` và xuất bảng thống kê TP, FP, Precision, Detection Rate.
-- [ ] Chạy script `plot_precision_recall_tradeoff.py` (sử dụng `matplotlib` và `seaborn`) để xuất biểu đồ so sánh sự sụt giảm cảnh báo giả từ V2 xuống V4 lưu vào `04_evaluation_and_datasets/figures/`.
+- [ ] Chạy script `plot_precision_recall_tradeoff.py` (dùng `matplotlib`) để xuất biểu đồ so sánh sự sụt giảm cảnh báo giả từ V2 xuống V4 lưu vào `04_evaluation_and_datasets/figures/`.
 - [x] `Clinic_IT_Morning_Review_Playbook.md` hướng dẫn quy trình tune rule, kiểm tra cảnh báo cho nhân viên IT phòng khám.
 
 ###  demo
@@ -176,7 +176,7 @@ Quy trình thực nghiệm tách pha thu thập dữ liệu và pha phân tích:
    ```bash
    cd ~/HUST-DATN-20261-AD-Clinic-Detection
    python3 -m venv .venv && source .venv/bin/activate
-   pip install pandas matplotlib seaborn
+   pip install pandas matplotlib
    python3 04_evaluation_and_datasets/notebooks_and_scripts/plot_precision_recall_tradeoff.py
    ```
 2. **Khi bật Elastic Stack (SIEM) trên WSL2 để nạp file `.evtx` và demo luật V1–V4:**

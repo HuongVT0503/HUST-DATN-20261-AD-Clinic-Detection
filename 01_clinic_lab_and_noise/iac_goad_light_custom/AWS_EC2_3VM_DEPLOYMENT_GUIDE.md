@@ -220,16 +220,22 @@ Start-Sleep 15
 > Pha 2D (sweep) cần các SPN đã được tạo ở Phần AD (`Import-ClinicADUsers.ps1` tự tạo 4 tài khoản dịch vụ có SPN); không cần bước thủ công.
 
 ### 7.3 Kịch bản 3 (SRV02: P2 leo quyền, rồi P3->P4->P5)
-PHẢI chạy trong phiên của chính `CLINIC\SVC_HIS_Database`, nếu không mọi 33205 sẽ bị gán cho `Administrator` (sai thủ phạm, biến TP thành FP). `runas /netonly` KHÔNG đổi token cục bộ nên không dùng được; phải mở phiên đầy đủ:
+PHẢI chạy trong phiên của chính `CLINIC\SVC_HIS_Database`, nếu không mọi 33205 sẽ bị gán cho `Administrator` (sai thủ phạm, biến TP thành FP). `runas /netonly` KHÔNG đổi token cục bộ nên không dùng được; phải mở phiên đầy đủ **VÀ nâng quyền (UAC)**.
+
+**Tiền đề (làm 1 lần trên SRV02, UAC mặc định BẬT trên Windows Server 2022):**
+- `SVC_HIS_Database` phải nằm trong nhóm `Administrators` cục bộ của SRV02. `runas /user:...` chỉ cấp token **medium integrity (CHƯA nâng quyền)** vì tài khoản này không phải `Administrator` built-in; nếu không nâng quyền thì `net stop/start MSSQLSERVER` (System error 5), ghi `C:\ground_truth_sql.log`, single-user `BUILTIN\Administrators`, và `wevtutil cl` đều **Access denied**. Nhóm Administrators đã có sẵn "Allow log on locally" (KHÔNG phải "Log on as a batch job").
+- Mở quyền ghi ground truth cho phiên này (như §7.0 làm với `ground_truth.csv`): `New-Item C:\ground_truth_sql.log -Force; icacls C:\ground_truth_sql.log /grant "CLINIC\SVC_HIS_Database:(M)"` (và tương tự `C:\ground_truth_variant.log`).
 ```powershell
-# Mở phiên local của SVC_HIS_Database (cần quyền "Log on as a batch job"/"Allow log on locally" cho tài khoản này
-# trên SRV02: secpol.msc -> Local Policies -> User Rights Assignment). Mật khẩu: xem Import-ClinicADUsers.ps1.
+# B1: mở phiên local của SVC_HIS_Database. Mật khẩu: xem Import-ClinicADUsers.ps1.
 runas /user:CLINIC\SVC_HIS_Database "powershell -NoExit -ExecutionPolicy Bypass"
-# Trong cửa sổ mới (whoami phải ra clinic\svc_his_database) chạy tiếp các lệnh dưới:
+# B2: TRONG cửa sổ đó (token medium), NÂNG QUYỀN nhưng GIỮ danh tính SVC_HIS_Database:
+Start-Process powershell -Verb RunAs -ArgumentList '-NoExit','-ExecutionPolicy','Bypass'
+# B3: ở cửa sổ ĐÃ NÂNG QUYỀN (whoami = clinic\svc_his_database; whoami /groups có 'Mandatory Label\High')
+#     mới chạy tiếp các lệnh dưới.
 # P2 (quyền local-admin của SVC_HIS_Database). Ghi mốc P2 (UTC), thiếu thì role-change bị gán nhầm thành FP:
 function Moc($n) { $n, "", (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss.fffffff') | Out-File C:\ground_truth_sql.log -Append }
 Moc P2_BatDau
-net stop MSSQLSERVER ; net start MSSQLSERVER /m
+net stop MSSQLSERVER ; net start MSSQLSERVER /mSQLCMD    # /mSQLCMD: chỉ cho sqlcmd chiếm kết nối single-user duy nhất
 sqlcmd -S localhost -E -C -Q "ALTER SERVER ROLE sysadmin ADD MEMBER [CLINIC\SVC_HIS_Database];"
 net stop MSSQLSERVER ; net start MSSQLSERVER
 Moc P2_KetThuc
@@ -237,7 +243,6 @@ Start-Sleep 15
 # P3 -> P4 -> P5 (đọc/xóa khi audit CÒN ON; tắt audit CUỐI):
 cd ...\scenario_03_his_db_tampering
 sqlcmd -S SRV02.clinic.local -E -C -i .\enable_xp_cmdshell_15457.sql       | Tee-Object C:\ground_truth_sql.log -Append
-Start-Sleep 15
 Start-Sleep -Seconds 90   # tach cua so P4C khoi pha truoc (pad 5s + cua so 1 phut cua V3)
 sqlcmd -S SRV02.clinic.local -E -C -i .\variant_scripted_rowbyrow_exfil_P4C.sql | Tee-Object C:\ground_truth_sql.log -Append   # P4C (lan tranh): trich xuat LAP tung ho so - chay TRUOC abuse_svc de con du ho so
 Start-Sleep -Seconds 90   # tach P4C khoi P4 (abuse_svc) de cac nhan khong dinh nhau
@@ -248,9 +253,9 @@ sqlcmd -S SRV02.clinic.local -E -C -i .\disable_sql_audit_33205.sql        | Tee
 ```
 Biến thể SC3 (chỉ lần thu đánh giá, thứ tự KHÁC: tắt audit TRƯỚC rồi mới đọc/xóa, để chứng minh lệnh tắt audit tự sinh 33205 CRITICAL). Chạy trên 1 bản dataset riêng vì sau khi tắt audit sẽ không còn 33205 cho các bước sau. Làm SAU khi đã xuất `.evtx` ở §8; nạp lại dữ liệu + bật lại audit (§7.4, phần SRV02) rồi mới chạy. **Lưu ý quyền:** §7.4 đã DROP `SVC_HIS_Database` khỏi sysadmin, nên biến thể PHẢI leo thang lại qua single-user mode (như P2 §7.3), chạy dưới chính `CLINIC\SVC_HIS_Database` — nếu chạy bằng Administrator thì sai thủ phạm, còn chạy bằng `SVC_HIS_Database` ở chế độ thường thì bị từ chối `ALTER SERVER ROLE/AUDIT`.
 ```powershell
-# Trong cua so PowerShell cua SVC_HIS_Database (runas /user:CLINIC\SVC_HIS_Database ...; whoami ra clinic\svc_his_database):
+# Trong cua so PowerShell cua SVC_HIS_Database ĐÃ NÂNG QUYỀN (như §7.3 B1->B3; whoami ra clinic\svc_his_database, High integrity):
 wevtutil cl Application      # đã xuất file chính ở §8 rồi mới xóa; không xóa thì sự kiện bị đếm 2 lần
-net stop MSSQLSERVER ; net start MSSQLSERVER /m    # single-user: local admin = sysadmin tam thoi (file tu them minh vao sysadmin vinh vien)
+net stop MSSQLSERVER ; net start MSSQLSERVER /mSQLCMD    # single-user (chi sqlcmd): local admin = sysadmin tam thoi (file tu them minh vao sysadmin vinh vien)
 sqlcmd -S localhost -E -C -i .\variant_disable_audit_first.sql | Tee-Object C:\ground_truth_variant.log -Append
 net stop MSSQLSERVER ; net start MSSQLSERVER       # tro lai multi-user
 wevtutil epl Application "C:\evtx\srv02_application_variant_audit_first.evtx"
@@ -360,7 +365,7 @@ Kỳ vọng: `SELECT -> SL`, `UPDATE -> UP`, `DELETE -> DL` (SL đã dùng ở S
 ---
 
 ## 9. Hủy hạ tầng
-Xác nhận đủ 9 `.evtx` (gồm `ws01_powershell_4104.evtx`) + 2 ground truth đọc được, rồi EC2 -> chọn 3 máy -> Instance state -> **Terminate**.
+Xác nhận đủ 9 `.evtx` (gồm `ws01_powershell_4104.evtx`) + 2 ground truth (`ground_truth.csv`, `ground_truth_sql.log`) đọc được. **LẦN THU ĐÁNH GIÁ (có biến thể SC3):** thêm tệp thứ 10 `srv02_application_variant_audit_first.evtx` + ground truth thứ 3 `ground_truth_variant.log` — PHẢI copy cả 2 cái này ra ngoài (và chạy `Test-GroundTruth.ps1 -Path C:\ground_truth_variant.log -Expected SC3-VAR-P2 SC3-VAR-AUDITOFF`) TRƯỚC khi Terminate, nếu không mất dữ liệu biến thể. Xong mới EC2 -> chọn 3 máy -> Instance state -> **Terminate**.
 
 ---
 
@@ -381,5 +386,6 @@ Xem `04_evaluation_and_datasets/REPLAY_RUNBOOK.md` (bật ELK, nạp `.evtx`, ch
 | 5140/5145 | Security | SRV02 | Truy cập SMB BenhAn$ (lẻ + xuất XML hàng loạt cuối ngày) |
 | 15457 | Application | SRV02 | SC3-P3 (xp_cmdshell) |
 | 33205 | Application | SRV02 | SC3 (role-change, SELECT/DELETE, tắt audit) + nền backup + đọc hàng loạt hợp lệ |
+| 4104 | Microsoft-Windows-PowerShell/Operational | WS01 | EP-PS-4104 (recon/kerberoast qua PowerShell ScriptBlock, bổ trợ SC1/SC2) -> tệp `ws01_powershell_4104.evtx` |
 
 Dòng nào không có `.evtx` tương ứng ở §8 -> xuất thiếu.

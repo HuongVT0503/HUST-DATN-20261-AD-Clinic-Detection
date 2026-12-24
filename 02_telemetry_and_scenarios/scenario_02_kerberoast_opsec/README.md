@@ -5,12 +5,13 @@
 | `attack_rc4_downgrade_0x17.ps1` | 2A: ép vé RC4 0x17 (dễ crack) | 4769, etype 0x17 | **Rubeus.exe** (ngoài) | V1 bắt |
 | `evasion_aes256_opsec_0x12.ps1` | 2B: xin vé AES256 0x12 | 4769, etype 0x12 | Không (native .NET) | V1 bỏ lọt, V2/V4 bắt |
 | `variant_lowslow_single_ticket_0x12.ps1` | 2C: chờ ≥ 60 giây sau 2B, `klist purge`, rồi xin đúng 1 vé 0x12 | 4769, etype 0x12 | Không (native .NET) | V2/V4 bắt; V3 không nhắm kiểu 1-vé |
-| `attack_kerberoast_sweep_multi_spn.ps1` | 2D: quét NHIỀU SPN (SVC_PACS/LIS/HIS_Report/Backup_SQL/HIS_Database), 1 client xin vé cho tất cả | nhiều 4769 cùng TargetUserName, ServiceName khác nhau | Không (native .NET) | **V3 bắt** (value_count ≥ N SPN riêng biệt/client); V1/V4 nhắm kiểu 1-vé |
+| `attack_kerberoast_sweep_multi_spn.ps1` | 2D: quét NHIỀU SPN (SVC_PACS/LIS/HIS_Report/Backup_SQL/HIS_Database), 1 client xin vé cho tất cả | nhiều 4769 cùng TargetUserName, ServiceName khác nhau | Không (native .NET) | V2/V4 bắt (V4 whitelist cả 5 SPN đã biết); **V3 bắt theo TẦN SUẤT** (value_count ≥ N SPN riêng biệt/client) |
+
+> **Vai trò riêng của SC2-V3 (sau khi V4 mở rộng canh cả 5 SPN):** V4 bắt kerberoast theo NGỮ CẢNH danh sách 5 service-SPN đã biết nên bắt được 2A–2D; vì vậy trên tập này V3 KHÔNG thêm pha so với V4. Giá trị của V3 là ở **chiều khác, không trùng V4**: phát hiện theo **TẦN SUẤT/số SPN riêng biệt một client xin trong cửa sổ** → bắt được sweep nhắm cả **SPN LẠ, NGOÀI danh sách 5 cái** (vd tài khoản dịch vụ mới thêm mà whitelist V4 chưa liệt kê). Đây là lập luận "phòng thủ đa tầng V3 song song V4" trong Playbook, không phải V3 thừa.
 
 > 2B và 2C xin vé cho cùng một SPN. Nếu không xóa cache vé (`klist purge`) trước khi xin, Windows trả lại vé cũ, không gửi TGS-REQ lên KDC nên DC01 không có Event 4769 mới.
 
-> **Nền hợp lệ đa-SPN (cho SC2-V3):** nhiễu `Invoke-MonitoringHealthCheck_4769.ps1` chạy dưới `SVC_Monitoring` xin vé cho **2** SQL instance mỗi chu kỳ. Nhờ đó baseline có 1 client hợp lệ chạm 2 SPN riêng biệt → `--threshold auto` ở seed_1 ra N = 3 (= 2 + 1). Đây là nền, KHÔNG ghi ground truth.
-> Lưu ý: FP = 0 trên chính nền seed_1 là hiển nhiên (N = max nền + 1), không chứng minh gì; chỉ seed_2 (dùng N của seed_1) mới cho thấy ngưỡng tách client-2-SPN hợp lệ khỏi sweep ≥4 SPN. Các con số 2/≥4 SPN là lựa chọn thiết kế của lab.
+> **Nền hợp lệ đa-SPN (cho SC2-V3):** nhiễu `Invoke-MonitoringHealthCheck_4769.ps1` (SVC_Monitoring) xin vé cho các SQL instance mỗi chu kỳ → baseline có client hợp lệ chạm nhiều SPN riêng biệt, `--threshold auto` ở seed_1 ra N = max nền + 1. Đây là nền, KHÔNG ghi ground truth. Lập luận đầy đủ về N, FP=0 trên seed_1, `-Seed`/value_count và baseline pre-attack: xem `docs/METHODOLOGY.md` §4–§5 (không lặp lại ở đây).
 
 ## Vì sao pha 2A cần Rubeus còn 2B thì không
 

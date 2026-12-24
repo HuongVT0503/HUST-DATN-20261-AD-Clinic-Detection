@@ -7,8 +7,10 @@
     - Lịch ca sáng/chiều/đêm, số nhân sự mỗi ca KHÁC nhau, đổi theo tuần (xoay người trực). Ca đêm kíp trực mỏng
     - Jitter ngẫu nhiên CÓ SEED: cùng seed cho ra cùng dữ liệu (tái lập được cho replay tất định)
     - Sự cố vận hành ngẫu nhiên (tùy chọn -IncidentLockout): 1 nhân viên dùng mật khẩu CŨ đã đổi
-      (máy cache sai) -> gõ sai liên tiếp sinh nhiều 4625 rồi 4740 (khóa tài khoản). Mô phỏng sự cố nhân sự thật ngoài giờ. 
+      (máy cache sai) -> gõ sai liên tiếp sinh nhiều 4625 rồi 4740 (khóa tài khoản). Mô phỏng sự cố nhân sự thật ngoài giờ.
       Lưu ý: 4625/4740 KHÔNG đụng luật SC1/SC2/SC3 (các luật key theo 1644/4769/33205) -> nhiễu NỀN tăng tính thực, không phải nguồn FP
+    - NHIỄU SMB phụ: mỗi lần đăng nhập THÀNH CÔNG, script `net use \\SRV02\BenhAn$` rồi gỡ ngay -> sinh thêm
+      Event 5140/5145 (truy cập share) trên SRV02. Đây là nền hợp lệ cho SC3-V2 (luật SMB ShareName), KHÔNG chỉ 4624/4625.
 .NOTES
     CƠ SỞ HỌC THUẬT (chi tiết: docs/academic_references/Noise_Generation_GHOSTS_Methodology.md):
     - GHOSTS Framework, Updyke et al., CMU/SEI-2018-TR-005 (2018). github.com/cmu-sei/GHOSTS

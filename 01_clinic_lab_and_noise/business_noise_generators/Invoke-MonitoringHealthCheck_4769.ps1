@@ -36,10 +36,8 @@ param(
 $ErrorActionPreference = "SilentlyContinue"
 Add-Type -AssemblyName System.IdentityModel
 
-# -Seed: seed_1 va seed_2 sinh REALIZATION khac nhau (so chu ky, nhip, so instance kiem moi chu ky) tu cung tien trinh nen.
-#   Nho the N tune o seed_1 duoc KIEM TRA tren mot lan rut doc lap (seed_2), khong phai chay lai cung hang so 2<3<4.
-#   TRAN so SPN rieng biet cua nen = so SQL instance monitoring kiem (tham so CAU TRUC cua lab); -Seed bien thien
-#   realization DUOI tran do: moi chu ky kiem 1 hoac 2 instance (ngau nhien theo seed), thu tu va nhip cung doi.
+# -Seed: seed_1/seed_2 sinh realization khac nhau (so chu ky, nhip, so instance kiem) -> N tune o seed_1 duoc kiem
+#   tren lan rut doc lap seed_2. Tran so SPN rieng biet = so SQL instance monitoring kiem (tham so cau truc lab).
 $rng = [System.Random]::new($Seed)
 $Cycles = $Cycles + $rng.Next(0, 2)       # +0 hoac +1 chu ky tuy seed
 

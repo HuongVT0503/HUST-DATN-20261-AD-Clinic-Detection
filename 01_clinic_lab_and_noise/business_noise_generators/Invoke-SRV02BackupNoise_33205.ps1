@@ -21,12 +21,13 @@ param(
     [string]$Database     = "HIS_ClinicDB",
     [string]$BackupDir    = "C:\SQLBackup",
     [switch]$WithIncident,                     # bat: 1 lan backup loi roi chay lai
-    [int]$Seed = 1                             # seed_1 (hieu chinh) vs seed_2 (danh gia) -> REALIZATION KHAC NHAU
+    [int]$Seed = 1                             # seed_1 vs seed_2 -> so backup phu khac nhau (bien thien nen 33205 chung)
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-# -Seed: so lan backup phu + nhip doi theo seed -> nen 33205 cua SC3-V3 la LAN RUT DOC LAP giua seed_1/seed_2,
-#   de nguong N tune o seed_1 duoc kiem tra tren realization khac o seed_2 (khong phai chay lai cung hang so).
+# -Seed bien thien so lan backup phu -> nen 33205 BACKUP (base-rate) khac nhau giua seed_1/seed_2.
+# 33205 do BACKUP thuoc BACKUP_RESTORE_GROUP (khong phai action_id='SL' tren HoSoBenhAn) nen KHONG la dau vao SC3-V3;
+#   y nghia: tao nen 33205 lon minh hoa base-rate fallacy. Chi tiet base-rate: docs/METHODOLOGY.md.
 $rng = [System.Random]::new($Seed)
 $ExtraBackups = $rng.Next(0, 3)               # 0..2 backup ad-hoc them (vd backup log/phan vung) tuy seed
 Write-Host "[*] Mo phong backup CSDL benh an dem (33205 BACKUP_RESTORE), Seed=$Seed, +$ExtraBackups backup phu..." -ForegroundColor Cyan

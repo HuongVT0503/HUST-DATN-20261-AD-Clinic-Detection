@@ -30,17 +30,10 @@ detection:
     SubjectUserName: 'SVC_HIS_Sync'
     IpAddress: '172.31.10.30'     # WS01 - ghim IP tinh, xem AWS_EC2_3VM_DEPLOYMENT_GUIDE.md muc 1.2
   condition: selection_1644 and selection_sensitive and not filter_his_identity_source
-# GIOI HAN: trong lab nay, don bay tang Precision cua SC1-V4 so voi V2 la BO LOC THUOC TINH NHAY CAM
-# (chi 1644 chua servicePrincipalName/adminCount), loai bo hang loat 1644 lanh tinh (department=, objectClass=...).
-# Khoi whitelist 'filter_his_identity_source' co 1 CA KIEM THU CHU DONG de no co dau vao kich hoat (khong con
-# la nhanh khong bao gio chay): Invoke-HISXmlSync_QD130_QD4750.ps1 (chay duoi SVC_HIS_Sync @ WS01) truy van LDAP
-# tim tai khoan giu SPN MSSQLSvc luc khoi dong -> sinh 1644 CO servicePrincipalName tu dung danh tinh+IP whitelist
-# -> ky vong True Negative. CHUA chay lai lab -> con cho-cho so thuc nghiem (so 1644 co servicePrincipalName tu
-# SVC_HIS_Sync + 172.31.10.30); KHONG khang dinh "da chung minh". Doi lap: 1644 nhay cam tu IT_Admin
-# (Invoke-ITAdminActivity) nam NGOAI whitelist -> van canh bao (FP co chu dich, xem falsepositives + UC02). Y tuong
-# thiet ke: V4 tach theo DANH TINH do KDC/LDAP xac thuc (Kerckhoffs) - ke tan cong biet luat van khong mang duoc
-# danh tinh SVC_HIS_Sync tu WS01. (Luu y: client Kerberos thuong tu ghep SPN tu ten may, khong can LDAP tim SPN ->
-# ca kiem thu nay la chu dinh dat vao, khong phai nghiep vu HIS dien hinh.)
+# Don bay tang Precision so voi V2 = bo loc thuoc tinh nhay cam (loai 1644 lanh tinh department=/objectClass=...).
+# Whitelist co 1 CA KIEM THU CHU DONG: Invoke-HISXmlSync (SVC_HIS_Sync @ WS01) sinh 1644 CO servicePrincipalName
+# tu dung danh tinh+IP -> ky vong True Negative; doi lap IT_Admin ngoai whitelist -> van bao (FP chu dich, UC02).
+# CHUA chay lab -> cho so thuc nghiem, KHONG khang dinh "da chung minh". Lap luan Kerckhoffs + ca kiem thu: docs/METHODOLOGY.md muc 6.
 level: high
 tags:
   - attack.discovery

@@ -1,6 +1,7 @@
 title: "[SC2-V1] Phat hien Kerberoasting mac dinh qua ma hoa RC4-HMAC (0x17)"
 id: 11111111-0002-4001-a001-000000000002
 status: stable   # ban goc SigmaHQ la status: test, nang len do boi canh HIS
+license: "DRL-1.1"   # ke thua tu SigmaHQ (Detection Rule License 1.1)
 description: >
   V1 (out-of-the-box), ke thua tu SigmaHQ win_security_susp_rc4_kerberos.yml
   (id goc 496a0e47-0a33-4dca-b009-9e6ca3591f39). Bat Event ID 4769 co

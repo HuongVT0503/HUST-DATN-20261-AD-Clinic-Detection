@@ -2,11 +2,11 @@ title: "[SC3-V4] Thao tung CSDL benh an - chot chan critical (TT13)"
 id: 11111111-0003-4004-a004-000000000025
 status: experimental
 description: >
-  V4 (toi uu ngu canh + phap ly) cho Kich ban 3. Chot chan CRITICAL,
-  khong whitelist cho ai: doi quyen, tat audit, DELETE/DROP/TRUNCATE, go chu ky so (DaKySoTT13 = 0), bat xp_cmdshell.
-  Them nhanh DOC RONG benh an NEO THEO DANH TINH: SELECT tren HoSoBenhAn tu principal KHAC SVC_HIS_Sync va KHONG phai mau tra cuu 1 ho so (MaBenhAn = 'BA...') => nghi doc trom.
-  KHONG dua vao viec co/khong chu WHERE (kiem tra co WHERE se bi WHERE 1=1 qua mat). Nho the, WHERE 1=1 / LIKE '%' tu tai khoan KHAC SVC_HIS_Sync VAN BI BAT (khong khop mau 1 ho so). Ky thuat trich xuat LAP tung ho so (moi cau MaBenhAn = 'BA...') khop mau tra cuu le nen V4 bo qua -> de SC3-V3 (nguong tan suat) bat.
-  GIOI HAN TRUNG THUC: DML (xoa/go ky so/doc rong) nay neo theo action_id co cau truc nen KHONG ne duoc bang bien the cu phap (bo FROM, them khoang trang). Be mat ne con lai: (a) nhanh exfil doc rong van bi ne bang chen 'MaBenhAn = 'BA...' OR 1=1' hoac 'MaBenhAn >= 'BA'' (co dau '=' nen khop mau tra cuu le); (b) nhom su kien server-level (role/audit) khop token statement_lc, be mat ne nho hon DML; (c) neu ke tan cong chiem chinh SVC_HIS_Sync thi lot neo danh tinh -> can lop bat thuong khoi luong theo tai khoan (xem Playbook / muc Giới hạn). Chi tiet: docs/PROVENANCE_detection_rules.md.
+  V4 (toi uu ngu canh + phap ly) cho Kich ban 3. Chot chan CRITICAL, khong whitelist cho ai: doi quyen, tat audit,
+  DELETE/DROP/TRUNCATE, go chu ky so (DaKySoTT13=0), bat xp_cmdshell. Them nhanh DOC RONG benh an NEO THEO DANH TINH:
+  SELECT tren HoSoBenhAn tu principal KHAC SVC_HIS_Sync va KHONG phai mau tra cuu 1 ho so (MaBenhAn='BA...') => nghi doc trom
+  (neo action_id, khong dua vao co/khong chu WHERE -> WHERE 1=1 / LIKE '%' van bi bat; trich xuat lap tung ho so khop mau le -> de SC3-V3 tan suat bat).
+  Be mat ne con lai + gia dinh "attacker chiem SVC_HIS_Sync": xem docs/METHODOLOGY.md muc 9 (Threat Model). Provenance: docs/PROVENANCE_detection_rules.md.
 author: "Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://learn.microsoft.com/en-us/sql/relational-databases/security/auditing/sql-server-audit-records
@@ -49,12 +49,14 @@ detection:
     statement_lc|contains|all:
       - 'server'
       - 'audit'
+      - 'state'              # them 'state' de token 'off' khong khop nham 'office'/'offset' (phai di cung STATE)
       - 'off'
   grp_auditoff_dbspec:       # tat AUDIT SPECIFICATION (server/database) - vd ALTER DATABASE AUDIT SPECIFICATION [...] WITH (STATE=OFF):
     EventID: 33205           #   tat rieng spec dang ghi 33205 cho bang benh an se mat dau doc/xoa ma KHONG dung 'server audit' -> bit lo nay
     statement_lc|contains|all:
       - 'audit'
       - 'specification'
+      - 'state'
       - 'off'
   grp_auditdrop:             # xoa han audit
     EventID: 33205

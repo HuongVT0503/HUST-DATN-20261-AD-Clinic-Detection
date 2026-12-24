@@ -40,7 +40,7 @@ Mọi cơ sở khám chữa bệnh có hợp đồng BHYT phải trích xuất d
 
 ## 4. Nguyên tắc tách nhiễu và tấn công ở luật V4
 
-Script `Invoke-HISXmlSync_QD130_QD4750.ps1` thể hiện chu kỳ cổng tự động xuất và đồng bộ dữ liệu: chạy định kỳ ở máy trạm `WS01` dưới quyền tài khoản dịch vụ, xác thực Kerberos AES256 (0x12) qua mạng, chạy SELECT các bản ghi mới trên `SRV02`, tạo tệp cấu trúc thẻ chuẩn rồi lưu vào `\\SRV02\BenhAn$`. Dữ liệu nhạy cảm trong kiểm thử đều là dữ liệu giả lập và được băm ẩn danh qua `anonymize_sensitive_emr_logs.py` trước khi vào ELK.
+Script `Invoke-HISXmlSync_QD130_QD4750.ps1` thể hiện chu kỳ cổng tự động xuất và đồng bộ dữ liệu: chạy định kỳ ở máy trạm `WS01` dưới quyền tài khoản dịch vụ, xác thực Kerberos AES256 (0x12) qua mạng, chạy SELECT các bản ghi mới trên `SRV02`, tạo tệp cấu trúc thẻ chuẩn rồi lưu vào `\\SRV02\BenhAn$`. Dữ liệu nhạy cảm trong kiểm thử đều là dữ liệu giả lập. Khử nhận dạng theo 2 làn: đường nạp ELK dùng Ingest Pipeline redact định danh trực tiếp; `anonymize_sensitive_emr_logs.py` (giả danh hóa) dùng cho file log/dataset TRƯỚC KHI CÔNG KHAI — không nằm trên đường nạp ELK.
 
 Luật V4 dùng phễu hai lớp:
 
@@ -53,6 +53,8 @@ Lưu ý: các con số tỷ lệ giảm cảnh báo sẽ điền sau khi replay.
 
 - Quyết định 130/QĐ-BYT (TVPL): https://thuvienphapluat.vn/van-ban/the-thao-y-te/Quyet-dinh-130-QD-BYT-2023-chuan-dinh-dang-du-lieu-dau-ra-phuc-vu-quan-ly-chi-phi-kham-chua-benh-553072.aspx
 - Quyết định 130 bản PDF (LuatVietnam): https://luatvietnam.vn/y-te/quyet-dinh-130-qd-byt-241607-d1.html
+- Quyết định 3176/QĐ-BYT (sửa đổi 4750, LuatVietnam): https://luatvietnam.vn/y-te/quyet-dinh-3176-qd-byt-2024-sua-doi-quyet-dinh-4750-qd-byt-sua-doi-quy-dinh-chuan-du-lieu-dau-ra-370146-d1.html
+- Quyết định 1931/QĐ-BYT (sửa đổi 3176, LuatVietnam): https://luatvietnam.vn/y-te/quyet-dinh-1931-qd-byt-2026-sua-doi-bo-sung-quy-dinh-chuan-du-lieu-kham-chua-benh-452619-d1.html
 
 ## 6. Trích dẫn chuẩn IEEE
 
@@ -60,4 +62,5 @@ Lưu ý: các con số tỷ lệ giảm cảnh báo sẽ điền sau khi replay.
 [1] Bộ Y tế, "Quyết định quy định chuẩn và định dạng dữ liệu đầu ra phục vụ việc quản lý, giám định, thanh toán chi phí khám bệnh, chữa bệnh và giải quyết các chế độ liên quan," Quyết định số 130/QĐ-BYT, Hà Nội, Việt Nam, ngày 18/01/2023.
 [2] Bộ Y tế, "Quyết định sửa đổi, bổ sung một số điều của Quyết định số 130/QĐ-BYT," Quyết định số 4750/QĐ-BYT, Hà Nội, Việt Nam, ngày 29/12/2023.
 [3] Bộ Y tế, "Quyết định sửa đổi, bổ sung Quyết định số 4750/QĐ-BYT," Quyết định số 3176/QĐ-BYT, Hà Nội, Việt Nam, ngày 29/12/2024.
+[4] Bộ Y tế, "Quyết định sửa đổi, bổ sung quy định chuẩn dữ liệu khám chữa bệnh (sửa đổi Quyết định số 3176/QĐ-BYT)," Quyết định số 1931/QĐ-BYT, Hà Nội, Việt Nam, ngày 29/06/2026.
 ```

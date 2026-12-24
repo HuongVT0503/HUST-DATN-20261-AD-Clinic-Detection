@@ -13,7 +13,7 @@
         "replacement": "<CCCD_REDACTED>",
         "ignore_missing": true,
         "if": "ctx.event?.code == '33205'",
-        "description": "Che so CCCD 12 chu so trong message, CHI event 33205 (SQL audit). Khong duoc chay tren moi event: 4624/4625 co Logon GUID toan so 0 (vd 00000000-0000-0000-0000-000000000000) tinh co khop dung pattern 12 chu so bat dau '0' -> redact nham hang nghin dong, da gap thuc te (3283 doc) khi chua co dieu kien nay."
+        "description": "Che so CCCD 12 chu so trong message, CHI event 33205 (SQL audit). Khong duoc chay tren moi event: 4624/4625 co Logon GUID toan so 0 (vd 00000000-0000-0000-0000-000000000000) tinh co khop dung pattern 12 chu so bat dau '0' -> co the redact nham hang nghin dong neu khong co dieu kien nay."
       }
     },
     {

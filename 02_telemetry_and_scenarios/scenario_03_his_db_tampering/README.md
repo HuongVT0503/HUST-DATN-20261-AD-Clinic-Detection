@@ -36,23 +36,20 @@ Vấn đề cốt lõi: `SVC_HIS_Database` chỉ có `db_datareader/writer` + DE
   https://learn.microsoft.com/en-us/sql/database-engine/configure-windows/connect-to-sql-server-when-system-administrators-are-locked-out
 
 
-## Pha P2 (leo thang) - cac buoc thuc hien that (chay tren SRV02, bang quyen local admin cua SVC_HIS_Database)
+### 3.1. Các bước thực hiện thật (chạy trên SRV02, bằng quyền local admin của SVC_HIS_Database)
 
-Tien de: da crack duoc mat khau SVC_HIS_Database o Kich ban 2. Vi tai khoan nay nam trong nhom local Administrators cua SRV02 (set o 04_SRV02_Stage2), nen co the dua SQL ve single-user mode.
+Tiền đề: đã crack được mật khẩu `SVC_HIS_Database` ở Kịch bản 2. Vì tài khoản này nằm trong nhóm local Administrators của SRV02 (đặt ở `04_SRV02_Stage2`), nên có thể đưa SQL về single-user mode.
 
-1. Mo PowerShell as SVC_HIS_Database (vi du: runas /user:CLINIC\SVC_HIS_Database powershell).
-2. Dung SQL, khoi dong lai o che do single-user (chi 1 ket noi, local admin = sysadmin tam thoi):
-      net stop MSSQLSERVER
-      net start MSSQLSERVER /m
-3. Ket noi va tu ghi quyen vinh vien (chinh buoc nay sinh 33205 role-change ma V4 bat):
-      sqlcmd -S localhost -E -Q "ALTER SERVER ROLE sysadmin ADD MEMBER [CLINIC\SVC_HIS_Database];"
-4. Dua SQL ve multi-user:
-      net stop MSSQLSERVER
-      net start MSSQLSERVER
-5. Tu day phien cua SVC_HIS_Database da la sysadmin that -> chay 3 file SQL theo dung thu tu (P3 -> P4 -> P5).
+1. Mở PowerShell với danh tính `SVC_HIS_Database` **và nâng quyền (UAC)** — xem các bước chi tiết B1→B3 ở `AWS_EC2_3VM_DEPLOYMENT_GUIDE.md` §7.3 (runas chỉ cho token medium, phải `Start-Process -Verb RunAs`).
+2. Đưa SQL về chế độ single-user (chỉ 1 kết nối, local admin = sysadmin tạm thời):
+      `net stop MSSQLSERVER ; net start MSSQLSERVER /mSQLCMD`
+3. Kết nối và tự ghi quyền vĩnh viễn (chính bước này sinh 33205 role-change mà V4 bắt):
+      `sqlcmd -S localhost -E -C -Q "ALTER SERVER ROLE sysadmin ADD MEMBER [CLINIC\SVC_HIS_Database];"`
+4. Đưa SQL về multi-user:
+      `net stop MSSQLSERVER ; net start MSSQLSERVER`
+5. Từ đây phiên của `SVC_HIS_Database` đã là sysadmin thật → chạy 3 file SQL theo đúng thứ tự (P3 → P4 → P5).
 
-Nguon quy trinh single-user mode: Microsoft Learn "Connect to SQL Server When System Administrators Are Locked Out" (da cite o PROVENANCE muc 4).
-
+Nguồn quy trình single-user mode: Microsoft Learn "Connect to SQL Server When System Administrators Are Locked Out" (đã cite ở PROVENANCE mục 4).
 
 
 ## 4. Pha P3/P4/P5: nguồn công khai
@@ -61,7 +58,7 @@ Nguon quy trinh single-user mode: Microsoft Learn "Connect to SQL Server When Sy
 - P4 đọc hàng loạt + DELETE bệnh án đã ký (`DaKySoTT13 = 1`): `SELECT`/`DELETE` chuẩn trên `dbo.HoSoBenhAn`. Database Audit Specification đã bật ở `Configure_SQL_Server_Audit_33205.sql` sẽ ghi 33205 cho các thao tác này (khi audit còn ON).
 - P5 tắt audit: `ALTER SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13] WITH (STATE = OFF)`. Nguồn Event 33205 + phát hiện tamper: Microsoft Learn "SQL Server Audit Records" và Elastic Security "MSSQL Audit Stopped or Tampered". Xem docs/PROVENANCE_detection_rules.md.
 
-Mỗi pha, ghi lại mốc thời gian bắt đầu/kết thúc (dùng `SELECT SYSDATETIME();` trước và sau) để gán nhãn tĩnh cho .evtx.
+Mỗi pha, ghi lại mốc thời gian bắt đầu/kết thúc (dùng `SELECT SYSUTCDATETIME();` trước và sau — PHẢI là UTC để khớp `.evtx` và bước convert cộng `+00:00`/`Z`; KHÔNG dùng `SYSDATETIME()` giờ địa phương) để gán nhãn tĩnh cho .evtx.
 
 ## 5. Lưu ý
 

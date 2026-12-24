@@ -19,7 +19,7 @@
         "replacement": "<CCCD_REDACTED>",
         "ignore_missing": true,
         "if": "ctx.event?.code == '33205'",
-        "description": "Che so CCCD 12 chu so trong message, CHI event 33205 (SQL audit). Khong duoc bo dieu kien nay: 4624/4625 co Logon GUID toan so 0 (00000000-0000-0000-0000-000000000000) tinh co khop dung pattern 12 chu so bat dau '0' -> redact nham hang nghin dong (da gap thuc te khi test tren dataset that, 3283 doc bi sua nham truoc khi them 'if')."
+        "description": "Che so CCCD 12 chu so trong message, CHI event 33205 (SQL audit). Khong duoc bo dieu kien nay: 4624/4625 co Logon GUID toan so 0 (00000000-0000-0000-0000-000000000000) tinh co khop dung pattern 12 chu so bat dau '0' -> co the redact nham hang nghin dong neu khong co dieu kien 'if' nay."
       }
     },
     {
@@ -56,6 +56,14 @@
         "field": "winlog.event_data.statement",
         "pattern": "\\b[A-Z]{2}\\d{13}\\b",
         "replacement": "<BHYT_REDACTED>",
+        "ignore_missing": true
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.statement",
+        "pattern": "(Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh|NGUYEN VAN BENH NHAN)\\s*\\(\\d+\\)",
+        "replacement": "<PATIENT_REDACTED>",
         "ignore_missing": true
       }
     },

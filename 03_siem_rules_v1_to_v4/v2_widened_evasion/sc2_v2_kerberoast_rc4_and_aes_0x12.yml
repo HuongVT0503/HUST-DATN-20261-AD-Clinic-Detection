@@ -1,6 +1,7 @@
 title: "[SC2-V2] Kerberoasting ca RC4 (0x17) va AES256 (0x12) - ban noi long"
 id: 11111111-0002-4002-a002-000000000012
 status: experimental
+license: "DRL-1.1"   # ke thua selection tu SigmaHQ 496a0e47-... (Detection Rule License 1.1); nhanh 0x12 tu them
 description: >
   V2 (noi long) cho Kich ban 2: V1 chi loc 0x17 nen bo lot pha 2B (0x12). V2 bat ca
   0x17 va 0x12 cho moi 4769, chi loai tru tai khoan may ($) va krbtgt. Hau qua: FP tang (base-rate).

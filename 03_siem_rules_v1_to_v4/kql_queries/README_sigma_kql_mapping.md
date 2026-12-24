@@ -37,7 +37,10 @@ Ngưỡng `N`, `T` trong file V3 là **placeholder** — phải tune từ baseli
 ## Chỗ KQL viết khác Sigma nhưng cùng ý nghĩa
 - SC1_V1: `-c All` có khoảng trắng nên KQL so theo `process.args` thay vì chuỗi `process.command_line`.
 - SC3_V2: gộp 2 rule Sigma (SQL audit ở Application log, SMB ở Security log) vào 1 query.
-- SC3_V4: `STATE = OFF` viết thành `*state*=*off*`. Nhánh thao túng không có ngoại lệ. Nhánh **đọc rộng NEO DANH TÍNH**: `*select*` và `*hosobenhan*` và `not server_principal_name: *SVC_HIS_Sync*` và `not statement_lc: *mabenhan\ =\ 'ba*` — escape khoảng trắng để khớp NGUYÊN CỤM `MaBenhAn = 'BA` (dấu `*` rời sẽ lọt `MaBenhAn >= 'BA'`), đúng bằng Sigma `contains "MaBenhAn = 'BA"`. **Cần test nhanh trên Kibana**: nếu phiên bản không nhận `\ ` trong wildcard thì giữ `*mabenhan*=*'ba*` và ghi rõ giới hạn còn lại (biến thể `>=`/`<>` lọt). KHÔNG dựa vào có/không chữ WHERE → `WHERE 1=1`/`LIKE '%'` từ tài khoản khác SVC_HIS_Sync vẫn bị bắt; chỉ né được khi chèn `... OR 1=1` vào câu giống tra cứu lẻ.
+- SC3_V4 (ĐỒNG BỘ với luật thực tế — không mô tả bản cũ):
+  - Nhánh **đọc rộng NEO DANH TÍNH** trong `elastic_kibana_saved_queries.ndjson`: `action_id: "SL"` và `object_name: *HoSoBenhAn*` và `not server_principal_name: *SVC_HIS_Sync*` và `not winlog.event_data.statement_lc: *mabenhan*=*'ba*` (loại trừ chỉ áp khi câu có DẤU `=`, để không nuốt truy vấn khác). Sigma tương ứng (`sc3_v4_his_emr_tampering_critical_tt13.yml`) dùng `statement_lc|re: "mabenhan.*=.*'ba"` (regex cũng đòi `=`).
+  - GIỚI HẠN còn lại (ghi rõ trong quyển, đã nêu ở `falsepositives`/limitation của luật): loại trừ single-record vẫn bị lách bởi `WHERE MaBenhAn >= 'BA'`, `<> 'BA'`, hoặc chèn `... OR 1=1` vào câu giống tra cứu lẻ. KHÔNG dựa vào có/không chữ WHERE: `WHERE 1=1`/`LIKE '%'` từ tài khoản ≠ SVC_HIS_Sync vẫn bị bắt vì neo theo DANH TÍNH + `action_id='SL'`.
+  - Nhánh thao túng (DELETE/DROP/TRUNCATE, `ALTER SERVER AUDIT ... STATE=OFF`, ALTER ROLE) KHÔNG có ngoại lệ danh tính. Các từ khóa audit-off/role-change được tách token (xem luật), không dùng `*off*` trần (tránh khớp `offset`/`office`).
 - SC1_V4, SC3_V4: Sigma không phân biệt hoa thường, wildcard KQL trên trường `keyword` thì có. Vì vậy KQL so theo bản chữ thường `SearchFilter_lc`, `statement_lc` (tạo ở REPLAY_RUNBOOK mục 4c), nên phải chạy 4c trước.
 
 ## Trường thật sau khi replay (kiểm 10/12/2026)
