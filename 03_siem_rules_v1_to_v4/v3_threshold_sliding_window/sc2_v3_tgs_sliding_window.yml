@@ -4,6 +4,7 @@
 #   Vai tro V3 vs V1/V4, cach lay baseline N, quy trinh threshold: xem docs/METHODOLOGY.md muc 4 va 5; REPLAY_RUNBOOK muc 6.
 # Provenance: base sc2_v2 (SigmaHQ 496a0e47-...); analogue Elastic "Kerberos Traffic from Unusual Process".
 title: "[SC2-V3] Kerberoast sweep: so SPN rieng biet moi client xin ve (value_count, nguong tu baseline)"
+license: "MIT"   # luat tu viet cua do an (Sigma Correlation; base selection SigmaHQ DRL-1.1, phan dem tan suat tu viet; xem CREDITS.md)
 id: 11111111-0002-4003-a003-000000000022
 status: experimental
 description: >

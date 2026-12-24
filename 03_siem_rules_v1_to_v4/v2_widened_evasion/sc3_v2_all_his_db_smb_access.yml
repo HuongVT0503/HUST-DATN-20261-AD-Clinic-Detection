@@ -1,6 +1,7 @@
 title: "[SC3-V2] Bat moi truy cap CSDL benh an va SMB BenhAn$ - ban noi long"
 id: 11111111-0003-4002-a002-000000000013
 status: experimental
+license: "MIT"   # luat tu viet cua do an (xem CREDITS.md)
 description: >
   V2 (noi long) cho Kich ban 3: bat MOI 33205 doc/ghi HoSoBenhAn va 15457, khong loc nguon.
   Hau qua: moi lan HIS tra cuu va dong bo XML BHYT deu bi bat -> FP tang (base-rate).

@@ -1,6 +1,7 @@
 title: "[SC3-V1] Phat hien thuc thi lenh OS tu tien trinh SQL Server (xp_cmdshell)"
 id: 11111111-0003-4001-a001-000000000003
 status: stable
+license: "Apache-2.0"   # port tu Splunk security_content "Windows Sqlservr Spawning Shell" (xem CREDITS.md, _upstream_reference/NOTICE.md)
 description: >
   V1 (out-of-the-box). Ban tu dich sang Sigma, anh xa cung ky thuat voi
   Elastic "Execution via MSSQL xp_cmdshell" va Splunk ESCU "Windows Sqlservr Spawning Shell".

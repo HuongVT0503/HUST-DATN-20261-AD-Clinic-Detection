@@ -6,6 +6,7 @@
 # Provenance: 33205 (Microsoft Learn); nguong = Sigma Correlation event_count; thu thap du lieu: MITRE T1005.
 # gte la PLACEHOLDER - tune tu baseline SELECT le hop le (quy tac N = max_baseline + 1, chot tren seed_1, ap nguyen sang seed_2).
 title: "[SC3-V3 base] 33205 SELECT tren HoSoBenhAn"
+license: "MIT"   # luat tu viet cua do an (Sigma Correlation; xem CREDITS.md)
 id: 11111111-0003-4003-a003-000000000033
 status: experimental
 description: Rule nen cho correlation ben duoi, khong dung doc lap.

@@ -45,4 +45,4 @@ Ngưỡng `N`, `T` trong file V3 là **placeholder** — phải tune từ baseli
 
 ## Trường thật sau khi replay (kiểm 10/12/2026)
 - 1644 và 33205 không có `message` khi replay trên máy không phải DC/SQL. Chạy pipeline `clinic-classic-fields` (REPLAY_RUNBOOK mục 4b) để có `SearchFilter`/`SubjectUserName`/`source.ip` (1644) và `statement`/`action_id`/`object_name` (33205).
-- Vì vậy query SC1_V4, SC3_V2 (SMB dùng `ShareName`), SC3_V3 (group-by `server_principal_name`), SC3_V4 (hai luật V4 dùng bản `_lc`) dùng các trường này thay cho `message`. Wildcard viết không khoảng trắng (vd `*state*=*off*`) vì KQL không cho khoảng trắng trong wildcard.
+- Vì vậy query SC1_V4, SC3_V2 (SMB dùng `ShareName`), SC3_V3 (group-by `server_principal_name`), SC3_V4 (hai luật V4 dùng bản `_lc`) dùng các trường này thay cho `message`. Wildcard viết không khoảng trắng (ví dụ `*state*=*off*`) vì KQL không cho khoảng trắng trong wildcard.

@@ -46,7 +46,7 @@
 
 Bộ luật V4 và KQL **hardcode WS01 = `172.31.10.30`** (máy trạm chạy HIS client) trong whitelist. Các script nhiễu/kịch bản gọi SRV02 theo FQDN, DC01 theo `172.31.10.10`. Nếu để AWS cấp IP ngẫu nhiên, whitelist sẽ sai và số FP của V4 vô nghĩa. Chọn một trong hai:
 
-**Cách A (khuyên dùng): ghim Primary IP lúc launch.** Launch từng máy một, ở *Network settings -> Advanced network configuration* điền **Primary IP** trong dải subnet (vd subnet `172.31.0.0/20`):
+**Cách A (khuyên dùng): ghim Primary IP lúc launch.** Launch từng máy một, ở *Network settings -> Advanced network configuration* điền **Primary IP** trong dải subnet (ví dụ subnet `172.31.0.0/20`):
 
 | Máy | Primary private IP |
 |---|---|
@@ -103,7 +103,7 @@ Invoke-WebRequest $u -OutFile C:\repo.zip -UseBasicParsing
 Expand-Archive C:\repo.zip -DestinationPath C:\ -Force
 Rename-Item C:\HUST-DATN-20261-AD-Clinic-Detection-main HUST-DATN-20261-AD-Clinic-Detection
 ```
-WS01 cần thêm `Rubeus.exe` (GhostPack, repo không kèm) trong `C:\Tools`.
+Tất cả 3 kịch bản tấn công chạy bằng công cụ có sẵn của Windows (.NET native, setspn, sqlcmd); không cần tool ngoài như Rubeus/SharpHound (SharpHound chỉ là tùy chọn của SC1-1A, xem `scenario_01.../README.md`).
 
 ---
 
@@ -170,6 +170,20 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\iac_goad_light
 ---
 
 ## 6. Sinh nhiễu (chạy TRƯỚC khi tấn công; ~30–60 phút)
+
+> **BẮT BUỘC trước đợt soak đầu tiên (seed_1): xóa log dựng lab.** Các bước §3–§5 (tạo 205 user, join domain, cài SQL/Sysmon, bật audit) sinh rất nhiều sự kiện (4720 tạo user, 4624/4672 đăng nhập cài đặt, 4769 lúc join…) đọng trong Security/Sysmon/Directory Service/Application. Nếu không xóa, chúng lọt vào cửa sổ baseline của seed_1 và làm sai ngưỡng `auto` của V3 cùng số FP nền. Chạy trên đúng máy có kênh đó, bằng `CLINIC\Administrator`, NGAY trước khi chạy `Invoke-ClinicNoiseSoak.ps1`:
+> ```powershell
+> # Cả 3 máy:
+> wevtutil cl Security
+> wevtutil cl Microsoft-Windows-Sysmon/Operational
+> wevtutil cl Microsoft-Windows-PowerShell/Operational
+> # Chỉ DC01:
+> wevtutil cl "Directory Service"
+> # Chỉ SRV02:
+> wevtutil cl Application
+> ```
+> (Với các đợt thu SAU, §7.4 đã gộp bước xóa log này vào quy trình reset.)
+
 Đặt đúng máy (whitelist V4 và 4769 hợp lệ phụ thuộc vào đây):
 - **WS01** (máy trạm, cài HIS client): giao ca (4624/4625), **đồng bộ HIS** dưới `CLINIC\SVC_HIS_Sync` (4769 0x12 tới `SVC_HIS_Database`, 1644, 33205 SELECT, 5140/5145), IT admin (1644 nhạy cảm + 4724).
 - **SRV02** (máy chủ CSDL): backup đêm (33205 BACKUP).
@@ -184,7 +198,7 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise
 - Trên WS01 driver chạy phần đồng bộ HIS bằng `Start-Process -Credential CLINIC\SVC_HIS_Sync`; output ghi ở `C:\Users\Public\his_sync_*.log`. Log rỗng hoặc báo lỗi đăng nhập -> kiểm tra mật khẩu `SVC_HIS_Sync` và kiểm tra §4.3(f).
 - Trên WS01 driver cũng chạy phần monitoring health-check bằng `Start-Process -Credential CLINIC\SVC_Monitoring` (xin vé cho 2 SQL instance mỗi chu kỳ); output ở `C:\Users\Public\sql_monitoring_healthcheck.log`. Đây là **nền hợp lệ đa-SPN** cho SC2-V3: nhờ có 1 client hợp lệ xin vé 2 SPN, ngưỡng `auto` của SC2-V3 ra 3 có căn cứ và FP là mẫu âm thật. Không ghi ground truth. `-SkipMonitoring` nếu chưa tạo `SVC_Monitoring`.
 - Kiểm tra ngay sau khi soak xong, trước khi tấn công: SRV02 phải có 33205 SELECT của HIS (§8.4). Bằng 0 -> truy vấn HIS lỗi, xem `his_sync_*.log`; thiếu phần này thì baseline của SC3 sai.
-- Đổi bộ nhiễu: thêm `-Seed <số>`. Hai lần chạy phải chọn 2 seed cách xa nhau (vd `20225135` và `20260002`), vì phần giao ca dùng `seed + số tuần` nên 2 seed liền nhau sẽ trùng một phần nhiễu.
+- Đổi bộ nhiễu: thêm `-Seed <số>`. Hai lần chạy phải chọn 2 seed cách xa nhau (ví dụ `20225135` và `20260002`), vì phần giao ca dùng `seed + số tuần` nên 2 seed liền nhau sẽ trùng một phần nhiễu.
 - `-SkipITAdmin` nếu tài khoản chưa có quyền reset mật khẩu; `-SkipBackup` nếu chưa tạo `C:\SQLBackup`.
 - Muốn nhiễu chạy nền liên tục thay cho driver: `.\Register-ClinicNoiseScheduledTasks.ps1` trên WS01 (3 task: giao ca dưới SYSTEM, sync dưới `SVC_HIS_Sync`, monitoring dưới `SVC_Monitoring`; cả `SVC_HIS_Sync` và `SVC_Monitoring` cần quyền *Log on as a batch job* trên WS01).
 
@@ -209,12 +223,13 @@ cd ...\scenario_01_adsi_slow_recon
 ### 7.2 Kịch bản 2 (WS01)
 ```powershell
 cd ...\scenario_02_kerberoast_opsec
-.\attack_rc4_downgrade_0x17.ps1      # 2A - cần Rubeus.exe trong C:\Tools
+.\attack_rc4_downgrade_0x17.ps1      # 2A - .NET native, nhằm SVC_LIS_Lab (legacy chỉ RC4) → vé 0x17, V1 bắt
 Start-Sleep 15                       # tách mốc 2 pha
 .\evasion_aes256_opsec_0x12.ps1      # 2B - .NET native
 .\variant_lowslow_single_ticket_0x12.ps1   # 2C (chỉ lần thu đánh giá): tự chờ 60 giây, xóa cache vé, xin đúng 1 vé
-Start-Sleep 15
-.\attack_kerberoast_sweep_multi_spn.ps1 -Spns 'HTTP/pacs.clinic.local','HTTP/lis.clinic.local','MSSQLSvc/srv02.clinic.local:1434','MSSQLSvc/backup.clinic.local:1433'     # 2D - quét NHIỀU SPN → nhiều 4769 cùng client, V3 value_count bắt. TRUYỀN TAY -Spns để KHÔNG quét LDAP (tránh 1644 lạc thành FP giả của SC1).
+Start-Sleep 660                      # TÁCH 2D khỏi 2A–2C > 10 phút: V3-SC2 gom theo cửa sổ 10 phút/1 client (TargetUserName).
+                                     # Nếu 2D nằm chung cửa sổ với 2A–2C, value_count sẽ trộn SPN của cả 4 pha -> không tách được pha nào kích ngưỡng.
+.\attack_kerberoast_sweep_multi_spn.ps1 -Spns 'HTTP/pacs.clinic.local','MSSQLSvc/srv02.clinic.local:1433','MSSQLSvc/srv02.clinic.local:1434','MSSQLSvc/backup.clinic.local:1433'     # 2D - quét 4 SPN RC4+AES (PACS, HIS_Database, HIS_Report, Backup), né V1 (vé 0x12). KHÔNG gồm SVC_LIS_Lab (chỉ RC4 → 0x17 bị V1 bắt). TRUYỀN TAY -Spns để KHÔNG quét LDAP (tránh 1644 lạc thành FP giả của SC1).
 ```
 > Biến thể 2C chỉ chạy ở lần thu dùng để ĐÁNH GIÁ, KHÔNG dùng lúc tune ngưỡng V3 (giữ tính độc lập tune/test).
 > Pha 2D (sweep) cần các SPN đã được tạo ở Phần AD (`Import-ClinicADUsers.ps1` tự tạo 4 tài khoản dịch vụ có SPN); không cần bước thủ công.
@@ -278,7 +293,7 @@ Sau một lần tấn công, bệnh án đã bị xóa, audit đã tắt, `SVC_H
 cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\his_mssql_database
 sqlcmd -S localhost -E -C -Q "ALTER SERVER ROLE sysadmin DROP MEMBER [CLINIC\SVC_HIS_Database];"
 sqlcmd -S localhost -E -C -Q "EXEC sp_configure 'show advanced options',1; RECONFIGURE; EXEC sp_configure 'xp_cmdshell',0; RECONFIGURE; EXEC sp_configure 'show advanced options',0; RECONFIGURE;"
-sqlcmd -S localhost -E -C -i .\Init_HIS_EMR_Schema.sql            # nạp lại 150 bệnh án; báo user đã tồn tại là bình thường
+sqlcmd -S localhost -E -C -i .\Init_HIS_EMR_Schema.sql            # nạp lại 150 bệnh án (CREATE USER có IF NOT EXISTS nên chạy lại không lỗi)
 sqlcmd -S localhost -E -C -i .\Configure_SQL_Server_Audit_33205.sql
 # -> chạy lại khối kiểm tra §4.3 (c) và (d): 3 audit = 1, đủ 150 bệnh án
 
@@ -365,7 +380,7 @@ Kỳ vọng: `SELECT -> SL`, `UPDATE -> UP`, `DELETE -> DL` (SL đã dùng ở S
 ---
 
 ## 9. Hủy hạ tầng
-Xác nhận đủ 9 `.evtx` (gồm `ws01_powershell_4104.evtx`) + 2 ground truth (`ground_truth.csv`, `ground_truth_sql.log`) đọc được. **LẦN THU ĐÁNH GIÁ (có biến thể SC3):** thêm tệp thứ 10 `srv02_application_variant_audit_first.evtx` + ground truth thứ 3 `ground_truth_variant.log` — PHẢI copy cả 2 cái này ra ngoài (và chạy `Test-GroundTruth.ps1 -Path C:\ground_truth_variant.log -Expected SC3-VAR-P2 SC3-VAR-AUDITOFF`) TRƯỚC khi Terminate, nếu không mất dữ liệu biến thể. Xong mới EC2 -> chọn 3 máy -> Instance state -> **Terminate**.
+Xác nhận đủ 9 `.evtx` (gồm `ws01_powershell_4104.evtx`) + 2 ground truth (`ground_truth.csv`, `ground_truth_sql.log`) đọc được. **LẦN THU ĐÁNH GIÁ (có biến thể SC3):** thêm tệp thứ 10 `srv02_application_variant_audit_first.evtx` + ground truth thứ 3 `ground_truth_variant.log` — PHẢI copy cả 2 cái này ra ngoài (và chạy `Test-GroundTruth.ps1 -Path C:\ground_truth_variant.log -Expected SC3-VAR-P2,SC3-VAR-AUDITOFF`) TRƯỚC khi Terminate, nếu không mất dữ liệu biến thể. Xong mới EC2 -> chọn 3 máy -> Instance state -> **Terminate**.
 
 ---
 

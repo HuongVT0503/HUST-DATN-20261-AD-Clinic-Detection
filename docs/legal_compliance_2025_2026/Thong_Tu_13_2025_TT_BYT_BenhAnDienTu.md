@@ -49,7 +49,7 @@ Kịch bản 3 cần một mốc hành vi sinh Event ID 33205 role-change để 
 ghi quyền vĩnh viễn (ALTER SERVER ROLE sysadmin ADD MEMBER). -> chỉ dùng công cụ sẵn có của Windows/SQL (không tải hacktool ngoài), và sinh đúng một ban ghi 33205 role-change rõ ràng. 
 Nguồn: Microsoft Learn "Connect to SQL Server When System Administrators Are Locked Out".
 
-Ghi chú phạm vi: đồ án là detection engineering, dữ liệu .evtx sinh từ các hành vi SAU khi đã có sysadmin. Có thể mô hình hóa theo hướng "tài khoản dịch vụ bị cấp dư quyền sysadmin" để bỏ hẳn bước exploit leo thang mà vẫn đủ telemetry cần bắt.
+Ghi chú phạm vi: đồ án là detection engineering, telemetry cần bắt là các hành vi SAU khi kẻ tấn công đã đạt sysadmin. Quyển mô hình hóa theo ĐÚNG hướng leo thang ở trên: `SVC_HIS_Database` **không** được cấp sẵn sysadmin (chỉ có quyền ở mức database để HIS chạy), nên kẻ tấn công phải leo quyền qua single-user mode rồi mới `ALTER SERVER ROLE sysadmin ADD MEMBER`. KHÔNG dùng lối tắt "tài khoản dịch vụ bị cấp dư sẵn sysadmin" — vì thực tế cấu hình HIS không cấp dư như vậy, và chính bước leo quyền mới sinh mốc 33205 role-change để V4 bắt.
 
 ## 4. Chốt chặn trong luật V4
 

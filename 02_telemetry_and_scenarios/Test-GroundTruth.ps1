@@ -26,9 +26,19 @@ for ($i = 0; $i -lt $lines.Count; $i++) {
         # ground_truth.csv
         $marks += [pscustomobject]@{ Phase = $Matches[2]; Kind = $Matches[3]; Time = [DateTimeOffset]::Parse($Matches[1], $Inv) }
     } elseif ($l -match '^(\w+)_(BatDau|KetThuc)$') {
-        # ground_truth_sql.log: nhãn, sau đó vài dòng mới tới thời gian
-        $phase = "SC3-" + $Matches[1]
-        $kind = if ($Matches[2] -eq 'BatDau') { 'START' } else { 'END' }
+        # ground_truth_sql.log: nhãn, sau đó vài dòng mới tới thời gian.
+        # Chuẩn hóa tên pha TRÙNG với convert_sqlcmd_gt_log.py (quy ước chung cả repo):
+        #   VARIANT_P2 -> SC3-VAR-P2 ; VARIANT_AUDITOFF -> SC3-VAR-AUDITOFF ; VARIANT (cũ) -> SC3-VAR-AUDITFIRST ;
+        #   còn lại P3/P4/... -> SC3-P3/SC3-P4...
+        $base = $Matches[1]
+        if ($base -ieq 'VARIANT') {
+            $phase = 'SC3-VAR-AUDITFIRST'
+        } elseif ($base -imatch '^VARIANT_(.+)$') {
+            $phase = "SC3-VAR-$($Matches[1])"
+        } else {
+            $phase = "SC3-$base"
+        }
+        $kind = if ($l -match '_BatDau$') { 'START' } else { 'END' }
         $time = $null
         for ($j = $i + 1; $j -lt [Math]::Min($i + 15, $lines.Count); $j++) {
             if ($lines[$j] -match '\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+') { $time = [DateTimeOffset]::Parse($Matches[0] + "Z", $Inv); break }
@@ -37,12 +47,12 @@ for ($i = 0; $i -lt $lines.Count; $i++) {
     }
 }
 if (-not $Expected) {
-    $variantPhases = @($marks.Phase | Where-Object { $_ -like 'SC3-VARIANT*' } | Select-Object -Unique)
-    if ($variantPhases.Count) { $Expected = $variantPhases }   # bien the SC3 "tat audit truoc": VARIANT_P2 + VARIANT_AUDITOFF
+    $variantPhases = @($marks.Phase | Where-Object { $_ -like 'SC3-VAR-*' } | Select-Object -Unique)
+    if ($variantPhases.Count) { $Expected = $variantPhases }   # bien the SC3 "tat audit truoc": SC3-VAR-P2 + SC3-VAR-AUDITOFF
     elseif ($marks.Phase -like 'SC3-*') { $Expected = 'SC3-P2', 'SC3-P3', 'SC3-P4', 'SC3-P4C', 'SC3-P5' }
     # SC2-2C chi chay o lan danh gia (seed_2), KHONG chay o seed_1 (xem AWS_..GUIDE §7.2) -> KHONG dua vao
     # danh sach bat buoc mac dinh, neu khong seed_1 se bao thieu pha. Neu co mat (seed_2) van duoc kiem span/gap.
-    # Lan seed_2: truyen -Expected SC1-1A SC1-1B SC2-2A SC2-2B SC2-2C SC2-2D de kiem ca 2C.
+    # Lan seed_2: truyen -Expected SC1-1A,SC1-1B,SC2-2A,SC2-2B,SC2-2C,SC2-2D de kiem ca 2C (dung DAU PHAY cho mang).
     else { $Expected = 'SC1-1A', 'SC1-1B', 'SC2-2A', 'SC2-2B', 'SC2-2D' }
 }
 
@@ -68,6 +78,19 @@ for ($k = 1; $k -lt $spans.Count; $k++) {
     $gap = ($spans[$k].Start - $spans[$k - 1].End).TotalSeconds
     $msg = "$($spans[$k - 1].Phase) -> $($spans[$k].Phase): cách nhau $([Math]::Round($gap, 3)) giây"
     if ($gap -lt 1) { $errors += "$msg (cần >= 1)." } elseif ($gap -lt 10) { $warnings += "$msg (nên >= 10)." }
+}
+
+# SC2-2D (sweep) phải cách pha SC2 trước đó >= 600 giây: V3-SC2 gom theo cửa sổ 10 phút/1 client; nếu 2D
+# nằm chung cửa sổ với 2A–2C thì value_count trộn SPN của nhiều pha, không tách được pha kích ngưỡng.
+$d2d = @($spans | Where-Object Phase -eq 'SC2-2D')
+if ($d2d.Count) {
+    $prevSc2 = @($spans | Where-Object { $_.Phase -like 'SC2-*' -and $_.Phase -ne 'SC2-2D' -and $_.End -le $d2d[0].Start } | Sort-Object End)
+    if ($prevSc2.Count) {
+        $gap2d = ($d2d[0].Start - $prevSc2[-1].End).TotalSeconds
+        if ($gap2d -lt 600) {
+            $errors += "SC2-2D cách pha SC2 trước ($($prevSc2[-1].Phase)) chỉ $([Math]::Round($gap2d)) giây (cần >= 600 để không chung cửa sổ 10 phút của V3)."
+        }
+    }
 }
 
 $spans | Format-Table Phase, @{n = 'Start'; e = { $_.Start.ToString('HH:mm:ss.fff') } }, @{n = 'End'; e = { $_.End.ToString('HH:mm:ss.fff') } }, Seconds -AutoSize | Out-String -Width 160 | Write-Host

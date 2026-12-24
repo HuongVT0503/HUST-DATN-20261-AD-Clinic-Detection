@@ -12,7 +12,7 @@
       minh họa nghịch lý base-rate và tính chọn lọc của luật.
 .NOTES
     THAM SỐ TỰ QUYẾT (không có nguồn tham khảo cụ thể, tác giả tự chọn): số lần backup, có/không sự cố.
-    YÊU CẦU: chạy trên SRV02, dưới tài khoản có quyền BACKUP DATABASE (vd SVC_HIS_Database hoặc admin).
+    YÊU CẦU: chạy trên SRV02, dưới tài khoản có quyền BACKUP DATABASE (ví dụ SVC_HIS_Database hoặc admin).
     Thu muc backup: C:\SQLBackup (tao truoc). Audit spec phai co BACKUP_RESTORE_GROUP (Configure_SQL_Server_Audit_33205.sql muc 3).
 #>
 
@@ -29,7 +29,7 @@ $ErrorActionPreference = "SilentlyContinue"
 # 33205 do BACKUP thuoc BACKUP_RESTORE_GROUP (khong phai action_id='SL' tren HoSoBenhAn) nen KHONG la dau vao SC3-V3;
 #   y nghia: tao nen 33205 lon minh hoa base-rate fallacy. Chi tiet base-rate: docs/METHODOLOGY.md.
 $rng = [System.Random]::new($Seed)
-$ExtraBackups = $rng.Next(0, 3)               # 0..2 backup ad-hoc them (vd backup log/phan vung) tuy seed
+$ExtraBackups = $rng.Next(0, 3)               # 0..2 backup ad-hoc them (ví dụ backup log/phan vung) tuy seed
 Write-Host "[*] Mo phong backup CSDL benh an dem (33205 BACKUP_RESTORE), Seed=$Seed, +$ExtraBackups backup phu..." -ForegroundColor Cyan
 
 if (-not (Test-Path $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null }

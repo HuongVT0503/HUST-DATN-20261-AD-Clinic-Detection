@@ -12,7 +12,7 @@
     VÌ SAO ĐỒNG BỘ HIS CHẠY Ở WS01:
     - Phòng khám vừa và nhỏ dùng HIS dạng client-server: phần mềm cài ở máy trạm, CSDL tập trung ở SRV02
       Kết nối máy trạm -> SRV02 là kết nối mạng thật nên Windows dùng Kerberos, KDC ghi 4769 tới SVC_HIS_Database (tài khoản giữ SPN MSSQLSvc)
-      Nếu chạy ngay trên SRV02 thì là loopback, Windows dùng NTLM/shared memory, k xin vé -> k có 4769 hợp lệ để đo FP của SC2
+      Nếu chạy ngay trên SRV02 thì là loopback, Windows dùng NTLM/shared memory, không xin vé -> không có 4769 hợp lệ để đo FP của SC2
 .NOTES
     Chạy TRƯỚC khi tấn công, bằng CLINIC\Administrator (Run as administrator). Xem guide §6.
 #>

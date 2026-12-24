@@ -114,7 +114,9 @@ GO
 -- ============================================================================
 
 -- 4a. SVC_HIS_Database: đọc + ghi, NHƯNG bị khóa quyền xóa bệnh án đã ký số (TT 13/2025/TT-BYT)
-CREATE USER [CLINIC\SVC_HIS_Database] FOR LOGIN [CLINIC\SVC_HIS_Database];
+-- IF NOT EXISTS: script này được chạy LẠI ở bước reset §7.4; không có guard thì CREATE USER báo lỗi "already exists".
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'CLINIC\SVC_HIS_Database')
+    CREATE USER [CLINIC\SVC_HIS_Database] FOR LOGIN [CLINIC\SVC_HIS_Database];
 ALTER ROLE [db_datareader] ADD MEMBER [CLINIC\SVC_HIS_Database];
 ALTER ROLE [db_datawriter] ADD MEMBER [CLINIC\SVC_HIS_Database];
 GRANT EXECUTE TO [CLINIC\SVC_HIS_Database];
@@ -123,7 +125,8 @@ DENY DELETE ON [dbo].[HoSoBenhAn] TO [CLINIC\SVC_HIS_Database];
 GO
 
 -- 4b. SVC_HIS_Sync (Windows login): chỉ đọc.
-CREATE USER [CLINIC_SVC_HIS_Sync] FOR LOGIN [CLINIC\SVC_HIS_Sync];
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'CLINIC_SVC_HIS_Sync')
+    CREATE USER [CLINIC_SVC_HIS_Sync] FOR LOGIN [CLINIC\SVC_HIS_Sync];
 ALTER ROLE [db_datareader] ADD MEMBER [CLINIC_SVC_HIS_Sync];
 GO
 

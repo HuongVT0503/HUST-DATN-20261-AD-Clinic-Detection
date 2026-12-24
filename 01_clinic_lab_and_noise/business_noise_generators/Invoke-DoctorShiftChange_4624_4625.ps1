@@ -52,7 +52,7 @@ public class Win32Auth {
 Add-Type -TypeDefinition $LogonApiCode -ErrorAction SilentlyContinue
 
 # Danh sach nhan su theo vai tro: 30 BS + 40 YT + 15 LT = 85 tai khoan co dang nhap tren may tram dung chung.
-# (AD co 200 dinh danh; ~115 con lai la nhan su hanh chinh/khong truc ca/khong dung may tram chung -> ton tai lam
+# (AD co 205 dinh danh; ~115 con lai la nhan su hanh chinh/khong truc ca/khong dung may tram chung -> ton tai lam
 #  nen danh ba thuc te + doi tuong cho SC1 do quet, nhung khong sinh 4624/4625 moi lan chay de giu nhieu bam sat ca truc.)
 $BacSi  = 1..30 | ForEach-Object { "BS_BacSi{0:D3}" -f $_ }
 $YTa    = 1..40 | ForEach-Object { "YT_YTa{0:D3}"   -f $_ }
@@ -65,7 +65,7 @@ switch ($Shift) {
     "Dem"   { $Pool = ($BacSi | Select-Object -First 6) + ($YTa | Select-Object -First 8); $Count = 10 }
 }
 # Xoay nguoi truc theo tuan de khong lap y het giua cac tuan.
-# LUU Y: khi $offset = 0 (vd tuan boi so cua Pool.Count) thi KHONG xoay; neu van chay
+# LUU Y: khi $offset = 0 (ví dụ tuan boi so cua Pool.Count) thi KHONG xoay; neu van chay
 # $Pool[0..($offset-1)] voi $offset=0 se thanh $Pool[0..0] -> nhan doi phan tu dau. Chi xoay khi offset > 0.
 $offset = ($WeekNumber * 7) % $Pool.Count
 if ($offset -gt 0) {

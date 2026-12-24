@@ -22,7 +22,7 @@
 ## Đặt vấn đề
 
 ### 1. Hoàn cảnh thực tiễn
-Để triển khai Hồ sơ bệnh án điện tử (EMR) với hạn cuối là ngày 31/12/2026 theo **Thông tư 13/2025/TT-BYT**, và tuân thủ quy định bảo vệ dữ liệu sức khỏe theo **Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15** và **Nghị định 356/2025/NĐ-CP** (hiệu lực từ 01/01/2026), các phòng khám quy mô vừa và nhỏ (~200 nhân sự) thường sử dụng **Microsoft Active Directory (AD)** để quản lý tập trung định danh y bác sĩ và kiểm soát quyền truy cập vào cơ sở dữ liệu bệnh án (HIS/EMR).
+Để triển khai Hồ sơ bệnh án điện tử (EMR) với hạn cuối là ngày 31/12/2026 theo **Thông tư 13/2025/TT-BYT**, và tuân thủ quy định bảo vệ dữ liệu sức khỏe theo **Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15** và **Nghị định 356/2025/NĐ-CP** (hiệu lực từ 01/01/2026), các phòng khám quy mô vừa và nhỏ (~205 nhân sự) thường sử dụng **Microsoft Active Directory (AD)** để quản lý tập trung định danh y bác sĩ và kiểm soát quyền truy cập vào cơ sở dữ liệu bệnh án (HIS/EMR).
 
 Các phòng khám này có vấn đề bảo mật sau:
 * **Nhân sự CNTT quá ít:** Thường chỉ có 2–3 nhân viên IT kiêm nhiệm, làm việc theo giờ hành chính, không có đội ngũ trực giám sát an ninh mạng (SOC) 24/7.
@@ -44,13 +44,13 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 +======================================================================================+
 |                                                                                      |
 |  [ Hạ tầng GOAD-Light tùy biến (3 nút) ]        [ Bộ script sinh nhiễu y tế (PowerShell) ]  |
-|  + DC01 : Quản lý 200 định danh nhân sự  <===>  + Giao ca (7h, 12h, 17h) -> ID 4624  |
+|  + DC01 : Quản lý 205 định danh nhân sự  <===>  + Giao ca (7h, 12h, 17h) -> ID 4624  |
 |  + SRV02: Máy chủ HIS (MSSQL + BenhAn$)         + Đồng bộ XML BHYT (QĐ 130/4750)     |
 |  + WS01 : Máy trạm phòng khám (Client)          + Bác sĩ tra cứu bệnh án lẻ (SMB/SQL)|
 |                                                                                      |
 +======================================================================================+
                                            |
-                                           | (Chạy song song Lưu lượng nền & tấn công)
+                                           | (Soak lưu lượng nền TRƯỚC, rồi mới chạy tấn công — baseline V3 là nền thuần trước tấn công)
                                            v
 +======================================================================================+
 |      PHẦN 2: KỊCH BẢN TẤN CÔNG LẨN TRÁNH & THU THẬP LOG (02_telemetry_and_scenarios) |
@@ -97,9 +97,9 @@ Thư mục mã nguồn gồm 4 thư mục thực thi và 1 thư mục tài liệ
 
 ```text
 HUST-DATN-20261-AD-Clinic-Detection/
-├── 01_clinic_lab_and_noise/                  # [PHẦN 1] Hạ tầng phòng khám 200 users, HIS DB & script sinh nhiễu
+├── 01_clinic_lab_and_noise/                  # [PHẦN 1] Hạ tầng phòng khám 205 users, HIS DB & script sinh nhiễu
 │   ├── iac_goad_light_custom/                # Cấu hình IaC triển khai 3 máy ảo: DC01, SRV02 (HIS/MSSQL), WS01
-│   ├── ad_identity_200_users/                # Danh sách CSV & script khởi tạo 200 nhân sự y tế + Service Accounts
+│   ├── ad_identity_200_users/                # Danh sách CSV & script khởi tạo 205 nhân sự y tế + Service Accounts
 │   ├── his_mssql_database/                   # Schema CSDL bệnh án, SMB Share và cấu hình SQL Audit (Event 33205)
 │   ├── business_noise_generators/            # Script PowerShell giả lập giao ca trực & đồng bộ XML BHYT định kỳ
 │   └── log_anonymizer/                       # Script Python GIẢ danh hóa file log/dataset TRƯỚC KHI CÔNG KHAI (không phải đường nạp SIEM)
@@ -116,7 +116,9 @@ HUST-DATN-20261-AD-Clinic-Detection/
 │   ├── v2_widened_evasion/                   # Luật V2: Nới lỏng điều kiện để bắt kỹ thuật lẩn tránh
 │   ├── v3_threshold_sliding_window/          # Luật V3: Tinh chỉnh ngưỡng thời gian (Sliding Window) & tần suất
 │   ├── v4_contextual_clinic_tuned/           # Luật V4: Tối ưu ngữ cảnh y tế & ràng buộc pháp lý Thông tư 13/2025
-│   ├── kql_queries/                          # Các truy vấn KQL/EQL đóng gói sẵn để import vào Kibana
+│   ├── endpoint_powershell_4104/             # Lớp endpoint bổ trợ: luật 4104 (PowerShell Script Block) cho recon/kerberoast in-process
+│   ├── _upstream_reference/                  # Bản gốc 3 luật kế thừa (SigmaHQ/Splunk) + NOTICE, phục vụ đối chiếu & attribution
+│   ├── kql_queries/                          # Các saved query KQL đóng gói sẵn (.ndjson) để import vào Kibana
 │   └── tuning_playbook/                      # Hướng dẫn vận hành & kiểm tra cảnh báo 30 phút đầu giờ cho IT phòng khám
 │
 ├── 04_evaluation_and_datasets/               # [PHẦN 3B] Tập dữ liệu .evtx chuẩn & công cụ đo lường thực nghiệm
@@ -139,14 +141,14 @@ HUST-DATN-20261-AD-Clinic-Detection/
 ### Tổng hợp căn cứ pháp lý
 - [x] tổng hợp văn bản căn cứ pháp lý (`Luật BVDLCN 91/2025/QH15`, `Nghị định 356/2025/NĐ-CP`, `Thông tư 13/2025/TT-BYT`, `QĐ 130 & 4750/QĐ-BYT`) vào thư mục `docs/legal_compliance_2025_2026/`.
 
-### tạo danh mục 200 định danh y tế & lược đồ CSDL bệnh án (Phần 1A)
-- [x]  `clinic_200_staff_identities.csv` và  `Import-ClinicADUsers.ps1` (phân chia rõ các nhóm OU: Bác sĩ, Y tá, Lễ tân, Hành chính, và tài khoản dịch vụ `SVC_HIS_Database`, `SVC_HIS_Sync`).
+### tạo danh mục 205 định danh y tế & lược đồ CSDL bệnh án (Phần 1A)
+- [x]  `clinic_200_staff_identities.csv` và  `Import-ClinicADUsers.ps1` (6 OU: BacSi, YTa, LeTan, IT_Admin, ServiceAccounts, ClinicComputers; 7 tài khoản dịch vụ gồm `SVC_HIS_Database`, `SVC_HIS_Sync`, `SVC_Monitoring`, `SVC_PACS_Imaging`, `SVC_LIS_Lab`, `SVC_HIS_Report`, `SVC_Backup_SQL`).
 - [x] `Init_HIS_EMR_Schema.sql` khởi tạo bảng hồ sơ bệnh án điện tử giả lập; `Configure_SQL_Server_Audit_33205.sql` để ghi vết các thao tác `SELECT`, `UPDATE`, `DELETE` vào Windows Application Log.
 
 ### tạo Bộ Script Sinh Nhiễu Nghiệp vụ Phòng khám (Phần 1B)
 - [x] `Invoke-DoctorShiftChange_4624_4625.ps1` mô phỏng y bác sĩ đăng nhập/đăng xuất vào giờ giao ca (7h, 12h, 17h) kèm tỷ lệ 5% gõ sai mật khẩu.
 - [x] `Invoke-HISXmlSync_QD130_QD4750.ps1` mô phỏng tk dịch vụ truy vấn CSDL và trích xuất tệp XML BHYT 5 phút/lần qua SMB Share `\\SRV02\BenhAn$`.
-- [x] `anonymize_sensitive_emr_logs.py` để băm/GIẢ danh hóa (pseudonymization, không phải ẩn danh thật) trường thông tin nhạy cảm trong **file log/dataset TRƯỚC KHI CÔNG KHAI** (vd `ground_truth_sql.log`). Đây là 1 trong **2 làn khử nhận dạng tách bạch**: (a) đường nạp ELK dùng Ingest Pipeline `emr-anonymize-postingest` (redact định danh trực tiếp ngay trong index — xem REPLAY_RUNBOOK mục 4.2); (b) script Python này có `REGEX_CLINICAL` che giá trị lâm sàng ở dạng `Cột='...'` trong câu lệnh (không che được đầu ra dạng bảng của SELECT trong `.log` — nên dataset phát hành chỉ gồm `ground_truth_sql.csv` đã tách kết quả). KHÔNG nằm trên đường nạp SIEM.
+- [x] `anonymize_sensitive_emr_logs.py` để băm/GIẢ danh hóa (pseudonymization, không phải ẩn danh thật) trường thông tin nhạy cảm trong **file log/dataset TRƯỚC KHI CÔNG KHAI** (ví dụ `ground_truth_sql.log`). Đây là 1 trong **2 làn khử nhận dạng tách bạch**: (a) đường nạp ELK dùng Ingest Pipeline `emr-anonymize-postingest` (redact định danh trực tiếp ngay trong index — xem REPLAY_RUNBOOK mục 4.2); (b) script Python này có `REGEX_CLINICAL` che giá trị lâm sàng ở dạng `Cột='...'` trong câu lệnh (không che được đầu ra dạng bảng của SELECT trong `.log` — nên dataset phát hành chỉ gồm `ground_truth_sql.csv` đã tách kết quả). KHÔNG nằm trên đường nạp SIEM.
 
 ### 3 kịch bản tấn công lẩn tránh & cấu hình Telemetry (Phần 2)
 - [x] Cấu hình `Enable-LDAP-1644-Diagnostics.reg` trên Domain Controller và `sysmon_clinic_config.xml` trên máy chủ HIS.

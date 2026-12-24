@@ -8,9 +8,15 @@ cùng một đoạn giải thích ở nhiều file. (Số liệu cụ thể TP/F
 - Precision/Recall đo ở **mức cảnh báo (alert-level)** cho CẢ V1/V2/V4 lẫn V3. V1/V2/V4 xuất event-level từ Kibana
   Discover rồi được **gom thành cảnh báo** bằng `label_alerts_from_ground_truth.py --collapse-window` (cùng luật,
   cùng nhóm source.ip/tài khoản, trong một cửa sổ cố định CHỌN TRƯỚC khi xem số). V3 vốn đã alert-level qua `apply_threshold()`.
-- Lý do: nếu để event-level, `TP` (và Precision) bị **số vòng lặp trong script tấn công** thao túng (vd `QueryCount`
+- Lý do: nếu để event-level, `TP` (và Precision) bị **số vòng lặp trong script tấn công** thao túng (ví dụ `QueryCount`
   ở SC1-1B, `WHILE <= 80` ở SC3-P4C): tăng vòng lặp làm Precision tăng ảo mà chất lượng luật không đổi. Gom alert-level
-  khử hẳn lỗ này. Vẫn giữ cột `n_events` để đối chiếu cách đếm theo sự kiện.
+  làm nhẹ hẳn lỗ này (nó bỏ phụ thuộc vào số vòng lặp *bên trong* một cửa sổ) — không tuyệt đối: một pha kéo dài quá
+  cửa sổ 5 phút vẫn sinh nhiều cảnh báo, nên con số alert-level vẫn hơi phụ thuộc độ dài pha, chỉ không còn bị số vòng
+  lặp thao túng trực tiếp.
+- **Báo cáo song song cả event-level.** `calculate_confusion_matrix.py` xuất thêm `TP_events`/`FP_events`/`precision_event`
+  (cộng cột `n_events`; V3 không có `n_events` → mỗi cảnh báo tính 1 sự kiện, chỉ có nghĩa ở alert-level). Lý do: alert-level
+  gom 5 phút có thể **che bùng nổ FP của V2** (nền HIS đẩy nhiều sự kiện nhưng gom lại còn ít cảnh báo); lập luận "FP của V2
+  tăng mạnh" chỉ thấy rõ ở event-level. Số headline trong quyển là alert-level; event-level đi kèm để đối chiếu cách đếm.
 
 ## 2. Trục của biểu đồ Precision–Recall
 - Trục X = `phase_recall_lt_rate` = (số PHA lẩn tránh bắt được)/(tổng pha lẩn tránh có chạy). KHÔNG dùng
@@ -40,6 +46,11 @@ cùng một đoạn giải thích ở nhiều file. (Số liệu cụ thể TP/F
 - V4 canh cả 5 service-SPN đã biết nên bắt 2A–2D; **V3 không thêm pha so với V4 trên tập này**. Vai trò riêng của V3
   (chiều khác, không trùng V4): phát hiện theo **tần suất/số SPN riêng biệt** → bắt sweep cả **SPN LẠ ngoài 5 cái**
   (tài khoản dịch vụ mới whitelist V4 chưa liệt kê). Đây là lập luận phòng thủ đa tầng V3 ∥ V4.
+- **Đánh đổi của V3 (ghi thẳng, không giấu):** ngưỡng tần suất `value_count ≥ N` giúp V3 **ít FP** (chỉ nổ khi một
+  client chạm nhiều SPN riêng biệt trong cửa sổ, nên nền health-check 1-SPN không kích hoạt) — nhưng cái giá là **bỏ
+  lọt tấn công low-and-slow nằm DƯỚI ngưỡng**: kẻ tấn công chỉ xin 1 vé mỗi cửa sổ (pha 2C) hoặc rải các SPN qua nhiều
+  cửa sổ thì không bao giờ chạm N → V3 không bắt. Đây đúng là chỗ V4 (whitelist ngữ cảnh, bắt từng vé) bù cho V3; không
+  luật nào một mình đủ, nên quyển trình bày V3 và V4 là hai tầng bù trừ chứ không phải V3 trội hơn V2 về mọi mặt.
 
 ## 6. SC1-V4 — ca kiểm thử whitelist (functional verification)
 - Phần lớn mức giảm FP của SC1-V4 đến từ `selection_sensitive` (chỉ 1644 chứa servicePrincipalName/adminCount…).
@@ -51,13 +62,13 @@ cùng một đoạn giải thích ở nhiều file. (Số liệu cụ thể TP/F
 - (a) Đường nạp ELK: Ingest Pipeline `emr-anonymize-postingest` redact **định danh trực tiếp** (CCCD/BHYT/họ tên literal)
   ngay trong index — PoC theo lược đồ lab (regex tên hard-code cho dữ liệu giả lập; thật cần tên cột/NER).
 - (b) `anonymize_sensitive_emr_logs.py` (`REGEX_CLINICAL`, giả danh hóa/pseudonymization): **chỉ** che giá trị ở dạng
-  `Cột='giá trị'` trong TEXT câu lệnh (INSERT/UPDATE, vd `ChanDoanICD10=N'...'`). **KHÔNG** xử lý được đầu ra DẠNG BẢNG
-  của SELECT trong `ground_truth_sql.log` (vd dòng `BA2026_0001  J20.9  Khang sinh 7 ngay`) → KHÔNG dựa vào script này để làm sạch `.log` đó.
+  `Cột='giá trị'` trong TEXT câu lệnh (INSERT/UPDATE, ví dụ `ChanDoanICD10=N'...'`). **KHÔNG** xử lý được đầu ra DẠNG BẢNG
+  của SELECT trong `ground_truth_sql.log` (ví dụ dòng `BA2026_0001  J20.9  Khang sinh 7 ngay`) → KHÔNG dựa vào script này để làm sạch `.log` đó.
 - **Chính sách phát hành:** CHỈ phát hành `ground_truth_sql.csv` (timestamp,scenario,phase — không chứa kết quả lâm sàng),
   KHÔNG phát hành `ground_truth_sql.log` thô.
 - Trường lâm sàng (ChanDoanICD10/PhacDoDieuTri) là KẾT QUẢ SELECT, không nằm trong `statement` đã index (statement chỉ là
   TEXT câu lệnh) → KHÔNG thêm regex ICD vào pipeline live vì sẽ cắt nhầm mã hồ sơ
-  (vd `BA2026` chứa chuỗi khớp mẫu ICD) và hỏng token phát hiện.
+  (ví dụ `BA2026` chứa chuỗi khớp mẫu ICD) và hỏng token phát hiện.
 
 ## 8. Threats to Validity (đưa thành mục riêng trong quyển)
 - **Nén thời gian:** soak nén 6 ca + 80 chu kỳ vào ~30–45' (HIS nghỉ 0.8–2.5s) → phóng đại mật độ nền

@@ -18,16 +18,16 @@ if (-not (Test-Path $GtFile)) { "timestamp,scenario,phase" | Set-Content -Path $
 
 Write-Host "[*] [SC1-1A DEFAULT] Do quet AD bang chu ky mac dinh (muc tieu: V1 bat trung)." -ForegroundColor Cyan
 
-# --- Chuan bi TRUOC moc START: cai RSAT neu thieu ---
-# setspn.exe thuoc RSAT AD Tools. Add-WindowsCapability co the mat 30-60s (tai + cai), KHONG phai recon.
-# Phai lam TRUOC khi ghi moc START, neu khong thoi gian cai se lot vao cua so ground truth SC1-1A (khong co su kien
-# tan cong nao) -> lam lech interval gan nhan. Sau khi dam bao co setspn moi bat dau "dong ho" tan cong.
+# --- Dieu kien tien quyet: setspn.exe phai co san ---
+# setspn.exe la cong cu san cua Windows Server (RSAT AD DS tools), da duoc 06_WS01_Stage2_InitWorkstation.ps1
+# bao dam cai dat o buoc dung lab. KHONG cai dat trong script tan cong nay: thoi gian tai/cai RSAT (30-60s)
+# neu lot vao giua moc START/END se lam phong cua so ground truth SC1-1A va lech interval gan nhan.
+# Thieu setspn -> dung ngay, KHONG ghi moc ground truth (tranh tao mot cua so tan cong rong).
 if (-not (Get-Command setspn.exe -ErrorAction SilentlyContinue)) {
-    Write-Host "[i] WS01 chua co setspn.exe. Dang cai RSAT AD Tools (tinh nang san cua Windows, co the lau)..." -ForegroundColor Gray
-    Add-WindowsCapability -Online -Name "Rsat.ActiveDirectory.DS-LDAP.Tools~~~~0.0.1.0" | Out-Null
+    throw "Khong tim thay setspn.exe tren WS01. Chay lai 06_WS01_Stage2_InitWorkstation.ps1 de cai RSAT AD DS tools truoc khi chay kich ban nay."
 }
 
-# Ghi moc ground truth ra CSV de gan nhan .evtx (chi SAU khi RSAT da san sang).
+# Ghi moc ground truth ra CSV de gan nhan .evtx (chi SAU khi da chac chan co setspn).
 "$(Get-Date -Format 'o'),SC1-1A,START" | Add-Content -Path $GtFile
 Write-Host "    BAT DAU (ghi lai lam ground truth): $(Get-Date -Format 'o')" -ForegroundColor Yellow
 

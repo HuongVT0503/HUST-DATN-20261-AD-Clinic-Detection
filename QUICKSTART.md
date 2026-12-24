@@ -7,7 +7,7 @@
 |---|------|-----------|-------------------|
 | 1 | Tạo Security Group + ghim Private IP tĩnh cho 3 máy (WS01 = 172.31.10.30 nằm trong whitelist V4) | AWS Console | `AWS_EC2_3VM_DEPLOYMENT_GUIDE.md` §1 |
 | 2 | Launch 3 EC2 Windows Server 2022 (DC01, SRV02, WS01), đưa repo lên `C:\` | AWS / RDP | guide §1–2 |
-| 3 | DC01: dựng forest + 200 user + telemetry + Sysmon | DC01 | guide §3 |
+| 3 | DC01: dựng forest + 205 user + telemetry + Sysmon | DC01 | guide §3 |
 | 4 | SRV02: SQL + SMB + Audit + Sysmon -> chạy khối kiểm tra §4.3 | SRV02 | guide §4 |
 | 5 | WS01: join + quyền + Sysmon | WS01 | guide §5 |
 | 6 | Bật sinh nhiễu: driver `Invoke-ClinicNoiseSoak.ps1` (giao ca + đồng bộ HIS + IT admin trên WS01, backup trên SRV02) ~30–60 phút | WS01 + SRV02 | guide §6 |

@@ -5,7 +5,7 @@
     Mục đích: 1 vé nằm dưới ngưỡng đếm của SC2-V3, còn SC2-V4 vẫn bắt vì danh tính xin vé
     không thuộc whitelist (SVC_HIS_Sync tại WS01).
 .NOTES
-    Lab cô lập. MITRE T1558.003. Chạy SAU 2B, trong ngữ cảnh tài khoản đã chiếm (vd BS_BacSi001 @ WS01).
+    Lab cô lập. MITRE T1558.003. Chạy SAU 2B, trong ngữ cảnh tài khoản đã chiếm (ví dụ BS_BacSi001 @ WS01).
     - klist purge: vé của 2B còn trong cache thì Windows trả vé từ cache, không gửi TGS-REQ -> không có 4769.
     - END = START + Stopwatch: Get-Date trên Windows PowerShell chỉ mịn cỡ vài ms đến ~15 ms, thao tác
       nhanh hơn 1 nhịp đồng hồ sẽ cho START = END.

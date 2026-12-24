@@ -14,7 +14,7 @@ Import-Module ActiveDirectory
 
 $DomainDN  = (Get-ADDomain).DistinguishedName
 $DomainDNS = (Get-ADDomain).DNSRoot
-# Script tự sinh đủ 200 dòng vào tệp này lúc chạy (tệp này được gitignore, không commit).
+# Script tự sinh đủ 205 dòng vào tệp này lúc chạy (tệp này được gitignore, không commit).
 # Bản xem trước 10 dòng để hình dung định dạng là clinic_staff_identities.sample_10rows.csv.
 $CsvPath   = Join-Path $PSScriptRoot "clinic_200_staff_identities.csv"
 
@@ -57,7 +57,7 @@ foreach ($grp in $ClinicGroups) {
 }
 
 # ==============================================================================
-# 2. TỰ ĐỘNG SINH ĐỦ 200 ĐỊNH DANH VÀO TỆP CSV NẾU TỆP TRỐNG HOẶC CHƯA ĐỦ
+# 2. TỰ ĐỘNG SINH ĐỦ 205 ĐỊNH DANH VÀO TỆP CSV NẾU TỆP TRỐNG HOẶC CHƯA ĐỦ
 # ==============================================================================
 $ExistingRows = if (Test-Path $CsvPath) { @(Import-Csv -Path $CsvPath) } else { @() }
 
@@ -160,7 +160,7 @@ if ($ExistingRows.Count -lt 205) {
 }
 
 # ==============================================================================
-# 3. NẠP TOÀN BỘ 200 ĐỊNH DANH TỪ CSV VÀO ACTIVE DIRECTORY
+# 3. NẠP TOÀN BỘ 205 ĐỊNH DANH TỪ CSV VÀO ACTIVE DIRECTORY
 # ==============================================================================
 $ImportedCount = 0
 foreach ($row in $ExistingRows) {
@@ -209,9 +209,17 @@ foreach ($row in $ExistingRows) {
 Set-ADUser -Identity "SVC_HIS_Database" -KerberosEncryptionType RC4,AES128,AES256
 Set-ADUser -Identity "SVC_HIS_Database" -Replace @{adminCount=1}
 
-# 4.3. Cho 4 tài khoản dịch vụ có SPN khác cũng hỗ trợ RC4+AES -> là mục tiêu kerberoast hợp lệ cho pha SWEEP (SC2-2D).
-@("SVC_PACS_Imaging", "SVC_LIS_Lab", "SVC_HIS_Report", "SVC_Backup_SQL") | ForEach-Object {
+# 4.3. Các tài khoản dịch vụ có SPN khác hỗ trợ RC4+AES -> mục tiêu kerberoast hợp lệ cho pha SWEEP (SC2-2D).
+#       SVC_LIS_Lab KHÔNG nằm ở đây: nó là tài khoản legacy CHỈ RC4 (xem 4.4) làm đích pha 2A.
+@("SVC_PACS_Imaging", "SVC_HIS_Report", "SVC_Backup_SQL") | ForEach-Object {
     Set-ADUser -Identity $_ -KerberosEncryptionType RC4,AES128,AES256 -ErrorAction SilentlyContinue
 }
+
+# 4.4. SVC_LIS_Lab = tài khoản dịch vụ LEGACY chỉ hỗ trợ RC4 -> đích của pha SC2-2A (default/loud).
+#      Vì tài khoản chỉ RC4, KDC buộc cấp vé RC4 (0x17) kể cả khi client xin bằng .NET native (không cần Rubeus).
+#      Đây là cấu hình legacy có thật ở phòng khám (dịch vụ cũ chưa nâng AES), đúng rủi ro mà CVE-2026-20833
+#      và luật SC2-V1 (lọc 0x17) nhắm tới. KHÔNG đưa SVC_LIS_Lab vào danh sách sweep SC2-2D: vé 0x17 của nó
+#      sẽ bị V1 bắt, làm bẩn lập luận "2D vượt qua V1".
+Set-ADUser -Identity "SVC_LIS_Lab" -KerberosEncryptionType RC4 -ErrorAction SilentlyContinue
 
 Write-Host "[+] Hoàn tất nạp $ImportedCount định danh mới! Tổng số AD Users hiện tại: $((Get-ADUser -Filter *).Count)" -ForegroundColor Green

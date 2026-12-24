@@ -13,7 +13,7 @@
         "replacement": "<CCCD_REDACTED>",
         "ignore_missing": true,
         "if": "ctx.event?.code == '33205'",
-        "description": "Che so CCCD 12 chu so trong message, CHI event 33205 (SQL audit). Khong duoc chay tren moi event: 4624/4625 co Logon GUID toan so 0 (vd 00000000-0000-0000-0000-000000000000) tinh co khop dung pattern 12 chu so bat dau '0' -> co the redact nham hang nghin dong neu khong co dieu kien nay."
+        "description": "Che so CCCD 12 chu so trong message, CHI event 33205 (SQL audit). Khong duoc chay tren moi event: 4624/4625 co Logon GUID toan so 0 (ví dụ 00000000-0000-0000-0000-000000000000) tinh co khop dung pattern 12 chu so bat dau '0' -> co the redact nham hang nghin dong neu khong co dieu kien nay."
       }
     },
     {
@@ -81,6 +81,14 @@
         "field": "winlog.event_data.SearchFilter",
         "target_field": "winlog.event_data.SearchFilter_lc",
         "ignore_missing": true
+      }
+    },
+    {
+      "set": {
+        "field": "winlog.event_data.ScriptBlockText",
+        "copy_from": "powershell.file.script_block_text",
+        "if": "ctx.winlog?.event_data?.ScriptBlockText == null && ctx.powershell?.file?.script_block_text != null",
+        "description": "Winlogbeat 8.12.2 (routing pipeline, kenh PowerShell/Operational) doi ten winlog.event_data.ScriptBlockText -> powershell.file.script_block_text. Bu lai truong goc de buoc lowercase ben duoi tao duoc ScriptBlockText_lc, neu khong EP-PS-4104 ra 0 hit."
       }
     },
     {

@@ -15,6 +15,18 @@ Write-Host "[*] [WS01 - Stage 2] Repo root: $RepoRoot" -ForegroundColor Cyan
 Add-LocalGroupMember -Group "Remote Desktop Users" -Member "CLINIC\GRP_BacSi", "CLINIC\GRP_YTa", "CLINIC\GRP_LeTan" -ErrorAction SilentlyContinue
 Add-LocalGroupMember -Group "Users" -Member "CLINIC\GRP_BacSi", "CLINIC\GRP_YTa", "CLINIC\GRP_LeTan" -ErrorAction SilentlyContinue
 
+# 1b. Bảo đảm có setspn.exe + module ActiveDirectory cho Kịch bản 1A (dò quét SPN native).
+#     WS01 là Windows Server 2022 nên dùng Install-WindowsFeature RSAT-AD-Tools (KHÔNG phải Add-WindowsCapability,
+#     vốn là cơ chế RSAT của Windows client). Cài ở bước dựng lab để script tấn công không phải cài (tránh thời
+#     gian cài lọt vào cửa sổ ground truth SC1-1A).
+if (-not (Get-Command setspn.exe -ErrorAction SilentlyContinue)) {
+    Write-Host "[*] Cài RSAT-AD-Tools (chứa setspn.exe) trên WS01..." -ForegroundColor Cyan
+    Install-WindowsFeature -Name RSAT-AD-Tools -IncludeAllSubFeature | Out-Null
+}
+if (-not (Get-Command setspn.exe -ErrorAction SilentlyContinue)) {
+    Write-Warning "Chua thay setspn.exe sau khi cai RSAT-AD-Tools. Kiem tra lai truoc khi chay Kich ban 1A."
+}
+
 # 2. Cài Chocolatey + sqlcmd
 Set-ExecutionPolicy Bypass -Scope Process -Force
 [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072

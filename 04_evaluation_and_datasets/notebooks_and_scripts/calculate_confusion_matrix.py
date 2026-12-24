@@ -6,7 +6,10 @@ calculate_confusion_matrix.py
 Tu cac file canh bao DA GAN NHAN (output cua label_alerts_from_ground_truth.py), tinh chi so cho V1-V4.
 
 ĐINH NGHIA (2 muc, khong tron lan):
-  - Muc canh bao : TP, FP dem theo tung canh bao.  Precision = TP / (TP + FP).
+  - Muc canh bao (alert-level): TP, FP dem theo tung canh bao (sau gom 5min).  Precision = TP / (TP + FP).
+  - Muc su kien (event-level): TP_events, FP_events = tong cot n_events; precision_event = TP_ev/(TP_ev+FP_ev).
+      Bao SONG SONG de khong che bung no FP cua V2 (gom 5min nen nhieu HIS). Lap luan "FP V2 tang gap doi"
+      chi dung o event-level. V3 khong co n_events (da alert-level) -> event-level = alert-level cho V3.
   - Muc kich ban : Detection Rate (DR) = so kich ban co >=1 canh bao TP / tong so kich ban.
       DR_T  = DR tinh rieng ban thuong        (pha SC1-1A, SC2-2A, SC3-P3)
       DR_LT = DR tinh rieng cac PHA LAN TRANH (vuot luat mac dinh V1; xem ghi chu BAN_LAN_TRANH ben duoi)
@@ -18,7 +21,7 @@ Tu cac file canh bao DA GAN NHAN (output cua label_alerts_from_ground_truth.py),
 LUU Y: detection_rate (muc HO kich ban) KHONG dung lam truc recall cua bieu do PR: V1 bat 3 pha thuong
   -> detection_rate = 3/3 = 1.0 du bo lot MOI pha evasive. Bieu do PR ve theo phase_recall_lt_rate.
   --skip-phases: pha khong chay lan nay (vd seed_1 khong chay SC2-2C) -> loai khoi mau so, khong tinh "bo lot".
-  --combine V3 V4: them 1 hang danh gia TO HOP chay song song (hop canh bao), phuc vu khuyen nghi van hanh.
+  --combine V3 V4: them 1 hang danh gia TO HOP chay song song; TP khu trung theo pha, FP giu hop (xem --combine).
 
 ĐAU VAO:  --labeled  cac CSV co cot rule_version, label, matched_scenario.
 ĐAU RA:   --out      metrics_summary.csv (plot_precision_recall_tradeoff.py doc file nay).
@@ -61,8 +64,11 @@ def main():
                     help="Pha KHONG chay trong lan thu nay (vd seed_1 khong chay SC2-2C) -> loai khoi mau so "
                          "phase_recall de khong bi tinh la 'bo lot'.")
     ap.add_argument("--combine", nargs="*", default=None,
-                    help="Danh gia TO HOP cac phien ban chay song song (vd --combine V3 V4): them 1 hang "
-                         "hop canh bao cua cac phien ban do (TP/FP/pha = hop), phuc vu khuyen nghi van hanh.")
+                    help="Danh gia TO HOP cac phien ban chay song song (vd --combine V3 V4): them 1 hang. "
+                         "TP khu trung CHI GIUA CAC PHIEN BAN (pha bi nhieu phien ban bat chi tinh TP cua 1 phien "
+                         "ban, giu phien ban nhieu canh bao nhat o pha do; KHONG gop 2 canh bao hop le trong cung "
+                         "1 phien ban). Cot TP_overlap_removed = so TP trung giua phien ban bi loai. FP giu HOP. "
+                         "Event-level (TP_events/FP_events) tinh tren union TRUOC khu trung.")
     args = ap.parse_args()
 
     frames = []
@@ -93,7 +99,38 @@ def main():
     rows = []
     unknown_phases = set()
 
-    def metrics_row(ver, g):
+    def metrics_row(ver, g, dedup_tp=False):
+        tp_overlap_removed = 0
+        # ĐO SONG SONG EVENT-LEVEL: tinh TRUOC khi khu trung, tren TOAN BO g (union). alert-level (tp/fp ben duoi)
+        #   gom 5min CO THE CHE bung no FP cua V2 (nen HIS day su kien nhung gom lai con it canh bao). Muc su kien
+        #   la TONG VOLUME that su (analyst thay het su kien ca hai luat khop) nen KHONG khu trung. V3 khong co
+        #   n_events (da la correlation alert-level) -> moi dong tinh 1 su kien. "FP tang gap doi" chi dung o event-level.
+        if "n_events" in g.columns:
+            ne = pd.to_numeric(g["n_events"], errors="coerce").fillna(1)
+            tp_ev = int(ne[g["label"] == "TP"].sum())
+            fp_ev = int(ne[g["label"] == "FP"].sum())
+        else:
+            tp_ev = int((g["label"] == "TP").sum())
+            fp_ev = int((g["label"] == "FP").sum())
+        precision_event = tp_ev / (tp_ev + fp_ev) if (tp_ev + fp_ev) > 0 else float("nan")
+        if dedup_tp:
+            # Hang TO HOP (vd V3+V4 song song): mot pha bi CA HAI phien ban bat se co TP o ca hai -> dem 2 lan lam
+            # phong TP alert-level. Khu trung CHI GIUA CAC PHIEN BAN: voi moi pha, neu nhieu phien ban cung co TP
+            # thi GIU dong TP cua MOT phien ban (phien ban nhieu dong TP nhat o pha do, de khong mat vi du 1B dai
+            # sinh 2 canh bao cua V4), bo TP cua phien ban khac. KHONG dung drop_duplicates (se gop ca 2 canh bao
+            # hop le trong CUNG mot phien ban cua pha dai). FP giu HOP. Event-level da tinh o tren (truoc khu trung).
+            tp_mask = g["label"] == "TP"
+            tp_rows = g[tp_mask]
+            keep_idx = []
+            for _, grp in tp_rows.groupby(["matched_scenario", "matched_phase"], dropna=False):
+                if grp["rule_version"].nunique() <= 1:
+                    keep_idx.extend(grp.index.tolist())          # 1 phien ban -> giu het (khong co trung phien ban)
+                else:
+                    keep_ver = grp.groupby("rule_version").size().idxmax()
+                    kept = grp[grp["rule_version"] == keep_ver]
+                    keep_idx.extend(kept.index.tolist())
+                    tp_overlap_removed += len(grp) - len(kept)
+            g = pd.concat([tp_rows.loc[keep_idx], g[~tp_mask]], ignore_index=True)
         tp = int((g["label"] == "TP").sum())
         fp = int((g["label"] == "FP").sum())
         if tp + fp != len(g):
@@ -114,6 +151,9 @@ def main():
             "rule_version": ver,
             "TP": tp, "FP": fp, "alerts": int(len(g)),
             "precision": round(precision, 4),
+            "TP_events": tp_ev, "FP_events": fp_ev,
+            "precision_event": round(precision_event, 4),
+            "TP_overlap_removed": tp_overlap_removed,
             "detection_rate": round(len(detected) / total_scen, 4),
             "DR_T": f"{len(det_t)}/{total_scen}",
             "DR_LT": f"{len(det_lt)}/{total_scen}",
@@ -145,7 +185,7 @@ def main():
         return data[data["rule_version"] == ver]
 
     if comb:
-        _, rowc = metrics_row(comb_name, sel(comb_name))
+        _, rowc = metrics_row(comb_name, sel(comb_name), dedup_tp=True)
         rows.append(rowc)
         versions = versions + [comb_name]
 

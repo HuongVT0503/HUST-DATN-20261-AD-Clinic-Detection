@@ -2,7 +2,7 @@
 .SYNOPSIS
     02_DC01_Stage2_ConfigureAD_Audit.ps1
     Chạy trên DC01 SAU khi đã reboot và đăng nhập lại bằng CLINIC\Administrator.
-    - Nạp 6 OU, 5 Group, 200 định danh + 2 service account (gọi Import-ClinicADUsers.ps1).
+    - Nạp 6 OU, 5 Group, 205 định danh + 2 service account (gọi Import-ClinicADUsers.ps1).
     - Bật telemetry phía phòng thủ: Registry 1644, auditpol 4769/4624/4625, nới .evtx.
     - Cài Sysmon trên DC01.
 .NOTES
@@ -14,7 +14,7 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 Write-Host "[*] [DC01 - Stage 2] Repo root: $RepoRoot" -ForegroundColor Cyan
 
-# 1. Nạp định danh phòng khám (script tự sinh đủ 200 user vào CSV nếu CSV chưa đủ)
+# 1. Nạp định danh phòng khám (script tự sinh đủ 205 user vào CSV nếu CSV chưa đủ)
 $ImportScript = Join-Path $RepoRoot "01_clinic_lab_and_noise\ad_identity_200_users\Import-ClinicADUsers.ps1"
 powershell.exe -ExecutionPolicy Bypass -File $ImportScript
 

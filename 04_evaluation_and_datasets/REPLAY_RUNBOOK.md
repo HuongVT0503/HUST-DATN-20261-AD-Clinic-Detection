@@ -37,6 +37,20 @@ copy ..\..\02_telemetry_and_scenarios\telemetry_configs\winlogbeat_evtx_replay.y
 mkdir C:\evtx 2>$null
 copy ..\..\04_evaluation_and_datasets\evtx_master_datasets\*.evtx C:\evtx\
 ```
+**TRƯỚC khi nạp — đặt mapping `wildcard` cho các trường bản-chữ-thường (BẮT BUỘC, một lần).** Các trường `ScriptBlockText_lc` (ScriptBlock của script tấn công dài ~1.600–2.500 ký tự), `statement_lc`, `SearchFilter_lc` nếu để kiểu `keyword` mặc định sẽ bị `ignore_above` (~1024) cắt ÂM THẦM → không index được giá trị dài → luật V4 và `EP-PS-4104` bỏ lọt. Đặt mapping kiểu `wildcard` (không giới hạn độ dài) qua index template TRƯỚC khi có doc đầu tiên, để khỏi phải nạp lại. Chạy trong WSL2 (ES đã lên ở §1):
+```bash
+curl -s -X PUT "localhost:9200/_index_template/clinic-replay-lc" -H 'Content-Type: application/json' -d '{
+  "index_patterns": ["winlogbeat-clinic-replay-*"],
+  "priority": 500,
+  "template": { "mappings": { "properties": { "winlog": { "properties": { "event_data": { "properties": {
+    "ScriptBlockText_lc": { "type": "wildcard" },
+    "statement_lc":       { "type": "wildcard" },
+    "SearchFilter_lc":    { "type": "wildcard" }
+  }}}}}}}
+}'
+```
+> `priority: 500` cao hơn template của Winlogbeat nên mapping này được ưu tiên cho 3 trường trên; các trường khác vẫn theo template Winlogbeat. (Kiểu `wildcard` lưu nguyên giá trị dài và vẫn truy vấn được wildcard như `keyword`.)
+
 ```powershell
 # Chạy 1 lần để cài sẵn ingest pipeline của Winlogbeat vào ES:
 .\winlogbeat.exe setup --pipelines -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\dc01_sysmon.evtx"
@@ -104,7 +118,7 @@ Nếu cặp `*_lc` nào = 0 thì luật V4 / `EP-PS-4104` tương ứng sẽ ra 
 # So 2 số: ScriptBlockText vs ScriptBlockText_lc (phải BẰNG nhau; _lc nhỏ hơn = bị ignore_above cắt)
 curl -s "localhost:9200/winlogbeat-clinic-replay-*/_mapping/field/winlog.event_data.ScriptBlockText_lc?pretty" | grep -A3 ignore_above
 ```
-Nếu `_lc` nhỏ hơn: đặt mapping `ScriptBlockText_lc` kiểu `text` (hoặc `keyword` với `ignore_above` đủ lớn, vd 32766) qua dynamic template / index template rồi nạp lại từ đầu (mục 2). Giá trị `param1` của 33205 cũng theo nguyên lý này (xem Phụ lục B) — đó là lý do tách trường ở 4.1.
+Nếu `_lc` nhỏ hơn: đặt mapping `ScriptBlockText_lc` kiểu `text` (hoặc `keyword` với `ignore_above` đủ lớn, ví dụ 32766) qua dynamic template / index template rồi nạp lại từ đầu (mục 2). Giá trị `param1` của 33205 cũng theo nguyên lý này (xem Phụ lục B) — đó là lý do tách trường ở 4.1.
 
 **Dương tính giả của regex khử nhận dạng (đã xử lý trong pipeline):** gsub CCCD nếu không giới hạn `"if": "ctx.event?.code == '33205'"` sẽ chạy trên mọi event — và Logon GUID toàn số 0 `{00000000-0000-0000-0000-000000000000}` (phổ biến ở 4624 logon SYSTEM) khớp nhầm pattern CCCD. Cơ chế: regex `\b0\d{11}\b` khớp trúng **nhóm 12 ký tự cuối** của GUID (dấu `-` và `}` đóng vai ranh giới từ `\b`) → redact nhầm hàng nghìn dòng. Pipeline hiện tại đã thêm `if` giới hạn chỉ chạy trên `event.code == 33205`. Nếu đã lỡ chạy bản cũ (không có `if`) → xóa data stream, nạp lại từ đầu (mục 2) với pipeline mới (giá trị gốc đã mất, không `_update_by_query` sửa lại được).
 
@@ -196,9 +210,10 @@ python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/
   --force-version EP --pad 5s --ground-truth $SEED/ground_truth.csv \
   --collapse-window 5min --collapse-group winlog.user.name \
   --out $SEED/ep_ps_4104_labeled.csv
-# Precision/Recall cho lớp EP-PS-4104 (báo cáo RIÊNG, không trộn vào ma trận V1-V4):
+# Precision/Recall cho lớp EP-PS-4104 (báo cáo RIÊNG, không trộn vào ma trận V1-V4).
+# --skip-phases SC2-2C: EP phủ cả SC1+SC2; seed_1 KHÔNG chạy 2C nên loại khỏi mẫu số (seed_2 BỎ cờ này, như 6.4).
 python3 -I calculate_confusion_matrix.py --labeled $SEED/ep_ps_4104_labeled.csv \
-  --scenario-list SC1 SC2 --versions EP --out $SEED/metrics_ep_ps_4104.csv \
+  --scenario-list SC1 SC2 --versions EP --skip-phases SC2-2C --out $SEED/metrics_ep_ps_4104.csv \
   --by-scenario-out $SEED/ep_by_scenario.csv --by-phase-out $SEED/ep_by_phase.csv
 ```
 > **Giới hạn phương pháp gán nhãn theo cửa sổ (ghi vào Chương Thiết kế):** `--attack-ip` loại được nhiễu từ máy KHÁC, nhưng không tách được nhiễu hợp lệ phát từ **chính WS01** rơi vào cửa sổ tấn công. Ví dụ SC1-1B kéo dài vài phút: mọi 1644 nền do Windows trên WS01 tự sinh trong khoảng đó sẽ bị tính TP thay vì FP (làm phồng Precision của V2); tương tự vé 4769 hợp lệ phát từ WS01 trong cửa sổ SC2. Đây là giới hạn cố hữu của static labeling theo thời gian, cần nêu rõ trong báo cáo (không che bằng cách chọn IP).
@@ -216,10 +231,11 @@ python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/
   --group-col source.ip --attack-ip 172.31.10.30 --exclude-source-ip 172.31.10.10 \
   --ground-truth $GT --out $SEED/v3_sc1_labeled.csv
 # SC2-V3 = value_count: đếm SỐ SPN RIÊNG BIỆT (ServiceName) mỗi client (TargetUserName) xin -> bắt kerberoast sweep (SC2-2D).
+# --attack-ip 172.31.10.30: chỉ tính TP khi vé đến từ WS01 (nhất quán với SC2-V2/V4 ở 6.2; loại 4769 nền từ DC/SRV02 rơi trùng cửa sổ).
 python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/alerts_v3_sc2.csv \
   --force-version V3 --scenario SC2 --match-scenario --pad 5s --threshold auto --window 10min \
   --group-col winlog.event_data.TargetUserName --distinct-col winlog.event_data.ServiceName \
-  --ground-truth $GT --out $SEED/v3_sc2_labeled.csv
+  --attack-ip 172.31.10.30 --ground-truth $GT --out $SEED/v3_sc2_labeled.csv
 # SC3-V3 = kỹ thuật TRÍCH XUẤT LẶP từng hồ sơ (pha SC3-P4C).
 python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/alerts_v3_sc3.csv \
   --force-version V3 --scenario SC3 --match-scenario --pad 5s --threshold auto --window 1min \
@@ -241,7 +257,7 @@ python3 -I calculate_confusion_matrix.py --labeled $SEED/*_sc*_labeled.csv \
   --by-scenario-out $SEED/metrics_by_scenario.csv --by-phase-out $SEED/metrics_by_phase.csv
 python3 -I plot_precision_recall_tradeoff.py --metrics $SEED/metrics_summary.csv --outdir $SEED/figures
 ```
-`calculate_confusion_matrix.py` xuất 3 file (phải truyền đủ `--out`, `--by-scenario-out`, `--by-phase-out` vào `$SEED/`, nếu không 2 file sau rơi vào thư mục mã nguồn và bị ghi đè giữa các seed): `metrics_summary.csv`, `metrics_by_scenario.csv`, `metrics_by_phase.csv`. Sau khi gom alert-level ở 6.2, **Precision đếm theo CẢNH BÁO (alert-level, đồng nhất cả V1-V4)**; Detection Rate đếm theo kịch bản (`DR_T` bản thường, `DR_LT` bản lẩn tránh); **trục X biểu đồ PR = `phase_recall_lt_rate`** (tỉ lệ pha lẩn tránh bắt được, mịn hơn `DR_LT`). Hàng `V3+V4` cộng cảnh báo 2 phiên bản (hành vi bị cả hai bắt đếm 2 lần — nêu rõ trong quyển). `$SEED/metrics_summary.csv` + ảnh trong `$SEED/figures/` là số liệu thật (Chương Kết quả).
+`calculate_confusion_matrix.py` xuất 3 file (phải truyền đủ `--out`, `--by-scenario-out`, `--by-phase-out` vào `$SEED/`, nếu không 2 file sau rơi vào thư mục mã nguồn và bị ghi đè giữa các seed): `metrics_summary.csv`, `metrics_by_scenario.csv`, `metrics_by_phase.csv`. Sau khi gom alert-level ở 6.2, **Precision đếm theo CẢNH BÁO (alert-level, đồng nhất cả V1-V4)**; Detection Rate đếm theo kịch bản (`DR_T` bản thường, `DR_LT` bản lẩn tránh); **trục X biểu đồ PR = `phase_recall_lt_rate`** (tỉ lệ pha lẩn tránh bắt được, mịn hơn `DR_LT`). Ngoài `precision` (alert-level) còn có `precision_event`/`TP_events`/`FP_events` (event-level, để không che bùng nổ FP của V2). Hàng `V3+V4` khử trùng TP theo pha (pha bị cả hai bắt chỉ tính 1 lần; cột `TP_overlap_removed` = số TP trùng bị loại), FP giữ hợp. `$SEED/metrics_summary.csv` + ảnh trong `$SEED/figures/` là số liệu thật (Chương Kết quả).
 
 ### 6.5. Chạy nhiều seed (tránh ghi đè, giữ seed độc lập)
 - Mỗi seed: một index sạch (xóa index theo pattern, mục 2), `.evtx`/ground truth/CSV để riêng trong `seed_1/`, `seed_2/`. Ground truth (`ground_truth.csv`, `ground_truth_sql.log`) của mỗi seed PHẢI nằm trong `$SEED/` (mục 6.2 đã trỏ `$SEED/`). Toàn bộ mục 6 ghi vào `$SEED/` nên **đổi `export SEED=../seed_2` là đủ**, không ghi đè seed_1.
@@ -259,12 +275,12 @@ Mục đích: chứng minh dù kẻ tấn công tắt audit TRƯỚC thì chính
 Chạy đầy đủ như một dataset con (vào **index riêng**), gồm cả bước tách trường và ẩn danh:
 ```bash
 # 1) Nạp srv02_application_variant_audit_first.evtx vào INDEX RIÊNG. BẪY TEMPLATE: winlogbeat_evtx_replay.yml chỉ
-#    gắn index template cho pattern winlogbeat-clinic-replay-*. Nếu nạp vào index tên KHÁC (vd winlogbeat-clinic-variant-*)
+#    gắn index template cho pattern winlogbeat-clinic-replay-*. Nếu nạp vào index tên KHÁC (ví dụ winlogbeat-clinic-variant-*)
 #    thì mapping Winlogbeat KHÔNG tự áp -> dùng lại pattern winlogbeat-clinic-replay-variant-* (vẫn khớp template),
 #    HOẶC copy index template sang pattern mới trước khi nạp. Đặt EVTX_FILE + index qua -E khi chạy winlogbeat (mục 2).
 # 2) Chạy LẠI 4.1 (clinic-classic-fields) và 4.2 (emr-anonymize-postingest, kèm q= 1644/33205/4104) trên index riêng đó
 #    -> thiếu 4.1 thì không có action_id/statement; thiếu 4.2 thì không có statement_lc -> SC3_V4 ra 0 hit.
-# 3) Kibana → Data Views: TẠO data view mới cho index riêng (vd winlogbeat-clinic-replay-variant-*, time field @timestamp),
+# 3) Kibana → Data Views: TẠO data view mới cho index riêng (ví dụ winlogbeat-clinic-replay-variant-*, time field @timestamp),
 #    rồi chạy saved query SC3_V4 trên data view đó -> xuất alerts_v4_variant.csv vào seed hiện tại.
 cd 04_evaluation_and_datasets/notebooks_and_scripts
 # convert --variant giữ 2 pha con: SC3-VAR-P2 (thêm role) và SC3-VAR-AUDITOFF (tắt audit), cách nhau 20s

@@ -1,6 +1,7 @@
 title: "[SC3-V4] Thao tung CSDL benh an - chot chan critical (TT13)"
 id: 11111111-0003-4004-a004-000000000025
 status: experimental
+license: "MIT"   # luat tu viet cua do an (xem CREDITS.md)
 description: >
   V4 (toi uu ngu canh + phap ly) cho Kich ban 3. Chot chan CRITICAL, khong whitelist cho ai: doi quyen, tat audit,
   DELETE/DROP/TRUNCATE, go chu ky so (DaKySoTT13=0), bat xp_cmdshell. Them nhanh DOC RONG benh an NEO THEO DANH TINH:
@@ -51,7 +52,7 @@ detection:
       - 'audit'
       - 'state'              # them 'state' de token 'off' khong khop nham 'office'/'offset' (phai di cung STATE)
       - 'off'
-  grp_auditoff_dbspec:       # tat AUDIT SPECIFICATION (server/database) - vd ALTER DATABASE AUDIT SPECIFICATION [...] WITH (STATE=OFF):
+  grp_auditoff_dbspec:       # tat AUDIT SPECIFICATION (server/database) - ví dụ ALTER DATABASE AUDIT SPECIFICATION [...] WITH (STATE=OFF):
     EventID: 33205           #   tat rieng spec dang ghi 33205 cho bang benh an se mat dau doc/xoa ma KHONG dung 'server audit' -> bit lo nay
     statement_lc|contains|all:
       - 'audit'
@@ -91,7 +92,7 @@ detection:
   condition: dml_delete_hoso or dml_unsign_hoso or grp_rolechange or grp_rolechange_sp or grp_auditoff or grp_auditoff_dbspec or grp_auditdrop or grp_droptable or grp_truncate or sel_xpcmd or (sel_read_hoso and not filter_report_identity and not filter_single_record)
 falsepositives:
   - "Bao tri CSDL co phe duyet (doi chieu lich bao tri). Moi truong hop khac deu phai dieu tra."
-  - "Tai khoan bao cao hop le KHAC ngoai SVC_HIS_Sync (vd cong cu BI da duyet) doc rong HoSoBenhAn -> bo sung danh tinh do vao filter_report_identity sau khi phe duyet."
+  - "Tai khoan bao cao hop le KHAC ngoai SVC_HIS_Sync (ví dụ cong cu BI da duyet) doc rong HoSoBenhAn -> bo sung danh tinh do vao filter_report_identity sau khi phe duyet."
   - "GIOI HAN dml_unsign_hoso: bat MOI UPDATE cham cot DaKySoTT13, gom ca thao tac KY HOP LE (set = 1). Lab khong sinh luu luong ky hop le nen FP=0 o day; nhung o moi truong that, moi lan ky se la 1 canh bao -> giam thieu bang cach whitelist DANH TINH dich vu ky so (giong filter_report_identity), KHONG loc theo gia tri (= 0/1) vi attacker co the dat gia tri khac va de ne khoang trang."
 level: critical
 tags:

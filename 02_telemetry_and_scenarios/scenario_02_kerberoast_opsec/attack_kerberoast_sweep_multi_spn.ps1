@@ -1,14 +1,16 @@
 <#
 .SYNOPSIS
     attack_kerberoast_sweep_multi_spn.ps1
-    Kich ban 2D (SWEEP): Kerberoasting QUET NHIEU SPN - 1 tai khoan bi chiem (vd BS_BacSi001) xin ve TGS
+    Kich ban 2D (SWEEP): Kerberoasting QUET NHIEU SPN - 1 tai khoan bi chiem (ví dụ BS_BacSi001) xin ve TGS
     cho TAT CA tai khoan dich vu co SPN trong mien, trong mot cua so ngan.
     Day la hanh vi kerberoast dien hinh (enumerate SPN -> xin ve hang loat de crack offline).
 .NOTES
     Lab co lap. MITRE: T1558.003.
-    VI SAO CO PHA NAY: lab da them cac SPN (SVC_PACS_Imaging, SVC_LIS_Lab, SVC_HIS_Report, SVC_Backup_SQL,
-    SVC_HIS_Database). Sweep tao ra NHIEU SPN RIENG BIET do CUNG 1 client xin trong cua so -> la tin hieu
-    ma SC2-V3 (value_count theo ServiceName, group-by TargetUserName) bat duoc, con HIS hop le chi xin 1 SPN.
+    VI SAO CO PHA NAY: lab co cac tai khoan dich vu RC4+AES (SVC_PACS_Imaging, SVC_HIS_Report, SVC_Backup_SQL,
+    SVC_HIS_Database) lam dich sweep. Sweep tao ra NHIEU SPN RIENG BIET do CUNG 1 client xin trong cua so -> la
+    tin hieu ma SC2-V3 (value_count theo ServiceName, group-by TargetUserName) bat duoc, con HIS hop le chi xin 1 SPN.
+    KHONG gom SVC_LIS_Lab (tai khoan legacy chi RC4, la dich pha 2A): ve cua no la 0x17 nen bi V1 bat, de trong
+    sweep se lam ban lap luan "2D vuot qua V1".
     Ky thuat: .NET KerberosRequestorSecurityToken xin ve TGS cho tung SPN (native, khong can Rubeus).
     Moi SPN sinh 1 Event 4769 tren DC01 (ServiceName = tai khoan dich vu, TargetUserName = client dang xin).
     Chi tiet: xem docs/PROVENANCE_detection_rules.md.

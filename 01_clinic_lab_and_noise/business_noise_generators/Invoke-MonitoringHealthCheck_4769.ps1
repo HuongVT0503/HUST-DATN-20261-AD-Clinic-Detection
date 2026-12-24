@@ -5,7 +5,7 @@
     -> moi chu ky xin ve TGS cho 2 SPN RIENG BIET (MSSQLSvc :1433 va :1434).
 .DESCRIPTION
     VI SAO CO NHIEU NAY (lam baseline SC2-V3 co nghia):
-    - Thuc te phong kham co cong cu monitoring (vd Zabbix/SCOM/health-check script) dinh ky kiem tra
+    - Thuc te phong kham co cong cu monitoring (ví dụ Zabbix/SCOM/health-check script) dinh ky kiem tra
       nhieu dich vu. Mot client hop le xin ve cho >1 SPN la binh thuong.
     - Nho co client da-SPN HOP LE nay, baseline SC2-V3 (value_count theo ServiceName, group-by TargetUserName)
       co nen cham TRAN = so SQL instance monitoring kiem -> `--threshold auto` seed_1 ra N = max nen + 1.
@@ -20,7 +20,7 @@
 .NOTES
     Ky thuat: .NET KerberosRequestorSecurityToken xin ve TGS cho tung SPN (native, khong can tool ngoai).
     Moi SPN sinh 1 Event 4769 tren DC01 (ServiceName = tai khoan dich vu, TargetUserName = SVC_Monitoring).
-    YEU CAU: chay DUOI context SVC_Monitoring (vd scheduled task) de TargetUserName = SVC_Monitoring.
+    YEU CAU: chay DUOI context SVC_Monitoring (ví dụ scheduled task) de TargetUserName = SVC_Monitoring.
     THAM SO TU QUYET (khong co nguon tham khao cu the, tac gia tu chon): so chu ky, nhip giua cac chu ky. Mac dinh mo phong vai lan health-check.
     KHONG dung chung TargetUserName voi tai khoan chay pha tan cong sweep (SC2-2D), de 2 nhom tach bach.
 #>

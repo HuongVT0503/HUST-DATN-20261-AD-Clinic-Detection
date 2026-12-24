@@ -38,9 +38,13 @@ powershell.exe -ExecutionPolicy Bypass -File $SmbScript
 
 # 4. Cài MS SQL Server Express: DEFAULT instance MSSQLSERVER, Mixed Mode, TCP 1433
 #    (khớp SPN MSSQLSvc/SRV02.clinic.local:1433 cho Kịch bản 2).
-#    Gói choco chỉ nhận /ConfigurationFile: (bỏ qua /INSTANCENAME...) -> phải dùng file .ini, k có thì nó cài mặc định instance SQLEXPRESS.
+#    Gói choco chỉ nhận /ConfigurationFile: (bỏ qua /INSTANCENAME...) -> phải dùng file .ini, không có thì nó cài mặc định instance SQLEXPRESS.
 New-Item -Path "C:\Tools" -ItemType Directory -Force | Out-Null
 $SqlIni = "C:\Tools\sql_default_instance.ini"
+# SAPWD dat manh de sa khong thanh backdoor "sa yeu"; khong kich ban/nhieu nao dung sa (tat ca Windows auth -E).
+# LUU Y: KHONG viet comment trong here-string ben duoi. Noi dung here-string se ghi nguyen van ra file .ini;
+#        SQL Server config dung ';' lam dau comment, nen '#' (hoac bat ky chu thich nao) tren dong SAPWD se bi
+#        tinh la mot phan gia tri mat khau -> cai dat that bai.
 @"
 [OPTIONS]
 ACTION="Install"
@@ -48,7 +52,7 @@ FEATURES=SQLENGINE
 INSTANCENAME="MSSQLSERVER"
 INSTANCEID="MSSQLSERVER"
 SECURITYMODE="SQL"
-SAPWD="Str0ng!sa_Clinic#2026_Xk9x"   # sa KHONG duoc dung boi bat ky kich ban/nhieu nao (tat ca Windows auth -E); dat manh de khong thanh backdoor "sa yeu"
+SAPWD="Str0ng!sa_Clinic2026_Xk9x"
 TCPENABLED="1"
 SQLSYSADMINACCOUNTS="CLINIC\Administrator"
 IACCEPTSQLSERVERLICENSETERMS="True"

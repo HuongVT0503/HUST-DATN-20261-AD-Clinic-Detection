@@ -1,6 +1,7 @@
 title: "[SC1-V4] ADSI recon qua Event 1644 - whitelist theo danh tinh + IP nguon"
 id: 11111111-0001-4004-a004-000000000014
 status: experimental
+license: "MIT"   # luat tu viet cua do an (xem CREDITS.md)
 description: >
   V4 (toi uu ngu canh phong kham) cho Kich ban 1. Bat 1644 khi truy van LDAP chua thuoc tinh
   nhay cam (servicePrincipalName, adminCount=1, UAC khong pre-auth, description chua 'Pass'),

@@ -1,6 +1,7 @@
 title: "[SC2-V4] Kerberoast tai khoan dich vu HIS - whitelist theo danh tinh nguoi xin ve"
 id: 11111111-0002-4004-a004-000000000024
 status: experimental
+license: "MIT"   # luat tu viet cua do an (xem CREDITS.md)
 description: >
   V4 (toi uu ngu canh) cho Kich ban 2. Bat 4769 nham vao SPN cua CA 5 tai khoan dich vu co SPN trong mien
   (SVC_HIS_Database, SVC_PACS_Imaging, SVC_LIS_Lab, SVC_HIS_Report, SVC_Backup_SQL) o ca 0x17 va 0x12,
