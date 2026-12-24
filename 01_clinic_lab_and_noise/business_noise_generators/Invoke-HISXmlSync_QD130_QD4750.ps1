@@ -7,6 +7,10 @@
        , rồi tra cứu lẻ hồ sơ bệnh án (Event 33205)
     2. Cuối ngày: đồng bộ incremental các bệnh án CẬP NHẬT TRONG NGÀY (báo cáo BHYT, SELECT có WHERE theo NgayCapNhat) + xuất XML BHYT hàng loạt qua \\SRV02\BenhAn$ (33205 SELECT cụm lớn + 5140/5145 cụm lớn).
     3. Truy vấn LDAP phòng ban hợp lệ, tần suất thấp (Event 1644 nền)
+    4. Khởi động (CA KIỂM THỬ chủ động cho whitelist SC1-V4): truy vấn LDAP tìm tài khoản giữ SPN MSSQLSvc
+       của SQL service -> Event 1644 CÓ servicePrincipalName (thuộc tính nhạy cảm) từ danh tính SVC_HIS_Sync @ WS01
+       -> kỳ vọng KHỚP whitelist SC1-V4 (filter_his_identity_source) = True Negative. Mục đích: cho khối whitelist
+       có đầu vào kích hoạt. CHƯA chạy lại lab -> chờ số thực nghiệm, không khẳng định "đã chứng minh".
 .NOTES
     - Vé 4769 hợp lệ này là traffic để đo FP của SC2 và kiểm whitelist SC2-V4 (neo danh tính SVC_HIS_Sync + IP máy trạm HIS). Kerberoast từ cùng WS01 nhưng bằng tài khoản khác thì không
       khớp whitelist -> tách hợp lệ/tấn công theo danh tính do KDC xác thực, không theo enc-type.
@@ -45,6 +49,19 @@ function Invoke-HisQuery([string]$Query) {
     return $false
 }
 
+# 0. [KHOI DONG] CA KIEM THU CHU DONG cho whitelist SC1-V4: truy van LDAP tim tai khoan giu SPN MSSQLSvc cua
+#    SQL service (vd cong cu kiem ke/soat cau hinh HIS). Chay duoi SVC_HIS_Sync @ WS01 -> sinh 1644 CO
+#    servicePrincipalName (khop selection_sensitive) tu dung danh tinh+IP whitelist -> ky vong True Negative.
+#    MUC DICH: dua mot ban ghi 1644 nhay cam HOP LE vao de khoi whitelist filter_his_identity_source co dau vao
+#    kich hoat (khong con la nhanh khong bao gio chay). CHUA chay lai lab -> con la cho-cho so thuc nghiem; dung
+#    noi "da chung minh". LUU Y: client Kerberos thuong tu ghep SPN tu ten may roi xin ve, KHONG can LDAP tim SPN,
+#    nen day la ca kiem thu chu dinh dat vao, khong phai nghiep vu HIS dien hinh.
+# PS gotcha: dung ${TargetServer} vi "$TargetServer:1433" se bi doc nhu bien co scope/drive -> rong.
+$spnSearcher = [adsisearcher]"(&(objectClass=user)(servicePrincipalName=MSSQLSvc/${TargetServer}:1433))"
+$spnSearcher.PageSize = 1
+$null = $spnSearcher.FindOne()
+Write-Host "   [khoi dong] Ca kiem thu: truy van SPN MSSQLSvc/${TargetServer}:1433 (1644 nhay cam HOP LE, ky vong khop whitelist SC1-V4)." -ForegroundColor Gray
+
 for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
     Write-Host "`n--- [Chu ky dong bo HIS/BHYT $cycle / $SyncCycles] ---" -ForegroundColor Cyan
 
@@ -55,6 +72,11 @@ for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
     Write-Host "   Da thuc hien 1 truy van LDAP hop le kiem tra danh muc Khoa Kham Benh (Event 1644)." -ForegroundColor Gray
 
     # 2. Tra cuu le 1 ho so benh an qua Windows auth (33205 SELECT hop le + 4769 0x12 toi SVC_HIS_Database).
+    # ARTIFACT LAB CO CHU DICH: purge cache Kerberos moi chu ky de lan ket noi SQL duoi day BUOC KDC cap 4769 MOI.
+    #   HIS that cache ve nen 80 chu ky chi ~1 ve 4769 -> nen SC2 (dem 4769/whitelist) mat co so; purge/chu ky cho
+    #   mat do 4769 hop le on dinh de do FP SC2-V2 va kiem whitelist SC2-V4. Day la nen do-dac, KHONG phai hanh vi
+    #   HIS that -> ghi ro trong GIOI_HAN (cung nhom voi "nen thoi gian"). Chi xoa cache cua chinh tien trinh nay.
+    klist purge 2>$null | Out-Null
     $RandomID = "BA2026_{0:D4}" -f ($rng.Next(1, 151))
     $SingleQuery = "SET NOCOUNT ON; SELECT MaBenhAn, HoTen, ChanDoanICD10, DaKySoTT13 FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE MaBenhAn = '$RandomID';"
     if (Invoke-HisQuery $SingleQuery) { Write-Host "   Tra cuu le 01 ho so benh an ($RandomID) qua Kerberos (Event 33205 + 4769 0x12 toi SVC_HIS_Database)." -ForegroundColor Green }

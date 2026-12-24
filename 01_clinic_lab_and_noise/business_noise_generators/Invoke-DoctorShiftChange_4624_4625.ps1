@@ -25,7 +25,11 @@ param(
     [int]$Seed = 20225135,                   # seed co dinh -> nhieu tai lap duoc
     [switch]$IncidentLockout,                # su co: 1 nhan vien bi khoa tai khoan (4625 x N -> 4740)
     [string]$DomainName = "clinic.local",
-    [string]$TargetServer = "SRV02.clinic.local"
+    [string]$TargetServer = "SRV02.clinic.local",
+    # Tai khoan DANH RIENG cho kich ban tan cong (BS_BacSi001 = tai khoan bi chiem chay SC1/SC2, xem
+    # AWS_EC2_3VM_DEPLOYMENT_GUIDE.md muc runas). KHONG duoc chon lam nan nhan lockout: neu khoa trung
+    # tai khoan tan cong thi SC1/SC2 khong dang nhap duoc -> hong thi nghiem. Loai khoi khau chon nan nhan.
+    [string[]]$ReservedAccounts = @("BS_BacSi001")
 )
 
 $ErrorActionPreference = "SilentlyContinue"
@@ -58,9 +62,13 @@ switch ($Shift) {
     "Chieu" { $Pool = $BacSi + $YTa + $LeTan; $Count = 35 }
     "Dem"   { $Pool = ($BacSi | Select-Object -First 6) + ($YTa | Select-Object -First 8); $Count = 10 }
 }
-# Xoay nguoi truc theo tuan de khong lap y het giua cac tuan
+# Xoay nguoi truc theo tuan de khong lap y het giua cac tuan.
+# LUU Y: khi $offset = 0 (vd tuan boi so cua Pool.Count) thi KHONG xoay; neu van chay
+# $Pool[0..($offset-1)] voi $offset=0 se thanh $Pool[0..0] -> nhan doi phan tu dau. Chi xoay khi offset > 0.
 $offset = ($WeekNumber * 7) % $Pool.Count
-$Pool = $Pool[$offset..($Pool.Count-1)] + $Pool[0..([Math]::Max(0,$offset-1))]
+if ($offset -gt 0) {
+    $Pool = $Pool[$offset..($Pool.Count-1)] + $Pool[0..($offset-1)]
+}
 
 $CorrectPass = "Clinic@2026!"
 $WrongPass   = "Clinic@2026_Typo!"
@@ -92,7 +100,10 @@ for ($i = 1; $i -le $Count; $i++) {
 # SU CO NGAU NHIEN: 1 nhan vien dung mat khau CU (may cache sai) -> go sai lien tiep -> 4625 x N -> 4740.
 # De ra duoc 4740, domain phai co Account Lockout Threshold -> dat o DC bootstrap (02_DC01_Stage2_ConfigureAD_Audit.ps1 muc 3b, threshold 5).
 if ($IncidentLockout) {
-    $Victim = $Pool[$rng.Next(0, $Pool.Count)]
+    # Chon nan nhan tu pool DA LOAI tai khoan danh rieng cho tan cong (tranh khoa trung BS_BacSi001 -> hong SC1/SC2).
+    $VictimPool = $Pool | Where-Object { $ReservedAccounts -notcontains $_ }
+    if (-not $VictimPool -or $VictimPool.Count -eq 0) { $VictimPool = $Pool }
+    $Victim = $VictimPool[$rng.Next(0, $VictimPool.Count)]
     $OldPass = "Clinic@2025_Old!"   # mat khau cu da doi, may cache sai
     $FailCount = 6                   # go sai 6 lan de vuot nguong khoa (thuong dat 5)
     Write-Host "`n[SU CO] $DomainName\$Victim dung mat khau cu (may cache) -> go sai $FailCount lan..." -ForegroundColor Red

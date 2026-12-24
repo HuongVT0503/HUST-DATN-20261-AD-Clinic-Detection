@@ -32,9 +32,15 @@ detection:
   condition: selection_1644 and selection_sensitive and not filter_his_identity_source
 # GIOI HAN: trong lab nay, don bay tang Precision cua SC1-V4 so voi V2 la BO LOC THUOC TINH NHAY CAM
 # (chi 1644 chua servicePrincipalName/adminCount), loai bo hang loat 1644 lanh tinh (department=, objectClass=...).
-# Rieng khoi whitelist 'filter_his_identity_source' gan nhu KHONG kich hoat trong lab: SVC_HIS_Sync chi truy van
-# department= (khong nhay cam) nen von da bi loai o selection_sensitive. Whitelist la lop phong thu cho truong hop
-# HIS co truy van thuoc tinh nhay cam -> giu lai + noi ro la chua duoc kiem chung tren traffic hien tai, khong thoi phong.
+# Khoi whitelist 'filter_his_identity_source' co 1 CA KIEM THU CHU DONG de no co dau vao kich hoat (khong con
+# la nhanh khong bao gio chay): Invoke-HISXmlSync_QD130_QD4750.ps1 (chay duoi SVC_HIS_Sync @ WS01) truy van LDAP
+# tim tai khoan giu SPN MSSQLSvc luc khoi dong -> sinh 1644 CO servicePrincipalName tu dung danh tinh+IP whitelist
+# -> ky vong True Negative. CHUA chay lai lab -> con cho-cho so thuc nghiem (so 1644 co servicePrincipalName tu
+# SVC_HIS_Sync + 172.31.10.30); KHONG khang dinh "da chung minh". Doi lap: 1644 nhay cam tu IT_Admin
+# (Invoke-ITAdminActivity) nam NGOAI whitelist -> van canh bao (FP co chu dich, xem falsepositives + UC02). Y tuong
+# thiet ke: V4 tach theo DANH TINH do KDC/LDAP xac thuc (Kerckhoffs) - ke tan cong biet luat van khong mang duoc
+# danh tinh SVC_HIS_Sync tu WS01. (Luu y: client Kerberos thuong tu ghep SPN tu ten may, khong can LDAP tim SPN ->
+# ca kiem thu nay la chu dinh dat vao, khong phai nghiep vu HIS dien hinh.)
 level: high
 tags:
   - attack.discovery

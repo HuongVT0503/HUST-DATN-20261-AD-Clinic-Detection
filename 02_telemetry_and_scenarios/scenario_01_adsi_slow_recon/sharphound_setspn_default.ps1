@@ -13,20 +13,25 @@
 
 $ErrorActionPreference = "SilentlyContinue"
 
-# Ghi moc ground truth ra CSV de gan nhan .evtx
 $GtFile = "C:\ground_truth.csv"
 if (-not (Test-Path $GtFile)) { "timestamp,scenario,phase" | Set-Content -Path $GtFile -Encoding UTF8 }
-"$(Get-Date -Format 'o'),SC1-1A,START" | Add-Content -Path $GtFile
 
 Write-Host "[*] [SC1-1A DEFAULT] Do quet AD bang chu ky mac dinh (muc tieu: V1 bat trung)." -ForegroundColor Cyan
+
+# --- Chuan bi TRUOC moc START: cai RSAT neu thieu ---
+# setspn.exe thuoc RSAT AD Tools. Add-WindowsCapability co the mat 30-60s (tai + cai), KHONG phai recon.
+# Phai lam TRUOC khi ghi moc START, neu khong thoi gian cai se lot vao cua so ground truth SC1-1A (khong co su kien
+# tan cong nao) -> lam lech interval gan nhan. Sau khi dam bao co setspn moi bat dau "dong ho" tan cong.
+if (-not (Get-Command setspn.exe -ErrorAction SilentlyContinue)) {
+    Write-Host "[i] WS01 chua co setspn.exe. Dang cai RSAT AD Tools (tinh nang san cua Windows, co the lau)..." -ForegroundColor Gray
+    Add-WindowsCapability -Online -Name "Rsat.ActiveDirectory.DS-LDAP.Tools~~~~0.0.1.0" | Out-Null
+}
+
+# Ghi moc ground truth ra CSV de gan nhan .evtx (chi SAU khi RSAT da san sang).
+"$(Get-Date -Format 'o'),SC1-1A,START" | Add-Content -Path $GtFile
 Write-Host "    BAT DAU (ghi lai lam ground truth): $(Get-Date -Format 'o')" -ForegroundColor Yellow
 
 # --- Cach 1 (mac dinh): setspn native ---
-# setspn.exe thuoc RSAT AD Tools. Neu WS01 chua co thi cai bang Windows Capability (native, khong tai tool ngoai).
-if (-not (Get-Command setspn.exe -ErrorAction SilentlyContinue)) {
-    Write-Host "[i] WS01 chua co setspn.exe. Dang cai RSAT AD Tools (tinh nang san cua Windows)..." -ForegroundColor Gray
-    Add-WindowsCapability -Online -Name "Rsat.ActiveDirectory.DS-LDAP.Tools~~~~0.0.1.0" | Out-Null
-}
 Write-Host "[1] setspn -Q */* (liet ke SPN toan rung) -> chu ky SC1-V1 bat." -ForegroundColor Gray
 setspn.exe -T clinic.local -Q */* | Out-Null
 
