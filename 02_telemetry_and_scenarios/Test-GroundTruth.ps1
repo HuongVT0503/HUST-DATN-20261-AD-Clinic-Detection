@@ -52,8 +52,8 @@ if (-not $Expected) {
     elseif ($marks.Phase -like 'SC3-*') { $Expected = 'SC3-P2', 'SC3-P3', 'SC3-P4', 'SC3-P4C', 'SC3-P5' }
     # SC2-2C chi chay o lan danh gia (seed_2), KHONG chay o seed_1 (xem AWS_..GUIDE §7.2) -> KHONG dua vao
     # danh sach bat buoc mac dinh, neu khong seed_1 se bao thieu pha. Neu co mat (seed_2) van duoc kiem span/gap.
-    # Lan seed_2: truyen -Expected SC1-1A,SC1-1B,SC2-2A,SC2-2B,SC2-2C,SC2-2D de kiem ca 2C (dung DAU PHAY cho mang).
-    else { $Expected = 'SC1-1A', 'SC1-1B', 'SC2-2A', 'SC2-2B', 'SC2-2D' }
+    # Lan seed_2: truyen -Expected SC1-1A,SC1-1B,SC1-1C,SC2-2A,SC2-2B,SC2-2C,SC2-2D de kiem ca 2C (dung DAU PHAY cho mang).
+    else { $Expected = 'SC1-1A', 'SC1-1B', 'SC1-1C', 'SC2-2A', 'SC2-2B', 'SC2-2D' }
 }
 
 $errors = @(); $warnings = @(); $spans = @()
@@ -90,6 +90,17 @@ if ($d2d.Count) {
         if ($gap2d -lt 600) {
             $errors += "SC2-2D cách pha SC2 trước ($($prevSc2[-1].Phase)) chỉ $([Math]::Round($gap2d)) giây (cần >= 600 để không chung cửa sổ 10 phút của V3)."
         }
+    }
+}
+
+# SC1-1C (burst) phải cách SC1-1B >= 60 giây: SC1-V3 gom theo cửa sổ 1 phút; nếu 1C nằm chung cửa sổ với
+# đuôi của 1B thì tần suất bị trộn giữa hai pha, không tách được pha kích ngưỡng (và baseline/1B có thể dính burst).
+$b1c = @($spans | Where-Object Phase -eq 'SC1-1C')
+$b1b = @($spans | Where-Object Phase -eq 'SC1-1B')
+if ($b1c.Count -and $b1b.Count) {
+    $gap1c = ($b1c[0].Start - $b1b[-1].End).TotalSeconds
+    if ($gap1c -lt 60) {
+        $errors += "SC1-1C cách SC1-1B chỉ $([Math]::Round($gap1c)) giây (cần >= 60 để không chung cửa sổ 1 phút của SC1-V3)."
     }
 }
 

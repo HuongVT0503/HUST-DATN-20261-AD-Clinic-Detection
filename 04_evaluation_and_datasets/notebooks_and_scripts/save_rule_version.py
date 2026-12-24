@@ -30,6 +30,9 @@ TRACKED = [
     f"{SIEM}/elk_docker_wsl2/emr_anonymize_postingest_pipeline.json",
     f"{PY}/label_alerts_from_ground_truth.py",
     f"{PY}/calculate_confusion_matrix.py",
+    f"{SIEM}/endpoint_powershell_4104",                 # lop EP-PS-4104 cung sinh canh bao -> doi giua 2 seed lam lech so
+    f"{PY}/convert_sqlcmd_gt_log.py",                   # chuyen ground_truth_sql.log -> .csv (ten pha SC3-VAR-*): doi -> lech cham SC3
+    f"{PY}/event_count_queries.csv",                    # truy van dem telemetry: doi -> bang so lieu mo ta khac nhau giua 2 seed
 ]
 
 

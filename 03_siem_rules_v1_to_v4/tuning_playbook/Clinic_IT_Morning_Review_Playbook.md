@@ -12,7 +12,7 @@ Tại các phòng khám tuyến quận/huyện hoặc phòng khám đa khoa tư 
 | Phân nhóm Cảnh báo | Các Luật Kích hoạt (Bộ luật V4) | Cơ chế Phản ứng Tự động & Quy trình Xử lý |
 | :--- | :--- | :--- |
 | **Nhóm 1: Tối khẩn cấp (`CRITICAL` - Xâm phạm Bệnh án & Tắt Giám sát)** | - Tắt SQL Server Audit (`Event ID 33205: STATE = OFF`)<br>- Bật `xp_cmdshell` (`Event ID 15457`)<br>- Lệnh `DELETE` / `DROP` hoặc gỡ chữ ký số (`DaKySoTT13 = 0`) trên bảng `HoSoBenhAn` | **Kích hoạt ngay trong đêm:**<br>1. Gửi cảnh báo qua Telegram/SMS/Email cho IT trực.<br>2. Nếu phát hiện xâm phạm CSDL bệnh án, lập tức thu hồi phiên kết nối của tài khoản dịch vụ bị chiếm quyền.<br>3. Ghi nhận mốc thời gian để lập hồ sơ thông báo vi phạm dữ liệu cá nhân cho Cục A05 (Bộ Công an) theo **Điều 28 NĐ 356/2025/NĐ-CP** (dùng **Mẫu số 08**) khi có rò rỉ. Lưu ý: Luật/NĐ KHÔNG đặt mốc 72h chung cho dữ liệu y tế; mốc 72h chỉ áp cho dữ liệu tài chính (Đ8 K3) và vị trí/sinh trắc (Đ29 K1). |
-| **Nhóm 2: Rà soát Đầu giờ Sáng (`HIGH/MEDIUM` - Morning Review 08:00 – 08:30)** | - Truy vấn LDAP nhạy cảm (`Event ID 1644` chứa `adminCount=1`, `servicePrincipalName=*`)<br>- Kerberoasting nhắm `SVC_HIS_Database`: vé TGS hạ cấp `RC4 (0x17)` hoặc `AES256 (0x12)` bất thường từ máy trạm lễ tân (`WS01`)<br>- Truy vấn `SELECT` vượt ngưỡng cửa sổ trượt trên `HoSoBenhAn` | **Rà soát trong 30 phút đầu giờ sáng:**<br>Nhờ bộ lọc ngữ cảnh V4 đã giảm phần lớn cảnh báo giả (mức giảm FP điền số thật sau khi replay, xem khung bảng ở Base_Rate_Fallacy_Axelsson1999.md), nhân viên IT chỉ mất 15–30 phút mỗi sáng để kiểm tra bảng tổng hợp Kibana. |
+| **Nhóm 2: Rà soát Đầu giờ Sáng (`HIGH/MEDIUM` - Morning Review 08:00 – 08:30)** | - Truy vấn LDAP nhạy cảm (`Event ID 1644` chứa `adminCount=1`, `servicePrincipalName=*`)<br>- Kerberoasting nhắm các tài khoản dịch vụ có SPN (SC2-V4 canh cả 5: `SVC_HIS_Database`, `SVC_PACS_Imaging`, `SVC_HIS_Report`, `SVC_Backup_SQL`, `SVC_LIS_Lab`): vé TGS `RC4 (0x17)` tới `SVC_LIS_Lab` (tài khoản legacy chỉ RC4) hoặc `AES256 (0x12)` tới các tài khoản bật AES, bất thường từ máy trạm lễ tân (`WS01`)<br>- Truy vấn `SELECT` vượt ngưỡng cửa sổ trượt trên `HoSoBenhAn` | **Rà soát trong 30 phút đầu giờ sáng:**<br>Nhờ bộ lọc ngữ cảnh V4 đã giảm phần lớn cảnh báo giả (mức giảm FP điền số thật sau khi replay, xem khung bảng ở Base_Rate_Fallacy_Axelsson1999.md), nhân viên IT chỉ mất 15–30 phút mỗi sáng để kiểm tra bảng tổng hợp Kibana. |
 
 ---
 
@@ -27,8 +27,8 @@ Tại các phòng khám tuyến quận/huyện hoặc phòng khám đa khoa tư 
 
 ### Bước 2 (08:10 – 08:20): Kiểm tra An toàn Định danh Dịch vụ HIS (`SC2_V4`)
 1. Mở Kibana Saved Query **`SC2_V4_Tuned_Kerberoast_OpSec_Clinic`**.
-2. Kiểm tra trường `source.ip` và `winlog.event_data.TargetUserName` yêu cầu vé TGS cho `SVC_HIS_Database`.
-3. Nếu IP xuất phát từ máy trạm quầy lễ tân (`WS01`) kèm loại mã hóa `0x17` hoặc lặp lại liên tục ở `0x12` ngoài khung giờ khám bệnh -> Kiểm tra lịch sử đăng nhập ca trực (`Event ID 4624`) trên máy trạm đó.
+2. Kiểm tra trường `source.ip`, `winlog.event_data.ServiceName` (tài khoản dịch vụ bị xin vé) và `winlog.event_data.TargetUserName`. SC2-V4 canh cả 5 tài khoản dịch vụ có SPN đã biết (`SVC_HIS_Database`, `SVC_PACS_Imaging`, `SVC_HIS_Report`, `SVC_Backup_SQL`, `SVC_LIS_Lab`), không chỉ `SVC_HIS_Database`.
+3. Nếu IP xuất phát từ máy trạm quầy lễ tân (`WS01`) kèm vé `0x17` tới `SVC_LIS_Lab` (RC4, tài khoản legacy chỉ-RC4), hoặc nhiều SPN dịch vụ bị xin vé trong thời gian ngắn, hoặc `0x12` lặp lại ngoài khung giờ khám bệnh -> Kiểm tra lịch sử đăng nhập ca trực (`Event ID 4624`) trên máy trạm đó.
 
 ### Bước 3 (08:20 – 08:30): Kiểm tra Hoạt động Dò quét Active Directory (`SC1_V4`)
 1. Mở Kibana Saved Query **`SC1_V4_Tuned_LDAP_1644_Clinic`**.

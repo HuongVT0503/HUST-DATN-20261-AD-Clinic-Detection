@@ -31,10 +31,8 @@ detection:
     SubjectUserName: 'SVC_HIS_Sync'
     IpAddress: '172.31.10.30'     # WS01 - ghim IP tinh, xem AWS_EC2_3VM_DEPLOYMENT_GUIDE.md muc 1.2
   condition: selection_1644 and selection_sensitive and not filter_his_identity_source
-# Don bay tang Precision so voi V2 = bo loc thuoc tinh nhay cam (loai 1644 lanh tinh department=/objectClass=...).
-# Whitelist co 1 CA KIEM THU CHU DONG: Invoke-HISXmlSync (SVC_HIS_Sync @ WS01) sinh 1644 CO servicePrincipalName
-# tu dung danh tinh+IP -> ky vong True Negative; doi lap IT_Admin ngoai whitelist -> van bao (FP chu dich, UC02).
-# CHUA chay lab -> cho so thuc nghiem, KHONG khang dinh "da chung minh". Lap luan Kerckhoffs + ca kiem thu: docs/METHODOLOGY.md muc 6.
+# Tang Precision so voi V2 = bo loc thuoc tinh nhay cam; whitelist neo danh tinh SVC_HIS_Sync@WS01.
+# Ca kiem thu whitelist, lap luan Kerckhoffs, FP chu dich cua IT_Admin (UC02): docs/METHODOLOGY.md §6.
 level: high
 tags:
   - attack.discovery

@@ -35,7 +35,7 @@ Mọi cơ sở khám chữa bệnh có hợp đồng BHYT phải trích xuất d
 | --- | --- | --- | --- |
 | Xác thực dịch vụ định kỳ | HIS client ở máy trạm `WS01` chạy dưới `SVC_HIS_Sync` xin vé Kerberos TGS tới `DC01` để kết nối `MSSQLSvc/SRV02.clinic.local:1433` và SMB | 4769 (TicketEncryptionType 0x12 AES256), 4624 (Logon Type 3) | V2 nới điều kiện bắt Kerberoasting AES 0x12 làm hàng loạt 4769 hợp lệ bị bắt nhầm |
 | Tra cứu định danh bác sĩ | HIS truy vấn LDAP lên `DC01` để đối chiếu tài khoản `BS_*`, khoa phòng, quyền ký số | 1644 (LDAP Search) | V2 bắt mọi truy vấn LDAP để chống dò quét AD làm truy vấn hợp lệ của HIS bị nhầm là công cụ recon |
-| Truy vấn CSDL hàng loạt | Dịch vụ chạy nhiều SELECT trên các bảng bệnh án để gom dữ liệu xuất XML, tăng đột biến cuối ca | 33205 (action SELECT) trong Application Log | V2/V3 đặt ngưỡng đếm SELECT để bắt trích xuất dữ liệu làm tác vụ tổng hợp XML cuối ngày vượt ngưỡng |
+| Tra cứu bệnh án lặp lại | HIS đọc lẻ từng hồ sơ suốt ngày để đồng bộ/xuất XML; mỗi câu SELECT = 1 Event 33205 (SQL Audit ghi 1 sự kiện/câu lệnh BẤT KỂ số dòng — xem PROVENANCE §…). Nền hợp lệ này (nhiều lần tra cứu lẻ) mới là thứ đẩy baseline đếm SELECT của SC3-V3 lên, KHÔNG phải tác vụ "tổng hợp cuối ngày" (chỉ 1 SELECT) | 33205 (action SELECT) trong Application Log | V3 đặt ngưỡng đếm SELECT (auto từ baseline nền) để bắt đọc hàng loạt bất thường (P4C: vòng lặp 80 SELECT); V4 phân biệt theo DANH TÍNH (principal = SVC_HIS_Sync hợp lệ) chứ không chỉ theo số lượng |
 | Ghi và chia sẻ tệp XML | Đẩy tệp vào `\\SRV02\BenhAn$` cho cổng ký số và phần mềm giám định đọc | 5140, 5145 (truy cập share) | Trùng hành vi giao thức với kỹ thuật thu thập từ share (MITRE ATT&CK T1039) |
 
 ## 4. Nguyên tắc tách nhiễu và tấn công ở luật V4

@@ -6,8 +6,12 @@ anonymize_sensitive_emr_logs.py
 Gia danh hoa (PSEUDONYMIZATION, KHONG phai an danh hoa) CCCD / ma the BHYT / ho ten / chan doan trong file TEXT/CSV/JSON (Luat BVDLCN
 91/2025/QH15, ND 356/2025/ND-CP). Dung cho cac artifact DANG VAN BAN cua do an:
   - CSV canh bao xuat tu Kibana truoc khi cong khai,
-  - ground_truth_sql.log, log mau dua vao phu luc quyen,
+  - log mau dua vao phu luc quyen,
   - bo dataset .evtx DA CONVERT ra text/JSON de phat hanh.
+
+KHONG DUNG cho ground_truth_sql.log: REGEX_CLINICAL che gia tri lam sang dang Cot='...' trong CAU LENH, nhung KHONG che
+duoc dau ra DANG BANG cua SELECT (sqlcmd/Tee-Object in ket qua thanh cot) trong .log do. Vi vay dataset phat hanh CHI
+gom ground_truth_sql.csv (da tach ket qua), KHONG phat hanh .log. Xem METHODOLOGY.md §7 va README_DATASET_MANIFEST §4.2.
 
 LUU Y QUAN TRONG: day la GIA DANH HOA (pseudonymization), KHONG phai an danh hoa (anonymization) that su -
 hash SHA-256 co salt co the bi suy nguoc neu lo salt hoac khong gian gia tri hep (vd CCCD 12 so). Phai giu salt bi mat.

@@ -39,12 +39,30 @@ def fam(x):
     return str(x).split("-")[0].strip().upper()
 
 
-# BAN_LAN_TRANH = cac "pha lan tranh": theo dinh nghia quyen (C3 §3.4) = VUOT QUA luat mac dinh V1, KHONG co
-#   nghia la kin dao/stealth (vd SC2-2D quet nhieu SPN, SC3-P2 dung SQL ve single-user, SC3-P4 DELETE, SC3-P5
-#   tat audit - nhieu pha rat on ao, chi la V1 chi canh sqlservr->cmd / chu ky SharpHound nen khong bat).
-#   Giu nguyen ten bien + thuat ngu "pha lan tranh" (co trong ten de tai), dinh nghia ro o quyen.
+# BAN_LAN_TRANH = "pha lan tranh" = VUOT QUA luat mac dinh V1 (khong nhat thiet stealth). Dinh nghia: README (C3 §3.4).
 BAN_THUONG = {"SC1-1A", "SC2-2A", "SC3-P3"}
-BAN_LAN_TRANH = {"SC1-1B", "SC2-2B", "SC2-2C", "SC2-2D", "SC3-P2", "SC3-P4", "SC3-P4C", "SC3-P5"}
+BAN_LAN_TRANH = {"SC1-1B", "SC1-1C", "SC2-2B", "SC2-2C", "SC2-2D", "SC3-P2", "SC3-P4", "SC3-P4C", "SC3-P5"}
+
+
+def dedup_tp_across_versions(g):
+    """Hang TO HOP (vd V3+V4 song song): mot pha bi NHIEU phien ban bat se co TP o moi phien ban -> dem nhieu lan
+    lam phong TP alert-level. Khu trung CHI GIUA CAC PHIEN BAN: voi moi pha, neu nhieu phien ban cung co TP thi GIU
+    TP cua MOT phien ban (phien ban nhieu dong TP nhat o pha do, de khong mat vi du pha dai sinh 2 canh bao hop le),
+    bo TP cua phien ban khac. KHONG dung drop_duplicates (se gop ca 2 canh bao hop le trong CUNG mot phien ban).
+    FP giu HOP (union). Tra ve (df_da_khu_trung, so_dong_TP_bi_loai). Dung CHUNG cho bang tong hop va bang chi tiet."""
+    tp_mask = g["label"] == "TP"
+    tp_rows = g[tp_mask]
+    keep_idx = []
+    removed = 0
+    for _, grp in tp_rows.groupby(["matched_scenario", "matched_phase"], dropna=False):
+        if grp["rule_version"].nunique() <= 1:
+            keep_idx.extend(grp.index.tolist())          # 1 phien ban -> giu het (khong co trung phien ban)
+        else:
+            keep_ver = grp.groupby("rule_version").size().idxmax()
+            kept = grp[grp["rule_version"] == keep_ver]
+            keep_idx.extend(kept.index.tolist())
+            removed += len(grp) - len(kept)
+    return pd.concat([tp_rows.loc[keep_idx], g[~tp_mask]], ignore_index=True), removed
 
 
 def main():
@@ -114,23 +132,7 @@ def main():
             fp_ev = int((g["label"] == "FP").sum())
         precision_event = tp_ev / (tp_ev + fp_ev) if (tp_ev + fp_ev) > 0 else float("nan")
         if dedup_tp:
-            # Hang TO HOP (vd V3+V4 song song): mot pha bi CA HAI phien ban bat se co TP o ca hai -> dem 2 lan lam
-            # phong TP alert-level. Khu trung CHI GIUA CAC PHIEN BAN: voi moi pha, neu nhieu phien ban cung co TP
-            # thi GIU dong TP cua MOT phien ban (phien ban nhieu dong TP nhat o pha do, de khong mat vi du 1B dai
-            # sinh 2 canh bao cua V4), bo TP cua phien ban khac. KHONG dung drop_duplicates (se gop ca 2 canh bao
-            # hop le trong CUNG mot phien ban cua pha dai). FP giu HOP. Event-level da tinh o tren (truoc khu trung).
-            tp_mask = g["label"] == "TP"
-            tp_rows = g[tp_mask]
-            keep_idx = []
-            for _, grp in tp_rows.groupby(["matched_scenario", "matched_phase"], dropna=False):
-                if grp["rule_version"].nunique() <= 1:
-                    keep_idx.extend(grp.index.tolist())          # 1 phien ban -> giu het (khong co trung phien ban)
-                else:
-                    keep_ver = grp.groupby("rule_version").size().idxmax()
-                    kept = grp[grp["rule_version"] == keep_ver]
-                    keep_idx.extend(kept.index.tolist())
-                    tp_overlap_removed += len(grp) - len(kept)
-            g = pd.concat([tp_rows.loc[keep_idx], g[~tp_mask]], ignore_index=True)
+            g, tp_overlap_removed = dedup_tp_across_versions(g)   # dung CHUNG ham voi bang chi tiet theo kich ban
         tp = int((g["label"] == "TP").sum())
         fp = int((g["label"] == "FP").sum())
         if tp + fp != len(g):
@@ -193,7 +195,14 @@ def main():
         print(f"[!] Pha la (khong thuoc ban thuong lan lan tranh), khong tinh vao DR_T/DR_LT: "
               f"{', '.join(sorted(unknown_phases))}. Kiem matched_scenario / BAN_LAN_TRANH.")
 
-    out = pd.DataFrame(rows).sort_values("rule_version").reset_index(drop=True)
+    # Sap theo thu tu LOGIC (V1<V2<V3<V4<...), KHONG theo ASCII: "V3+V4" ('+'=0x2B) khong duoc dung truoc "V4".
+    def _vkey(s):
+        s = str(s)
+        if "+" in s:
+            nums = [int(x[1:]) for x in s.split("+") if x[1:].isdigit()]
+            return (max(nums) if nums else 99, 1, s)   # hang to hop xep ngay sau phien ban don cung so
+        return (int(s[1:]) if s[1:].isdigit() else 99, 0, s)
+    out = pd.DataFrame(rows).sort_values("rule_version", key=lambda col: col.map(_vkey)).reset_index(drop=True)
     out.to_csv(args.out, index=False)
     pd.set_option("display.width", 160)
     print("[+] Bang Trade-off:")
@@ -204,8 +213,13 @@ def main():
     if "scenario" in data.columns:
         det = []
         for ver in versions:
+            base = sel(ver)
+            # Hang TO HOP: PHAI khu trung TP y het bang tong hop, neu khong tong 3 dong SC1+SC2+SC3 cua V3+V4
+            # o bang chi tiet se LECH voi TP cua V3+V4 o bang tong hop (loi doi chieu hoi dong de bat).
+            if comb and ver == comb_name:
+                base, _ = dedup_tp_across_versions(base)
             for sc in sorted(scen_set) if scen_set else sorted(set(data["scenario"].dropna().map(fam))):
-                g = sel(ver)[sel(ver)["scenario"].map(fam) == sc]
+                g = base[base["scenario"].map(fam) == sc]
                 tp_g = g[g["label"] == "TP"]
                 ph = {str(s).strip().upper() for s in tp_g["matched_scenario"].dropna() if str(s).strip()}
                 det.append({"rule_version": ver, "scenario": sc, "alerts": int(len(g)),
@@ -218,8 +232,12 @@ def main():
         print("\n[+] Chi tiet theo kich ban:")
         print(det.to_string(index=False))
         print(f"[+] Da ghi {args.by_scenario_out}")
+    elif args.by_scenario_out:
+        # Khong co cot 'scenario' (vd lop EP-PS-4104 gan nhan khong ghi scenario) -> KHONG tao file am tham.
+        print(f"[!] Bo qua --by-scenario-out {args.by_scenario_out}: input khong co cot 'scenario' "
+              f"(lop endpoint bao cao nhu MOT lop, khong tach theo kich ban). Khong ghi file.")
     # Ma tran phat hien theo tung PHA (phase-level): DR theo ho kich ban che mat dong gop tung phien ban
-    # (vd V3 bat SC3-P4C ma V4 bo lot, nhung ca hai van 3/3 o muc kich ban) -> can bang nay trong quyen.
+    # (vd V3 bat SC3-P4C ma V4 bo lot, nhung ca hai van 3/3 o muc kich ban).
     all_phases = sorted(p for p in (BAN_THUONG | BAN_LAN_TRANH) if p in all_attack)
     pm = []
     for ver in versions:

@@ -149,7 +149,7 @@
         @(
           '[OPTIONS]', 'ACTION="Install"', 'FEATURES=SQLENGINE',
           'INSTANCENAME="MSSQLSERVER"', 'INSTANCEID="MSSQLSERVER"',
-          'SECURITYMODE="SQL"', 'SAPWD="Str0ng!sa_Clinic#2026_Xk9x"', 'TCPENABLED="1"',   # sa manh, khong dung boi kich ban (tat ca Windows auth) - tranh backdoor "sa yeu"
+          'SECURITYMODE="SQL"', 'SAPWD="Str0ng!sa_Clinic2026_Xk9x"', 'TCPENABLED="1"',   # sa manh, khong dung boi kich ban (tat ca Windows auth) - tranh backdoor "sa yeu". GIONG het 04_SRV02 (bo '#' tranh mo ho parse .ini)
           'SQLSYSADMINACCOUNTS="CLINIC\Administrator"',
           'IACCEPTSQLSERVERLICENSETERMS="True"', 'QUIET="True"', 'UPDATEENABLED="False"'
         ) | Set-Content -Path $SqlIni -Encoding ASCII

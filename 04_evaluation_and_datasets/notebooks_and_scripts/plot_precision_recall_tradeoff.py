@@ -38,7 +38,15 @@ def main():
     for c in ("rule_version", "precision", "phase_recall_lt_rate", "FP"):
         if c not in df.columns:
             sys.exit(f"[!] {args.metrics} thieu cot '{c}'. Chay lai calculate_confusion_matrix.py ban moi.")
-    df = df.sort_values("rule_version").reset_index(drop=True)
+    # Sap theo thu tu LOGIC (V1<V2<V3<V4<...), KHONG theo ASCII: neu khong "V3+V4" ('+'=0x2B) se dung TRUOC "V4"
+    # ('4'=0x34) -> bang/bieu do ra V1,V2,V3,V3+V4,V4. Khoa: so cua phien ban don; hang to hop xep sau, canh phien ban cuoi.
+    def _vkey(v):
+        s = str(v)
+        if "+" in s:                                   # hang to hop (vd V3+V4) -> dung sau phien ban cuoi cua no
+            nums = [int(x[1:]) for x in s.split("+") if x[1:].isdigit()]
+            return (max(nums) if nums else 99, 1, s)   # (so lon nhat, sau phien ban don cung so, giu nhan)
+        return (int(s[1:]) if s[1:].isdigit() else 99, 0, s)
+    df = df.sort_values("rule_version", key=lambda col: col.map(_vkey)).reset_index(drop=True)
     os.makedirs(args.outdir, exist_ok=True)
 
     # --- Bieu do 1: Precision - phase-level recall (ban lan tranh) ---

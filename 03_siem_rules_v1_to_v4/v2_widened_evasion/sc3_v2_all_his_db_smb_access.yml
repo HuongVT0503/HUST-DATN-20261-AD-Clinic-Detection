@@ -34,6 +34,7 @@ tags:
 # Nhanh SMB cua SC3-V2: tach rule rieng vi 5140/5145 nam o Security log. KQL gop 2 rule nay vao 1 saved query.
 title: "[SC3-V2] Bat moi truy cap SMB BenhAn$ - ban noi long"
 id: 11111111-0003-4002-a002-000000000033
+license: "MIT"   # luat tu viet cua do an (xem CREDITS.md)
 status: experimental
 description: Bat moi truy cap share BenhAn$, khong loc nguon.
 author: "Vu Thuy Huong (20225135 - HUST)"

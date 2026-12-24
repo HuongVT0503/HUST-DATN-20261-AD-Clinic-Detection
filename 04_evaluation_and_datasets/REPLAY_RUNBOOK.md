@@ -118,9 +118,9 @@ Nếu cặp `*_lc` nào = 0 thì luật V4 / `EP-PS-4104` tương ứng sẽ ra 
 # So 2 số: ScriptBlockText vs ScriptBlockText_lc (phải BẰNG nhau; _lc nhỏ hơn = bị ignore_above cắt)
 curl -s "localhost:9200/winlogbeat-clinic-replay-*/_mapping/field/winlog.event_data.ScriptBlockText_lc?pretty" | grep -A3 ignore_above
 ```
-Nếu `_lc` nhỏ hơn: đặt mapping `ScriptBlockText_lc` kiểu `text` (hoặc `keyword` với `ignore_above` đủ lớn, ví dụ 32766) qua dynamic template / index template rồi nạp lại từ đầu (mục 2). Giá trị `param1` của 33205 cũng theo nguyên lý này (xem Phụ lục B) — đó là lý do tách trường ở 4.1.
+Nếu `_lc` nhỏ hơn: tức là index template `wildcard` ở **mục 2** CHƯA được áp trước khi nạp doc đầu tiên (mapping đã bị suy ra `keyword` + `ignore_above`). Cách sửa ĐÚNG là làm lại mục 2 (đặt lại index template kiểu `wildcard` cho `ScriptBlockText_lc`/`statement_lc`/`SearchFilter_lc`) rồi **xóa index replay và nạp lại từ đầu** — KHÔNG đổi sang `text`/`keyword` (sẽ làm truy vấn wildcard KQL hoạt động khác đi, lệch với luật V4/EP đã viết cho `wildcard`). Giá trị `param1` của 33205 cũng theo nguyên lý này (xem Phụ lục B) — đó là lý do tách trường ở 4.1.
 
-**Dương tính giả của regex khử nhận dạng (đã xử lý trong pipeline):** gsub CCCD nếu không giới hạn `"if": "ctx.event?.code == '33205'"` sẽ chạy trên mọi event — và Logon GUID toàn số 0 `{00000000-0000-0000-0000-000000000000}` (phổ biến ở 4624 logon SYSTEM) khớp nhầm pattern CCCD. Cơ chế: regex `\b0\d{11}\b` khớp trúng **nhóm 12 ký tự cuối** của GUID (dấu `-` và `}` đóng vai ranh giới từ `\b`) → redact nhầm hàng nghìn dòng. Pipeline hiện tại đã thêm `if` giới hạn chỉ chạy trên `event.code == 33205`. Nếu đã lỡ chạy bản cũ (không có `if`) → xóa data stream, nạp lại từ đầu (mục 2) với pipeline mới (giá trị gốc đã mất, không `_update_by_query` sửa lại được).
+**Dương tính giả của regex khử nhận dạng (đã xử lý trong pipeline):** gsub CCCD nếu không giới hạn `"if": "ctx.event?.code == '33205'"` sẽ chạy trên mọi event — và Logon GUID toàn số 0 `{00000000-0000-0000-0000-000000000000}` (phổ biến ở 4624 logon SYSTEM) khớp nhầm pattern CCCD. Cơ chế: regex `\b0\d{11}\b` khớp trúng **nhóm 12 ký tự cuối** của GUID (dấu `-` và `}` đóng vai ranh giới từ `\b`) → redact nhầm hàng nghìn dòng. Pipeline hiện tại đã thêm `if` giới hạn chỉ chạy trên `event.code == 33205`. Nếu đã lỡ chạy bản cũ (không có `if`) → xóa **index replay** (không phải data stream — index replay ở mục 2 là index thường), nạp lại từ đầu (mục 2) với pipeline mới (giá trị gốc đã mất, không `_update_by_query` sửa lại được).
 
 ### 4.3. Đếm sự kiện theo nguồn log (chạy SAU 4.1, 4.2)
 ```bash
@@ -203,6 +203,17 @@ for V in v1 v2 v4; do for S in 1 2 3; do
     --collapse-window 5min ${GRP:+--collapse-group $GRP} \
     --out $SEED/alerts_${V}_sc${S}_labeled.csv
 done; done
+# BẮT BUỘC kiểm danh tính 4104 TRƯỚC khi chấm EP: Event 4104 KHÔNG ghi tên tài khoản trong EventData, danh tính chỉ
+#   nằm ở SID (Security.UserID) trong header .evtx. Nếu replay winlogbeat trên máy KHÔNG join miền clinic.local, SID
+#   miền không phân giải -> winlog.user.name TRỐNG -> filter SVC_HIS_Sync/SVC_Monitoring của EP-PS-4104 vô tác dụng
+#   (80 chu kỳ Invoke-HISXmlSync + health-check thành FP) và --collapse-group winlog.user.name không tách được người dùng.
+# Kiểm: tỉ lệ 4104 có winlog.user.name. Nếu > 0 nhiều -> phân giải OK; nếu ~0 -> PHẢI replay kênh PowerShell/Operational
+#   trên máy ĐÃ JOIN miền (hoặc thêm enrich SID->tên ở pipeline) rồi nạp lại, nếu không số EP vô nghĩa.
+curl -s "localhost:9200/winlogbeat-clinic-replay-*/_search?size=0" -H 'Content-Type: application/json' -d '{
+  "query": {"term": {"event.code": "4104"}},
+  "aggs": {"co_ten": {"filter": {"exists": {"field": "winlog.user.name"}}}}}' \
+  | python3 -I -c "import sys,json;r=json.load(sys.stdin);t=r['hits']['total']['value'];c=r['aggregations']['co_ten']['doc_count'];print(f'4104: {c}/{t} co winlog.user.name'); sys.exit(1 if t>0 and c==0 else 0)" \
+  || echo "[!] winlog.user.name TRONG tren 4104 -> SID chua phan giai. Dung lai, replay 4104 tren may join mien roi nap lai."
 # Lớp bổ trợ endpoint EP-PS-4104 (tệp thứ 13): bắt recon/kerberoast qua PowerShell ScriptBlock trên WS01
 # -> chấm với ground truth WS01 (SC1+SC2), KHÔNG --match-scenario vì lớp này phủ cả SC1 lẫn SC2.
 # File đặt tên KHÔNG có "_sc" nên không lọt vào ma trận V1-V4 ở 6.4; báo cáo riêng như lớp phụ trợ.
@@ -212,9 +223,11 @@ python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/
   --out $SEED/ep_ps_4104_labeled.csv
 # Precision/Recall cho lớp EP-PS-4104 (báo cáo RIÊNG, không trộn vào ma trận V1-V4).
 # --skip-phases SC2-2C: EP phủ cả SC1+SC2; seed_1 KHÔNG chạy 2C nên loại khỏi mẫu số (seed_2 BỎ cờ này, như 6.4).
+# KHONG truyen --by-scenario-out cho EP: ep_ps_4104_labeled.csv khong co cot 'scenario' (lop endpoint bao cao
+# nhu MOT lop, phu ca SC1+SC2) -> script se bao bo qua. Chi lay bang tong hop + ma tran theo pha.
 python3 -I calculate_confusion_matrix.py --labeled $SEED/ep_ps_4104_labeled.csv \
   --scenario-list SC1 SC2 --versions EP --skip-phases SC2-2C --out $SEED/metrics_ep_ps_4104.csv \
-  --by-scenario-out $SEED/ep_by_scenario.csv --by-phase-out $SEED/ep_by_phase.csv
+  --by-phase-out $SEED/ep_by_phase.csv
 ```
 > **Giới hạn phương pháp gán nhãn theo cửa sổ (ghi vào Chương Thiết kế):** `--attack-ip` loại được nhiễu từ máy KHÁC, nhưng không tách được nhiễu hợp lệ phát từ **chính WS01** rơi vào cửa sổ tấn công. Ví dụ SC1-1B kéo dài vài phút: mọi 1644 nền do Windows trên WS01 tự sinh trong khoảng đó sẽ bị tính TP thay vì FP (làm phồng Precision của V2); tương tự vé 4769 hợp lệ phát từ WS01 trong cửa sổ SC2. Đây là giới hạn cố hữu của static labeling theo thời gian, cần nêu rõ trong báo cáo (không che bằng cách chọn IP).
 

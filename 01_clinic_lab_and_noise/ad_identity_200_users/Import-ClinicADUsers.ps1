@@ -78,11 +78,9 @@ if ($ExistingRows.Count -lt 205) {
         Password="Password123!"; IsServiceAccount="TRUE"; SPN="";
         Description="Tai khoan dong bo XML BHYT QD130/QD4750 len cong BHXH"
     })
-    # Tai khoan monitoring HOP LE: la CLIENT (TargetUserName) dinh ky health-check 2 SQL instance
-    #   (MSSQLSvc :1433 va :1434) -> nen co 1 client xin ve cho 2 SPN RIENG BIET moi chu ky.
-    #   Nho vay baseline SC2-V3 co client da-SPN that (2 SPN) chu khong chi 1, nen `--threshold auto` seed_1 ra N=3.
-    #   LUU Y: FP=0 tren chinh nen seed_1 la hien nhien (N=max nen+1); bang chung tach bach chi co o seed_2 dung N seed_1.
-    #   Con so 2 SPN (nen) / >=4 SPN (sweep) la lua chon thiet ke. Khong co SPN rieng (chi di xin ve), khong phai muc tieu kerberoast.
+    # Tai khoan monitoring HOP LE: client dinh ky health-check 2 SQL instance (:1433/:1434) -> baseline SC2-V3 co
+    #   client da-SPN that (2 SPN). Khong co SPN rieng (chi di xin ve), khong phai muc tieu kerberoast.
+    #   Vai tro N=3, seed_1/seed_2: docs/METHODOLOGY.md §5.
     $StaffList.Add([PSCustomObject]@{
         SamAccountName="SVC_Monitoring"; GivenName="SVC"; Surname="Monitoring"; DisplayName="SQL Health Monitoring Service";
         Title="Service Account"; Department="To CNTT & An Ninh"; OU="ServiceAccounts"; Group="GRP_HIS_Services";

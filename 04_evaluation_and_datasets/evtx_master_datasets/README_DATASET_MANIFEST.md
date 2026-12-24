@@ -10,7 +10,7 @@ Xuất thiếu bất kỳ tệp nào dưới đây sẽ làm kịch bản tươn
 | Tệp | Máy | Kênh log | Event ID | Dùng cho |
 | --- | --- | --- | --- | --- |
 | `dc01_security_4769_4624_4625.evtx` | DC01 | Security | 4769, 4624, 4625 | SC2 (gồm 2A/2B/2C + 2D sweep nhiều SPN); nhiễu giao ca |
-| `dc01_directory_service_1644.evtx` | DC01 | Directory Service | 1644 | SC1-1B (ADSI low-and-slow) |
+| `dc01_directory_service_1644.evtx` | DC01 | Directory Service | 1644 | SC1-1B (ADSI low-and-slow) + SC1-1C (ADSI burst tần suất cao) |
 | `dc01_sysmon.evtx` | DC01 | Sysmon/Operational | 1 | đối chiếu |
 | `srv02_application_33205_15457.evtx` | SRV02 | Application | 33205, 15457 | SC3 (audit/xp_cmdshell) |
 | `srv02_security_5140_5145.evtx` | SRV02 | Security | 5140, 5145 | truy cập SMB `BenhAn$` |

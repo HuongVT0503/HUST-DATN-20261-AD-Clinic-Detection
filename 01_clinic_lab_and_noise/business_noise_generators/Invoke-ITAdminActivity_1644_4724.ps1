@@ -6,17 +6,11 @@
        -> Sinh Event 1644 có servicePrincipalName/adminCount trong SearchFilter.
     2. Reset mật khẩu cho nhân viên quên mật khẩu (-> Event 4724 trên DC).
 .DESCRIPTION
-    VÌ SAO QUAN TRỌNG:
-    - 1644 nhạy cảm từ IT_Admin KHỚP điều kiện bắt của SC1-V4 (selection_sensitive) nhưng KHÔNG khớp
-      whitelist (whitelist chỉ neo danh tính SVC_HIS_Sync + IP máy trạm HIS) -> FP CÒN LẠI có
-      chủ đích: chứng minh whitelist neo danh tính không tự động nuốt mọi hoạt động quản trị, kể cả khi
-      IT chạy từ chính máy trạm HIS. Phòng khám tự quyết có thêm tài khoản IT vào filter hay không
-      (đúng như falsepositives ghi trong luật, và UC02).
-    - Trả lời câu "nguồn trong whitelist bị chiếm / IT dùng chính công cụ recon thì sao": luật V4 vẫn
-      cảnh báo khi hoạt động nhạy cảm đến từ danh tính/IP ngoài whitelist, kể cả IT hợp lệ. Đây là
-      đánh đổi Precision-Recall có chủ đích, không phải lỗ hổng che giấu.
+    1644 nhạy cảm từ IT_Admin KHỚP selection_sensitive của SC1-V4 nhưng KHÔNG khớp whitelist (chỉ neo
+    SVC_HIS_Sync + IP máy trạm HIS) -> FP CÓ CHỦ ĐÍCH (UC02): whitelist neo danh tính không nuốt mọi hoạt
+    động quản trị. Đánh đổi Precision-Recall có chủ đích. Lý lẽ đầy đủ: docs/METHODOLOGY.md §6, bảng ký hiệu README.
 .NOTES
-    THAM SỐ TỰ QUYẾT (không có nguồn tham khảo cụ thể, tác giả tự chọn): số lần truy vấn, số lần reset, tài khoản IT dùng
+    Tham số tự quyết (tác giả chọn): số lần truy vấn, số lần reset, tài khoản IT.
     YÊU CẦU: chạy dưới 1 tài khoản có quyền reset mật khẩu (GRP_IT_Admin hoặc CLINIC\Administrator).
     Chạy từ WS01: cùng máy với HIS client, nên chỉ danh tính tách được IT với SVC_HIS_Sync
     Nếu tài khoản không có quyền reset, phần 4724 bỏ qua, phần 1644 vẫn chạy

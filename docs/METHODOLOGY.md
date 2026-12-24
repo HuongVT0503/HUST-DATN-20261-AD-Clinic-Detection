@@ -39,10 +39,14 @@ cùng một đoạn giải thích ở nhiều file. (Số liệu cụ thể TP/F
   nêu rõ định nghĩa thuật toán trong quyển, không gọi trần là "sliding window".
 
 ## 5. SC2 — nền đa-SPN & vai trò V3 vs V4
-- Nền hợp lệ: `Invoke-MonitoringHealthCheck_4769.ps1` (SVC_Monitoring) xin vé cho các SQL instance. Trần cấu trúc
-  số SPN riêng biệt của nền = số SQL instance; `-Seed` chỉ biến thiên REALIZATION dưới trần đó (số chu kỳ, tập SPN
-  mỗi chu kỳ), KHÔNG biến trần thành hằng số — đây là **kịch bản kiểm chứng cơ chế `value_count`**, không bọc bằng
-  ngôn từ thống kê. Nếu seed_1 rút toàn k=1 thì N=2 và seed_2 có thể nổ FP — thừa nhận thẳng.
+- Nền hợp lệ: `Invoke-MonitoringHealthCheck_4769.ps1` (SVC_Monitoring) xin vé cho các SQL instance. **Các chu kỳ
+  health-check nằm gọn trong MỘT cửa sổ 10 phút** (GapSeconds=5), nên `value_count` đếm **hợp (union)** ServiceName
+  qua cả cửa sổ: trần cấu trúc số SPN riêng biệt của nền = số SQL instance (= 2), và vì cả 2 instance gần như luôn
+  bị chạm ít nhất một lần qua 3–4 chu kỳ, **distinct-SPN/cửa sổ ≈ 2 một cách ổn định → `--threshold auto` ra N = 3**.
+  `-Seed` biến thiên số chu kỳ và nhịp, nhưng do cơ chế union này nó **không** làm N dao động mạnh như thể hiện tưởng
+  — nói thẳng điều đó, không bọc bằng ngôn từ thống kê. Ca biên duy nhất cho N = 2 là khi MỌI chu kỳ đều rút đúng 1
+  SPN giống nhau (xác suất ~3% với 3–4 chu kỳ); nếu seed_1 rơi vào ca này thì N = 2 bị **khóa** cho seed_2 và seed_2
+  có thể nổ FP — thừa nhận thẳng. Đây là **kịch bản kiểm chứng cơ chế `value_count`**, không phải tuyên bố thống kê.
 - V4 canh cả 5 service-SPN đã biết nên bắt 2A–2D; **V3 không thêm pha so với V4 trên tập này**. Vai trò riêng của V3
   (chiều khác, không trùng V4): phát hiện theo **tần suất/số SPN riêng biệt** → bắt sweep cả **SPN LẠ ngoài 5 cái**
   (tài khoản dịch vụ mới whitelist V4 chưa liệt kê). Đây là lập luận phòng thủ đa tầng V3 ∥ V4.
@@ -57,6 +61,17 @@ cùng một đoạn giải thích ở nhiều file. (Số liệu cụ thể TP/F
   Khối whitelist `filter_his_identity_source` được kiểm chứng **chức năng** bằng 1 ca kiểm thử CHỦ ĐỘNG (HIS phân giải
   SPN dưới SVC_HIS_Sync@WS01). Client Kerberos thật thường tự ghép SPN từ tên máy, không truy vấn LDAP tìm SPN →
   đây là test case chủ đích, KHÔNG trộn vào "mức giảm FP thực nghiệm". CHƯA chạy lab → chờ số thực nghiệm.
+
+## 6b. SC1 — cặp 1B/1C cho hai mặt của ngưỡng V3
+- Thiết kế cũ chỉ có 1A (loud, V1 bắt theo chữ ký) và 1B (low-and-slow). Khi đó SC1-V3 (ngưỡng tần suất 1644, cửa sổ
+  1 phút, N auto từ baseline HIS sync) **không bắt được pha SC1 nào**: 1A caught bởi chữ ký chứ không bởi tần suất; 1B
+  low-and-slow nằm DƯỚI ngưỡng. SC1-V3 ra 0 TP / 0 FP (Precision = NaN) — V3 không có pha nào thể hiện được giá trị,
+  khác SC2 (pha 2D) và SC3 (pha P4C).
+- **Đã bổ sung pha 1C (`burst_adsi_fast_spn_enum.ps1`):** cùng kỹ thuật `[adsisearcher]` như 1B (không chữ ký → vượt V1),
+  nhưng chạy BURST ~80 truy vấn trong < 1 phút → VƯỢT ngưỡng tần suất của SC1-V3. Nhờ vậy cặp 1B/1C trình bày trọn
+  **hai mặt của ngưỡng V3**: 1B (dưới ngưỡng) là điểm mù low-and-slow mà chỉ V4 ngữ cảnh bắt; 1C (trên ngưỡng) là ca
+  V3 bắt được theo tần suất. Cả hai đều thuộc băng lẩn tránh (đều vượt V1). 1C phải cách 1B ≥ 60s (một cửa sổ V3) để
+  burst đứng riêng — `Test-GroundTruth.ps1` kiểm điều này; guide §7.1 đặt `Start-Sleep 660` giữa 1B và 1C.
 
 ## 7. Khử nhận dạng — 2 làn tách bạch
 - (a) Đường nạp ELK: Ingest Pipeline `emr-anonymize-postingest` redact **định danh trực tiếp** (CCCD/BHYT/họ tên literal)
@@ -77,6 +92,14 @@ cùng một đoạn giải thích ở nhiều file. (Số liệu cụ thể TP/F
   của SC2-V2** → tỉ lệ giảm FP của V4 so với V2 trông đẹp hơn thật. Artifact đo-đạc, HIS thật thì cache vé.
 - **Gán nhãn theo cửa sổ:** `--attack-ip` loại nhiễu từ máy khác, nhưng nhiễu hợp lệ phát từ chính WS01 rơi vào
   cửa sổ tấn công vẫn bị tính TP (phồng Precision của V2). Giới hạn cố hữu của static labeling theo thời gian.
+- **Rò rỉ oracle khi gom cảnh báo (`collapse_to_alerts`):** việc gán nhãn TRƯỚC rồi mới gom theo `(label,
+  matched_scenario, gcols)` dùng ground truth để quyết ranh giới cửa sổ — thứ mà SIEM thật KHÔNG có. Hệ quả cần thừa
+  nhận thẳng: (1) một dòng nhiễu FP liên tục bắc qua thời điểm tấn công có thể bị **chẻ đôi thành 2 FP** (trước/sau pha);
+  (2) hai pha tấn công sát nhau (ví dụ SC2-2A→2B, SC3-P4→P5 cách nhau ~15s) mà một SIEM gom thuần theo (nguồn, luật)
+  trong 5 phút sẽ gộp thành 1 cảnh báo, thì ở đây bị **tách cứng thành 2 cảnh báo TP riêng** vì gom theo `matched_scenario`.
+  Nói cách khác, cách gom này ưu tiên **chấm đúng từng pha** (không để nhiễu đầu cửa sổ nuốt pha, không trộn hai pha),
+  đổi lại **số đếm cảnh báo lệch với SIEM vận hành thật** theo cả hai chiều trên. Số alert-level trong quyển phải đọc kèm
+  giới hạn này; đây là lý do báo cáo song song event-level (§1) để người đọc thấy cả hai cách đếm.
 
 ## 9. Threat Model (SC3)
 - Giả định kẻ tấn công đã có **local admin trên SRV02** (foothold Windows-auth qua tài khoản bị chiếm, KHÔNG phải

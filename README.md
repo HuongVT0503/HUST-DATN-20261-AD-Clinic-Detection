@@ -107,7 +107,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 ├── 02_telemetry_and_scenarios/               # [PHẦN 2] Cấu hình thu thập Log & 3 kịch bản kiểm thử lẩn tránh
 │   ├── telemetry_configs/                    # Cấu hình Sysmon, Registry bật LDAP 1644 và Winlogbeat replay
 │   ├── scenario_01_adsi_slow_recon/          # Kịch bản 1: BloodHound mặc định vs Dò quét chậm qua ADSI
-│   ├── scenario_02_kerberoast_opsec/         # Kịch bản 2: Kerberoasting hạ cấp RC4 (0x17) vs OpSec AES256 (0x12)
+│   ├── scenario_02_kerberoast_opsec/         # Kịch bản 2: Kerberoasting vé RC4 0x17 (tài khoản legacy chỉ-RC4) vs OpSec AES256 (0x12)
 │   └── scenario_03_his_db_tampering/         # Kịch bản 3: Chiếm quyền SVC đọc/xóa bệnh án, bật xp_cmdshell, tắt Audit
 │
 ├── 03_siem_rules_v1_to_v4/                   # [PHẦN 3A] SIEM Offline & Bộ luật Sigma/KQL từ V1 đến V4 & Playbook
@@ -147,12 +147,12 @@ HUST-DATN-20261-AD-Clinic-Detection/
 
 ### tạo Bộ Script Sinh Nhiễu Nghiệp vụ Phòng khám (Phần 1B)
 - [x] `Invoke-DoctorShiftChange_4624_4625.ps1` mô phỏng y bác sĩ đăng nhập/đăng xuất vào giờ giao ca (7h, 12h, 17h) kèm tỷ lệ 5% gõ sai mật khẩu.
-- [x] `Invoke-HISXmlSync_QD130_QD4750.ps1` mô phỏng tk dịch vụ truy vấn CSDL và trích xuất tệp XML BHYT 5 phút/lần qua SMB Share `\\SRV02\BenhAn$`.
-- [x] `anonymize_sensitive_emr_logs.py` để băm/GIẢ danh hóa (pseudonymization, không phải ẩn danh thật) trường thông tin nhạy cảm trong **file log/dataset TRƯỚC KHI CÔNG KHAI** (ví dụ `ground_truth_sql.log`). Đây là 1 trong **2 làn khử nhận dạng tách bạch**: (a) đường nạp ELK dùng Ingest Pipeline `emr-anonymize-postingest` (redact định danh trực tiếp ngay trong index — xem REPLAY_RUNBOOK mục 4.2); (b) script Python này có `REGEX_CLINICAL` che giá trị lâm sàng ở dạng `Cột='...'` trong câu lệnh (không che được đầu ra dạng bảng của SELECT trong `.log` — nên dataset phát hành chỉ gồm `ground_truth_sql.csv` đã tách kết quả). KHÔNG nằm trên đường nạp SIEM.
+- [x] `Invoke-HISXmlSync_QD130_QD4750.ps1` mô phỏng tài khoản dịch vụ truy vấn CSDL và trích xuất tệp XML BHYT 5 phút/lần qua SMB Share `\\SRV02\BenhAn$`.
+- [x] `anonymize_sensitive_emr_logs.py` băm/giả danh hóa trường nhạy cảm trong file log/dataset dạng văn bản trước khi công khai. Thuộc **2 làn khử nhận dạng tách bạch** (đường nạp ELK vs script văn bản) — chi tiết và giới hạn: `docs/METHODOLOGY.md` §7, `REPLAY_RUNBOOK.md` §4.2.
 
 ### 3 kịch bản tấn công lẩn tránh & cấu hình Telemetry (Phần 2)
 - [x] Cấu hình `Enable-LDAP-1644-Diagnostics.reg` trên Domain Controller và `sysmon_clinic_config.xml` trên máy chủ HIS.
-- [x] Kịch bản 1 (Dò quét AD/SPN chậm qua ADSI) và Kịch bản 2 (Kerberoasting so sánh hạ cấp mã hóa RC4 `0x17` với OpSec AES256 `0x12`).
+- [x] Kịch bản 1 (Dò quét AD/SPN chậm qua ADSI) và Kịch bản 2 (Kerberoasting so sánh vé RC4 `0x17` từ tài khoản legacy chỉ-RC4 với OpSec AES256 `0x12`).
 - [x] Kịch bản 3 (Lạm dụng tài khoản dịch vụ HIS để đọc/xóa trái phép bảng bệnh án, bật `xp_cmdshell` sinh Event `15457` và tắt SQL Audit sinh Event `33205`).
 
 ### thiết lập SIEM Offline (WSL2 Docker) & viết bộ luật Sigma V1 – V4 (Phần 3A)
@@ -206,7 +206,20 @@ Quy trình thực nghiệm tách pha thu thập dữ liệu và pha phân tích:
 9. **Ferriyan, A. et al. (2021)**, *"Generating Network Intrusion Detection Dataset Based on Real and Encrypted Synthetic Attack Traffic"*, Applied Sciences, 11(17), 7868. DOI 10.3390/app11177868.
 10. **CISA (2020)**, *#StopRansomware: Healthcare and Public Health (HPH) Sector* (Advisory AA20-302A). https://www.cisa.gov/stopransomware/healthcare-and-public-health-sector
 ## Thuật ngữ viết tắt nội bộ
-- **PGNV**: Phiếu giao nhiệm vụ đồ án (bản mô tả yêu cầu đề tài).
-- **UC01/UC02...**: Use case vận hành trong quyển (UC02 = kịch bản IT phòng khám rà soát cảnh báo recon hợp lệ/độc hại).
-- **DR_T / DR_LT**: Detection Rate cho bản thường / bản lẩn tránh (định nghĩa ở `calculate_confusion_matrix.py`).
-- **SCx / Px / Vx**: Kịch bản x / pha x / phiên bản luật x (V1 mặc định → V4 ngữ cảnh).
+
+Bảng đối chiếu các ký hiệu/tham chiếu nội bộ của quyển đồ án. Trong code chỉ ghi ký hiệu gọn (ví dụ "UC02", "C3 §3.4") và trỏ về bảng này thay vì giải thích lặp lại.
+
+| Ký hiệu | Nghĩa |
+| --- | --- |
+| **PGNV** | Phiếu giao nhiệm vụ đồ án (bản mô tả yêu cầu đề tài). |
+| **UC01** | Use case: IT phòng khám rà soát cảnh báo đầu giờ sáng (Morning Review). |
+| **UC02** | Use case: xử lý/tinh chỉnh khi gặp cảnh báo CSDL bệnh án (gồm quy trình nhận diện FP hợp lệ rồi thêm danh tính vào whitelist). |
+| **UC03** | Use case: xử lý Kerberoast nhắm tài khoản dịch vụ. |
+| **UC04** | Use case: xử lý dò quét AD (recon). |
+| **C3 §3.4** | Chương 3 mục 3.4 của quyển: định nghĩa "pha lẩn tránh" (vượt qua luật mặc định V1). |
+| **quyển §3.3** | Mục 3.3 quyển: nhiễu nền mô phỏng sự cố vận hành ngẫu nhiên. |
+| **quyển §6b / mục 6b** | Mục trong quyển khẳng định việc tách mốc role-change vs tắt-audit (biến thể SC3). |
+| **DR_T / DR_LT** | Detection Rate cho bản thường / bản lẩn tránh (định nghĩa ở `calculate_confusion_matrix.py`). |
+| **SCx / Px / Vx** | Kịch bản x / pha x / phiên bản luật x (V1 mặc định → V4 ngữ cảnh). |
+
+Lý lẽ phương pháp (N = max baseline + 1, Kerckhoffs, 2 làn ẩn danh, event-level vs alert-level, giới hạn...) KHÔNG lặp trong comment code mà gom ở `docs/METHODOLOGY.md` (và `docs/PROVENANCE_detection_rules.md` cho nguồn luật).

@@ -1,4 +1,6 @@
-# Kịch bản 2: Kerberoasting hạ cấp RC4 (0x17) vs OpSec AES256 (0x12)
+# Kịch bản 2: Kerberoasting vé RC4 0x17 (tài khoản legacy chỉ-RC4) vs OpSec AES256 0x12
+
+> **Thuật ngữ:** 2A KHÔNG phải tấn công "hạ cấp" (downgrade) đúng nghĩa — không có bước ép KDC dùng mã hóa yếu hơn. KDC cấp vé RC4 (0x17) đơn giản vì tài khoản đích (`SVC_LIS_Lab`) là legacy **chỉ** có khóa RC4, không có khóa AES. Đây là Kerberoast nhắm tài khoản mã hóa yếu, không phải downgrade protocol. (Tên tệp `attack_rc4_downgrade_0x17.ps1` giữ theo lịch sử để khỏi vỡ tham chiếu; nội dung đã đúng bản chất.)
 
 | File | Vai trò | Event | Tool cần | Luật bắt |
 | --- | --- | --- | --- | --- |

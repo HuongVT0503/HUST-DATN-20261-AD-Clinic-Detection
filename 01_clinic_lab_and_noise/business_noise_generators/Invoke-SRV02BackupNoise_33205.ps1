@@ -4,14 +4,11 @@
     Mô phỏng backup CSDL đêm HỢP LỆ, có sự cố ngẫu nhiên: 1 lần backup thất bại (đường dẫn hỏng)
     rồi IT chạy lại thành công. Sinh Event 33205 (nhờ BACKUP_RESTORE_GROUP trong audit spec).
 .DESCRIPTION
-    VÌ SAO (quyển 3.3 - sự cố vận hành ngẫu nhiên):
-    - Phòng khám thật backup CSDL bệnh án hằng đêm; thỉnh thoảng lỗi (ổ đầy, đường dẫn sai) rồi chạy lại. Nhiễu này làm bộ dữ liệu có sự cố thật, không sạch giả tạo.
-    - Backup là thao tác admin hợp lệ trên SQL. 33205 BACKUP không nằm trong selection_tamper của
-      SC3-V4 (chỉ bắt ALTER ROLE / STATE=OFF / DELETE / DROP / TRUNCATE), nên backup KHÔNG gây FP cho
-      SC3-V4. Audit ghi mọi thao tác (nền 33205 lớn) trong khi luật V4 chỉ bắt đúng nhóm phá hoại ->
-      minh họa nghịch lý base-rate và tính chọn lọc của luật.
+    Nhiễu nền: backup đêm hợp lệ, có sự cố ngẫu nhiên rồi chạy lại (quyển §3.3 - xem bảng ký hiệu README).
+    33205 BACKUP KHÔNG nằm trong selection_tamper của SC3-V4 (chỉ bắt ALTER ROLE/STATE=OFF/DELETE/DROP/TRUNCATE)
+    nên backup KHÔNG gây FP cho SC3-V4 -> minh họa base-rate và tính chọn lọc của luật.
 .NOTES
-    THAM SỐ TỰ QUYẾT (không có nguồn tham khảo cụ thể, tác giả tự chọn): số lần backup, có/không sự cố.
+    Tham số tự quyết (tác giả chọn): số lần backup, có/không sự cố.
     YÊU CẦU: chạy trên SRV02, dưới tài khoản có quyền BACKUP DATABASE (ví dụ SVC_HIS_Database hoặc admin).
     Thu muc backup: C:\SQLBackup (tao truoc). Audit spec phai co BACKUP_RESTORE_GROUP (Configure_SQL_Server_Audit_33205.sql muc 3).
 #>

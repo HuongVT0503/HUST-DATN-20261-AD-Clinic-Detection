@@ -16,7 +16,7 @@
     - Chu kỳ "cuối ngày" tạo nền SELECT hợp lệ CHẠY DƯỚI SVC_HIS_Sync -> SC3-V4 loại theo DANH TÍNH (principal = SVC_HIS_Sync), không phải theo có/không có WHERE
     - Seed cố định: số hồ sơ tra cứu, thứ tự, jitter đều phát từ seed -> tái lập được
     - Yêu cầu: Windows login CLINIC\SVC_HIS_Sync trên SQL (Init_HIS_EMR_Schema.sql mục 1b/4b)
-    THAM SỐ TỰ QUYẾT (không có src): số chu kỳ, số hồ sơ đọc cuối ngày, khoảng jitter. Nguồn phương pháp sinh nhiễu: GHOSTS (CMU/SEI-2018-TR-005)
+    THAM SỐ TỰ QUYẾT (không có nguồn chuẩn để trích): số chu kỳ, số hồ sơ đọc cuối ngày, khoảng jitter. Nguồn phương pháp sinh nhiễu: GHOSTS (CMU/SEI-2018-TR-005)
 #>
 
 param(
@@ -66,10 +66,8 @@ for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
     Write-Host "   Da thuc hien 1 truy van LDAP hop le kiem tra danh muc Khoa Kham Benh (Event 1644)." -ForegroundColor Gray
 
     # 2. Tra cuu le 1 ho so benh an qua Windows auth (33205 SELECT hop le + 4769 0x12 toi SVC_HIS_Database).
-    # ARTIFACT LAB CO CHU DICH: purge cache Kerberos moi chu ky de lan ket noi SQL duoi day BUOC KDC cap 4769 MOI.
-    #   HIS that cache ve nen 80 chu ky chi ~1 ve 4769 -> nen SC2 (dem 4769/whitelist) mat co so; purge/chu ky cho
-    #   mat do 4769 hop le on dinh de do FP SC2-V2 va kiem whitelist SC2-V4. Day la nen do-dac, KHONG phai hanh vi
-    #   HIS that -> ghi ro trong GIOI_HAN (cung nhom voi "nen thoi gian"). Chi xoa cache cua chinh tien trinh nay.
+    # ARTIFACT LAB CO CHU DICH: purge cache Kerberos moi chu ky de moi lan noi SQL buoc KDC cap 4769 moi (HIS that cache ve).
+    #   Muc dich: mat do 4769 hop le on dinh de do FP SC2. La nen do-dac, khong phai hanh vi HIS that -> xem Threats docs/METHODOLOGY.md §8.
     klist purge 2>$null | Out-Null
     $RandomID = "BA2026_{0:D4}" -f ($rng.Next(1, 151))
     $SingleQuery = "SET NOCOUNT ON; SELECT MaBenhAn, HoTen, ChanDoanICD10, DaKySoTT13 FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE MaBenhAn = '$RandomID';"
@@ -87,8 +85,12 @@ for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
     Start-Sleep -Milliseconds $rng.Next(800, 2500)
 }
 
-# 4. CHU KY CUOI NGAY: doc benh an hang loat + xuat XML hang loat HOP LE.
-#    Nen bulk hop le nay de kiem FP cua SC3-V3 (nguong bulk 33205). Khong chay moi chu ky, chi cuoi ngay.
+# 4. CHU KY CUOI NGAY: 1 SELECT incremental + xuat XML hang loat HOP LE.
+#    LUU Y: day KHONG phai thu dinh nguong 33205 cua SC3-V3. SQL Audit ghi 1 Event 33205 moi cau SELECT bat ke so dong
+#    (xem PROVENANCE_detection_rules.md), ma 4a chi chay DUNG 1 cau SELECT -> chi 1 su kien 33205; 4b sinh 5140/5145 (SMB),
+#    khong phai 33205. Thu THUC SU day baseline SC3-V3 len la ~80 cau tra cuu le o muc 2 (moi chu ky 1 SELECT = 1 su kien
+#    33205) bi nen thoi gian. Vai tro cua chu ky cuoi ngay: 1 SELECT co WHERE chay duoi SVC_HIS_Sync de kiem FP cua
+#    SC3-V4 (loai theo DANH TINH principal), khong phai de kiem nguong SC3-V3. Khong chay moi chu ky, chi cuoi ngay.
 if ($EndOfDayRun) {
     Write-Host "`n=== [CHU KY CUOI NGAY] Bao cao BHYT: doc hang loat + xuat XML hang loat ===" -ForegroundColor Yellow
 

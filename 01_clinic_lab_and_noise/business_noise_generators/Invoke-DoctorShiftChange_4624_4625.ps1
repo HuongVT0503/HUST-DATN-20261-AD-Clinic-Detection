@@ -35,7 +35,10 @@ param(
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-$rng = [System.Random]::new($Seed + $WeekNumber)   # doi theo tuan nhung van tai lap
+# Phai dua $Shift vao seed: neu khong, ca Sang (45 luot) va ca Chieu (35 luot) dung chung $Pool/$offset
+# va cung chuoi rng -> 35 luot dau cua Chieu trung 100% ca Sang trong cung tuan (mat bien thien theo ca).
+$ShiftOffset = switch ($Shift) { "Sang" { 0 } "Chieu" { 10000 } "Dem" { 20000 } default { 0 } }
+$rng = [System.Random]::new($Seed + $WeekNumber + $ShiftOffset)   # doi theo tuan VA theo ca, van tai lap
 Write-Host "[*] Bo sinh nhieu Giao ca Y te - ca '$Shift' (tuan $WeekNumber, seed $Seed)..." -ForegroundColor Cyan
 
 $LogonApiCode = @"

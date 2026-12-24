@@ -22,6 +22,9 @@ research.splunk.com / elastic.co ngày 24/11/2026) kèm 2 điểm lệch.
 - Logic gốc khớp repo: `4769` + `TicketOptions 0x40810000` + `0x17`, `reduction ServiceName endswith '$'`.
 - Tham khảo nội tại: adsecurity.org/?p=3458, Trimarc "Detecting Kerberoasting Activity".
 - **Lệch:** rule gốc `level: medium`, `status: test`; repo để `high`/`stable` (nâng vì HIS là tài sản trọng yếu).
+- **CVE-2026-20833 (nguồn cho lập luận RC4-only là rủi ro thật, trích trong `Import-ClinicADUsers.ps1` và `attack_rc4_downgrade_0x17.ps1`):** Microsoft siết việc KDC cấp vé RC4 cho tài khoản dịch vụ; RC4 (etype 0x17) bị tắt dần, hard-enforcement quanh 14/07/2026. Tài khoản legacy đặt `msDS-SupportedEncryptionTypes` chỉ-RC4 (như `SVC_LIS_Lab`) là đúng loại rủi ro cần phát hiện và di trú sang AES. Nguồn chính thức (kiểm chứng 24/12/2026):
+  - Microsoft Support: https://support.microsoft.com/en-us/topic/how-to-manage-kerberos-kdc-usage-of-rc4-for-service-account-ticket-issuance-changes-related-to-cve-2026-20833-1ebcda33-720a-4da8-93c1-b0496e1910dc
+  - Microsoft Tech Community: "Kerberos and the End of RC4: Protocol Hardening and Preparing for CVE-2026-20833".
 
 ### SC3-V1 (sqlservr.exe sinh shell / xp_cmdshell)
 - Nguồn 1 (Elastic, License v2 chỉ tham chiếu): "Execution via MSSQL xp_cmdshell Stored Procedure", logic `process.parent.name:"sqlservr.exe"` + child cmd/powershell, T1059.003. https://www.elastic.co/guide/en/security/current/execution-via-mssql-xp-cmdshell-stored-procedure.html

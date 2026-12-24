@@ -24,6 +24,7 @@ level: informational
 ---
 title: "[SC3-V3] Trich xuat LAP HoSoBenhAn qua nguong 33205 SELECT (placeholder)"
 id: 11111111-0003-4003-a003-000000000023
+license: "MIT"   # luat tu viet cua do an (Sigma Correlation; xem CREDITS.md)
 status: experimental
 description: >
   Bat khi so su kien 33205 SELECT tren dbo.HoSoBenhAn tu cung mot principal vuot nguong trong cua so.

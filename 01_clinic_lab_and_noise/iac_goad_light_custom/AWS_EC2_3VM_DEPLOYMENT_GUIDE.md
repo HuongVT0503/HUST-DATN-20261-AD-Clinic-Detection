@@ -198,6 +198,7 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise
 - Trên WS01 driver chạy phần đồng bộ HIS bằng `Start-Process -Credential CLINIC\SVC_HIS_Sync`; output ghi ở `C:\Users\Public\his_sync_*.log`. Log rỗng hoặc báo lỗi đăng nhập -> kiểm tra mật khẩu `SVC_HIS_Sync` và kiểm tra §4.3(f).
 - Trên WS01 driver cũng chạy phần monitoring health-check bằng `Start-Process -Credential CLINIC\SVC_Monitoring` (xin vé cho 2 SQL instance mỗi chu kỳ); output ở `C:\Users\Public\sql_monitoring_healthcheck.log`. Đây là **nền hợp lệ đa-SPN** cho SC2-V3: nhờ có 1 client hợp lệ xin vé 2 SPN, ngưỡng `auto` của SC2-V3 ra 3 có căn cứ và FP là mẫu âm thật. Không ghi ground truth. `-SkipMonitoring` nếu chưa tạo `SVC_Monitoring`.
 - Kiểm tra ngay sau khi soak xong, trước khi tấn công: SRV02 phải có 33205 SELECT của HIS (§8.4). Bằng 0 -> truy vấn HIS lỗi, xem `his_sync_*.log`; thiếu phần này thì baseline của SC3 sai.
+- **BẮT BUỘC — thứ tự: soak XONG trên CẢ WS01 LẪN SRV02 rồi mới bắt đầu BẤT KỲ pha tấn công nào ở §7.** Lý do: bước gán nhãn lấy mốc `t0 = thời điểm tấn công SỚM NHẤT trên HỢP toàn bộ ground truth (WS01 + SRV02)`, và chỉ sự kiện TRƯỚC `t0` mới được tính là baseline (nền) để `--threshold auto` tính ngưỡng V3. Nếu lỡ chạy tấn công SC1/SC2 trên WS01 rồi mới soak SRV02, toàn bộ nền 33205/backup của SRV02 sẽ nằm SAU `t0` → bị loại khỏi baseline → ngưỡng SC3-V3 và số FP nền của SRV02 sai. Không xen kẽ soak và tấn công giữa hai máy.
 - Đổi bộ nhiễu: thêm `-Seed <số>`. Hai lần chạy phải chọn 2 seed cách xa nhau (ví dụ `20225135` và `20260002`), vì phần giao ca dùng `seed + số tuần` nên 2 seed liền nhau sẽ trùng một phần nhiễu.
 - `-SkipITAdmin` nếu tài khoản chưa có quyền reset mật khẩu; `-SkipBackup` nếu chưa tạo `C:\SQLBackup`.
 - Muốn nhiễu chạy nền liên tục thay cho driver: `.\Register-ClinicNoiseScheduledTasks.ps1` trên WS01 (3 task: giao ca dưới SYSTEM, sync dưới `SVC_HIS_Sync`, monitoring dưới `SVC_Monitoring`; cả `SVC_HIS_Sync` và `SVC_Monitoring` cần quyền *Log on as a batch job* trên WS01).
@@ -218,7 +219,9 @@ Chạy §7.1 và §7.2 trong cửa sổ mới (gõ `whoami` phải ra `clinic\bs
 ```powershell
 cd ...\scenario_01_adsi_slow_recon
 .\sharphound_setspn_default.ps1      # 1A (V1 bắt) - Sysmon 1 trên WS01
-.\evasion_adsi_low_and_slow_spn.ps1  # 1B (V1 bỏ lọt) - 1644 trên DC01
+.\evasion_adsi_low_and_slow_spn.ps1  # 1B (V1 bỏ lọt; V3 bỏ lọt vì low-and-slow) - 1644 trên DC01
+Start-Sleep 660                      # tách 1C khỏi 1B > cửa sổ 1 phút của V3 (để burst 1C đứng riêng, không bị gộp vào baseline/1B)
+.\burst_adsi_fast_spn_enum.ps1       # 1C (V1 bỏ lọt; V3 BẮT theo tần suất) - cụm 1644 dày < 1 phút trên DC01
 ```
 ### 7.2 Kịch bản 2 (WS01)
 ```powershell

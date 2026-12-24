@@ -42,7 +42,7 @@ GO
 
 -- 3. Giám sát tắt/sửa Audit (AUDIT_CHANGE_GROUP) và đổi role (sysadmin/db_owner).
 --    Thiếu 2 group role-change này thì bước leo thang của Kịch bản 3 không sinh 33205 -> V4 không bắt được.
---    BACKUP_RESTORE_GROUP: ghi log backup/restore cho nhiễu backup đêm (thành công+lỗi r chạy lại)
+--    BACKUP_RESTORE_GROUP: ghi log backup/restore cho nhiễu backup đêm (cả thành công lẫn lỗi rồi chạy lại)
 CREATE SERVER AUDIT SPECIFICATION [Audit_Server_Tamper_Spec]
 FOR SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13]
     ADD (AUDIT_CHANGE_GROUP),

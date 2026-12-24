@@ -28,7 +28,7 @@
     {
       "gsub": {
         "field": "message",
-        "pattern": "(Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh|NGUYEN VAN BENH NHAN)\\s*\\(\\d+\\)",
+        "pattern": "(Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh|NGUYEN VAN BENH NHAN)(?:\\s*\\(\\d+\\)|\\s+\\d+)",
         "replacement": "<PATIENT_REDACTED>",
         "ignore_missing": true,
         "if": "ctx.event?.code == '33205'"
@@ -54,7 +54,7 @@
     {
       "gsub": {
         "field": "winlog.event_data.statement",
-        "pattern": "(Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh|NGUYEN VAN BENH NHAN)\\s*\\(\\d+\\)",
+        "pattern": "(Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh|NGUYEN VAN BENH NHAN)(?:\\s*\\(\\d+\\)|\\s+\\d+)",
         "replacement": "<PATIENT_REDACTED>",
         "ignore_missing": true
       }

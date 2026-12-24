@@ -6,13 +6,9 @@
       - WS01 (máy trạm, cài HIS client): giao ca + đồng bộ HIS dưới SVC_HIS_Sync + IT admin.
       - SRV02 (máy chủ CSDL): backup đêm.
 .DESCRIPTION
-    VÌ SAO DÙNG DRIVER THAY VÌ CHỈ SCHEDULED TASK:
-    - Đợt capture lab chỉ dài ~30-60 phút, không chạy thật qua nhiều ngày/tuần được. Driver nén lịch ca (sáng/chiều/đêm) và 2 tuần vào 1 chuỗi tất định có seed -> dataset có biến thiên theo ca/tuần mà vẫn replay tất định
-      Register-ClinicNoiseScheduledTasks.ps1 dùng khi muốn chạy nền liên tục.
-    VÌ SAO ĐỒNG BỘ HIS CHẠY Ở WS01:
-    - Phòng khám vừa và nhỏ dùng HIS dạng client-server: phần mềm cài ở máy trạm, CSDL tập trung ở SRV02
-      Kết nối máy trạm -> SRV02 là kết nối mạng thật nên Windows dùng Kerberos, KDC ghi 4769 tới SVC_HIS_Database (tài khoản giữ SPN MSSQLSvc)
-      Nếu chạy ngay trên SRV02 thì là loopback, Windows dùng NTLM/shared memory, không xin vé -> không có 4769 hợp lệ để đo FP của SC2
+    Driver nén lịch ca + 2 tuần vào 1 chuỗi tất định có seed (Register-ClinicNoiseScheduledTasks.ps1 dùng khi chạy nền liên tục).
+    Đồng bộ HIS chạy ở WS01 (không phải SRV02): kết nối máy trạm -> SRV02 là mạng thật nên dùng Kerberos (có 4769 tới
+    SVC_HIS_Database); chạy loopback trên SRV02 sẽ dùng NTLM/shared memory, không sinh 4769 hợp lệ để đo FP SC2.
 .NOTES
     Chạy TRƯỚC khi tấn công, bằng CLINIC\Administrator (Run as administrator). Xem guide §6.
 #>

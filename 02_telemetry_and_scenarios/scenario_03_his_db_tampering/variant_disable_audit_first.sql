@@ -16,7 +16,7 @@
 -- CHAY FILE NAY TRONG PHIEN SINGLE-USER cua SVC_HIS_Database (local admin = sysadmin tam thoi), xem guide §7.3:
 --   sau khi §7.4 reset da DROP sysadmin, SVC_HIS_Database khong con sysadmin -> ALTER SERVER ROLE/AUDIT se bi tu choi.
 --   Phai leo thang lai qua single-user mode (net start MSSQLSERVER /m) roi moi chay file nay bang SVC_HIS_Database.
--- TACH MOC: role-change va tat-audit nam o 2 khoang rieng (VARIANT_P2 vs VARIANT_AUDITOFF) de muc 6b khang dinh
+-- TACH MOC: role-change va tat-audit nam o 2 khoang rieng (VARIANT_P2 vs VARIANT_AUDITOFF) de khang dinh
 --   chinh lenh TAT AUDIT (khong phai lenh them role) sinh canh bao TP.
 
 -- --- P2 (persistence): len sysadmin de du quyen tat audit + bypass DENY DELETE ---

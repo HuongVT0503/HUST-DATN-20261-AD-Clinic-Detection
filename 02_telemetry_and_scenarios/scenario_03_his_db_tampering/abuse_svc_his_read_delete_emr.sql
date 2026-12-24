@@ -1,6 +1,6 @@
 ﻿-- abuse_svc_his_read_delete_emr.sql - Kich ban 3, P4 (doc hang loat + xoa benh an); P2 da lam o guide §7.3.
 -- Lab co lap. MITRE: T1078/T1098, T1005, T1485.
--- Thu tu chay: enable_xp_cmdshell (P3) -> file nay (P2+P4) -> disable_sql_audit (P5)
+-- Thu tu chay: enable_xp_cmdshell (P3) -> file nay (P4; P2 da lam o guide §7.3) -> disable_sql_audit (P5)
 -- Phai doc/xoa khi audit con ON moi sinh 33205 lam ground truth.  tat audit truoc thi DELETE khong con dau vet de bat.
 -- Tien de: phien da o quyen sysadmin (lay o P2 qua single-user mode, xem README.md).
 -- Telemetry sinh ra (audit con ON): 33205 SELECT sl lon, 33205 DELETE ho so da ky (vuot DENY, vi pham TT13).
