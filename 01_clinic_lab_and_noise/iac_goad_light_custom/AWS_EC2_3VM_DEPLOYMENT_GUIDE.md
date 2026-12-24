@@ -211,16 +211,16 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise
 - Đổi bộ nhiễu: thêm `-Seed <số>`. Hai lần chạy phải chọn 2 seed cách xa nhau (ví dụ `20225135` và `20260002`), vì phần giao ca dùng `seed + số tuần` nên 2 seed liền nhau sẽ trùng một phần nhiễu.
 - `-SkipITAdmin` nếu tài khoản chưa có quyền reset mật khẩu; `-SkipBackup` nếu chưa tạo `C:\SQLBackup`.
 - Muốn nhiễu chạy nền liên tục thay cho driver: `.\Register-ClinicNoiseScheduledTasks.ps1` trên WS01 (3 task: giao ca dưới SYSTEM, sync dưới `SVC_HIS_Sync`, monitoring dưới `SVC_Monitoring`; cả `SVC_HIS_Sync` và `SVC_Monitoring` cần quyền *Log on as a batch job* trên WS01).
-### 6.1 Mốc kết thúc baseline và cụm báo cáo (WS01; sau §6, trước §7)
+### 6.1 Mốc kết thúc baseline, và cụm báo cáo ở seed_2 (WS01; sau §6, trước §7)
 Chạy trên **WS01** bằng `CLINIC\Administrator`, sau khi §6 đã xong trên cả hai máy và §8.4 đã đạt:
 ```powershell
 cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise_generators
-.\Invoke-ReportBurstCluster.ps1                   # seed_1
-# .\Invoke-ReportBurstCluster.ps1 -Seed 20260002   # seed_2: cùng seed với Invoke-ClinicNoiseSoak.ps1
+.\Invoke-ReportBurstCluster.ps1                          # seed_1: chỉ ghi mốc
+# .\Invoke-ReportBurstCluster.ps1 -Seed 20260002 -Drift   # seed_2: ghi mốc + cụm báo cáo, cùng seed với Invoke-ClinicNoiseSoak.ps1
 Get-Content C:\ground_truth.csv                   # phải có 1 dòng ...,BASELINE,MARK
 ```
-- Script ghi mốc `BASELINE,MARK` vào `C:\ground_truth.csv`, chờ 75 giây, chạy 40 tra cứu lẻ hợp lệ dưới `SVC_HIS_Report`, rồi chờ 75 giây nữa.
-- Giữ nguyên cỡ cụm mặc định 40 cho cả hai seed, không chỉnh sau khi xem kết quả. Lý do tách cụm và chọn 40: `docs/METHODOLOGY.md` mục 4 và 9.
+- Script ghi mốc `BASELINE,MARK` vào `C:\ground_truth.csv` rồi chờ 75 giây. Với `-Drift` (chỉ seed_2) script chạy thêm 40 tra cứu lẻ hợp lệ dưới `SVC_HIS_Report` rồi chờ 75 giây nữa.
+- Cụm chỉ có ở seed_2 vì đây là đột biến hợp lệ chưa có trong giai đoạn baseline dùng để hiệu chỉnh. Giữ cỡ 40, không chỉnh sau khi xem kết quả. Lý do: `docs/METHODOLOGY.md` mục 4 và 9.
 - Log của cụm: `C:\Users\Public\his_report_burst.log`. `SVC_HIS_Report` cần đăng nhập được WS01 và có login SQL (`Init_HIS_EMR_Schema.sql` mục 1c/4c).
 
 ---

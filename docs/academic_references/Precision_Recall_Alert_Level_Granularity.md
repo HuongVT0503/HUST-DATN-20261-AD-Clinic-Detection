@@ -30,9 +30,9 @@ số event-level (`precision_event`) cho V1/V2/V4. Quy ước chi tiết, cách 
 
 TN được định nghĩa cho đủ 4 ô của ma trận nhầm lẫn, nhưng không đưa vào công thức Precision/Detection Rate. Lý do nằm ở nghịch lý Base-Rate (xem file Base_Rate_Fallacy): TN trong SOC là con số khổng lồ, nếu đưa vào các độ đo như Accuracy sẽ làm sai lệch hoàn toàn bức tranh, nên vận hành SOC chỉ dùng TP, FP, FN.
 
-## 3. Vì sao dùng PR curve chứ không ROC
+## 3. Vì sao dùng mặt phẳng Precision–Recall chứ không dùng ROC
 
-Với dữ liệu cực kì mất cân bằng (tấn công hiếm, nền hợp lệ áp đảo), đường ROC dễ gây hiểu nhầm vì FPR được chia cho mẫu số TN khổng lồ. Đường Precision-Recall phản ánh đúng hơn vì Precision dựa trên tỉ lệ TP trong số cảnh báo đẩy ra. Vì vậy tôi đặt 4 phiên bản luật lên cùng mặt phẳng Precision–Recall. Mỗi phiên bản chỉ có một điểm nên biểu đồ là scatter, không phải đường PR. Nguồn:
+Với dữ liệu cực kì mất cân bằng (tấn công hiếm, nền hợp lệ áp đảo), đường ROC dễ gây hiểu nhầm vì FPR được chia cho mẫu số TN khổng lồ. Đường Precision-Recall phản ánh đúng hơn vì Precision dựa trên tỉ lệ TP trong số cảnh báo đẩy ra. Vì vậy 4 phiên bản luật lên cùng mặt phẳng Precision–Recall. Mỗi phiên bản chỉ có một điểm nên biểu đồ là scatter, không phải đường PR. Nguồn:
 
 - J. Davis and M. Goadrich, "The Relationship Between Precision-Recall and ROC Curves", ICML 2006, pp. 233-240. DOI: 10.1145/1143844.1143874. Link PDF: https://www.biostat.wisc.edu/~page/rocpr.pdf
 - T. Saito and M. Rehmsmeier, "The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets", PLOS ONE 10(3): e0118432, 2015. DOI: 10.1371/journal.pone.0118432. Link: https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0118432

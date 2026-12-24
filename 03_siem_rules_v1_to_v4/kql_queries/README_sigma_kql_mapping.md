@@ -34,8 +34,12 @@ Ngưỡng `N`, `T` trong file V3 là **placeholder** — phải tune từ baseli
 - `TargetUserName` của 4769 ghi dạng UPN (`SVC_HIS_Sync@CLINIC.LOCAL`), nên whitelist SC2-V4 so khớp tiền tố `SVC_HIS_Sync@*`, không so bằng tuyệt đối.
 - Whitelist SC1-V4/SC2-V4 neo danh tính `SVC_HIS_Sync` + IP máy trạm chạy HIS client (WS01 `172.31.10.30`). Danh tính là điều kiện tách chính vì tấn công cũng xuất phát từ WS01.
 
-## Chỗ KQL viết khác Sigma nhưng cùng ý nghĩa
-- SC1_V1: `-c All` có khoảng trắng nên KQL so theo `process.args` thay vì chuỗi `process.command_line`.
+## Chỗ KQL viết khác Sigma
+- SC1_V1: `-c All` có khoảng trắng nên KQL so theo `process.args` (`-c` và `All` đều có mặt) thay vì chuỗi `process.command_line`.
+  Bản KQL không kiểm hai tham số đứng liền nhau nên rộng hơn Sigma một chút (vd `-c Session ... All` cũng khớp).
+- SC1_V3: Sigma dùng `IpAddress|cidr: '127.0.0.0/8'` và `startswith: 'fe80:'`, KQL dùng dải `127.0.0.0/8`, `fe80::/10` trên `source.ip`; cùng phạm vi.
+- SC3_V4: tên bảng so chính xác (`object_name: "HoSoBenhAn"`, như SC3_V3); `endswith` của Sigma viết thành wildcard đầu
+  (`server_principal_name: *SVC_HIS_Sync`).
 - SC3_V4:
   - Nhánh đọc bắt mọi SELECT trên `HoSoBenhAn`, trừ `SVC_HIS_Sync` và `SVC_HIS_Report` khi `single_record_lookup: true`. Trường này do
     pipeline `clinic-classic-fields` gắn, vì wildcard KQL không kiểm được cả câu lệnh. Sigma và KQL dùng chung trường nên khớp nhau.

@@ -44,18 +44,21 @@ Theo Bayes, độ chính xác của cảnh báo đẩy lên màn hình SOC chín
 ## 4. Khung bảng kết quả (chưa có số, điền sau khi replay)
 Số thật sẽ đếm từ `04_evaluation_and_datasets/seed_1/` và `seed_2/` sau khi replay .evtx qua từng phiên bản luật. Ở đây chỉ dựng sẵn khung và công thức.
 
-Ký hiệu dùng chung cho cả repo (chỗ nào cần nhắc thì trỏ về đây, không tự chế số):
-- N: tổng số sự kiện trong tập replay (đếm sau khi có .evtx).
-- TP_Vi, FP_Vi: số cảnh báo đúng / nhầm của phiên bản luật Vi, đếm ở mức alert-level.
-- P_Vi = TP_Vi / (TP_Vi + FP_Vi) : Precision.
-- DR_Vi = số kịch bản có ít nhất 1 cảnh báo đúng / 3 : Detection Rate, đếm theo kịch bản (định nghĩa ở Precision_Recall_Alert_Level_Granularity.md).
-- GiamFP_Vi = (FP_V2 - FP_Vi) / FP_V2 * 100% : phần trăm FP giảm so với V2.
+Ký hiệu khớp với cột của `calculate_confusion_matrix.py` (không tự chế số):
+- N: tổng số sự kiện của các kênh có luật đọc (mẫu số base-rate, `docs/METHODOLOGY.md` mục 1).
+- TP, FP: số cảnh báo đúng / nhầm ở mức alert-level; `TP_events`, `FP_events`: mức sự kiện (chỉ V1/V2/V4).
+- precision = TP / (TP + FP).
+- `DR_T`, `DR_LT`: Detection Rate theo kịch bản cho bản thường / bản lẩn tránh.
+- `phase_recall_lt_rate`: số pha vượt luật V1 bắt được / tổng pha vượt luật V1 có chạy (trục X của biểu đồ).
+- GiamFP = (FP_V2 - FP_Vi) / FP_V2 * 100%: phần trăm FP giảm so với V2.
 
-| Phiên bản | TP | FP (trên N log) | Precision | Detection Rate | Kỳ vọng định tính |
-| --- | --- | --- | --- | --- | --- |
-| V2 nới lỏng | TP_V2 | FP_V2 | P_V2 | DR_V2 | DR cao, FP cao nhất (bùng nổ cảnh báo) |
-| V3 ngưỡng   | TP_V3 | FP_V3 | P_V3 | DR_V3 | FP giảm nhờ ngưỡng / cửa sổ trượt |
-| V4 ngữ cảnh | TP_V4 | FP_V4 | P_V4 | DR_V4 | FP thấp nhất nhờ whitelist, DR tụt không đáng kể |
+| Phiên bản | TP | FP | FP_events | precision | DR_T / DR_LT | phase_recall_lt_rate | Kỳ vọng định tính |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| V1 mặc định | | | | | | | Bắt bản thường, bỏ lọt pha vượt luật V1 |
+| V2 nới lỏng | | | | | | | DR cao, FP cao nhất (bùng nổ cảnh báo) |
+| V3 ngưỡng   | | | (không có) | | | | FP giảm nhờ ngưỡng / cửa sổ trượt |
+| V4 ngữ cảnh | | | | | | | FP thấp nhờ whitelist, mẫu số nhỏ |
+| V3+V4       | | | (không có) | | | | Ước lượng, xem METHODOLOGY mục 1 |
 
 Giả thuyết cần kiểm chứng bằng số thật: nới luật để tăng Detection Rate (V2) thì Precision tụt mạnh do FP tăng (base-rate); V3, V4 kéo FP xuống để Precision tăng mà Detection Rate giữ gần nguyên.
 

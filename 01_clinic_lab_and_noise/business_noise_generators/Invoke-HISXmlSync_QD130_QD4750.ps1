@@ -12,7 +12,7 @@
        (Lý do neo whitelist theo danh tính: docs/METHODOLOGY.md mục 6.)
 .NOTES
     - Vé 4769 hợp lệ này là traffic để đo FP của SC2 và kiểm whitelist SC2-V4 (neo danh tính SVC_HIS_Sync + IP máy trạm HIS).
-    - Phải chạy từ máy khác SRV02. Chạy ngay trên SRV02 = loopback -> NTLM/shared memory, không có 4769.
+    - Phải chạy từ máy khác SRV02 (lý do: guide §6).
     - Chu kỳ "cuối ngày" tạo nền SELECT hợp lệ chạy dưới SVC_HIS_Sync -> SC3-V4 loại theo danh tính (principal = SVC_HIS_Sync), không phải theo có/không có WHERE
     - Seed cố định: số hồ sơ tra cứu, thứ tự, jitter đều phát từ seed -> tái lập được
     - Yêu cầu: Windows login CLINIC\SVC_HIS_Sync trên SQL (Init_HIS_EMR_Schema.sql mục 1b/4b)

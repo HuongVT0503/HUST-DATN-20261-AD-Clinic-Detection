@@ -20,13 +20,14 @@ detection:
   filter_dc:
     IpAddress:
       - '172.31.10.10'
-      - '127.0.0.1'
       - '::1'
+  filter_dc_loopback:
+    IpAddress|cidr: '127.0.0.0/8'   # cung dai voi KQL va --exclude-source-ip
   filter_dc_linklocal:
     IpAddress|startswith: 'fe80:'
   filter_no_source:
     IpAddress: null             # 'Internal' hoac rong: khong co nguon de gom nhom
-  condition: selection and not filter_dc and not filter_dc_linklocal and not filter_no_source
+  condition: selection and not filter_dc and not filter_dc_loopback and not filter_dc_linklocal and not filter_no_source
 level: informational
 ---
 title: "[SC1-V3] Do quet LDAP qua nguong tan suat 1644 (placeholder 50/phut/nguon)"

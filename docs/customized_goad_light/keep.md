@@ -1,6 +1,6 @@
 # Đối chiếu GOAD-Light gốc và bản tùy biến cho phòng khám
 
-File này ghi lại tôi đã lấy gì từ GOAD-Light, sửa gì, bỏ gì để ra được môi trường  lab phòng khám trong đồ án.
+File này ghi lại những gì lấy từ GOAD-Light, sửa gì, bỏ gì để ra môi trường lab phòng khám trong đồ án.
 
 Repo gốc: https://github.com/Orange-Cyberdefense/GOAD
 Thư mục GOAD-Light: https://github.com/Orange-Cyberdefense/GOAD/tree/main/ad/GOAD-Light
@@ -22,17 +22,17 @@ Link để kiểm chứng:
 - config.json: https://github.com/Orange-Cyberdefense/GOAD/blob/main/ad/GOAD-Light/data/config.json
 - Bài viết của tác giả (Mayfly) giải thích kiến trúc: https://mayfly277.github.io/
 
-Chú ý: tài khoản dịch vụ SQL dính Kerberoasting trong GOAD-Light là một service account gắn SPN `MSSQLSvc/...` (trong config là `sql_svc`), chứ không phải `jon.snow`. Vì vậy tôi mô tả bản tùy biến là "kế thừa đúng tài khoản dịch vụ SQL có SPN của GOAD-Light và đổi tên thành SVC_HIS_Database".
+Chú ý: tài khoản dịch vụ SQL dính Kerberoasting trong GOAD-Light là một service account gắn SPN `MSSQLSvc/...` (trong config là `sql_svc`), chứ không phải `jon.snow`. Vì vậy bản tùy biến được mô tả là "kế thừa đúng tài khoản dịch vụ SQL có SPN của GOAD-Light và đổi tên thành SVC_HIS_Database".
 
-### Cách tôi triển khai: dựng mới `clinic.local` từ đầu, không deploy nguyên GOAD rồi xóa
+### Cách triển khai: dựng mới `clinic.local` từ đầu, không deploy nguyên GOAD rồi xóa
 
-Tôi chọn **viết lại các cấu hình lỗ hổng trọng tâm của GOAD-Light vào một miền `clinic.local` dựng mới từ đầu** (bằng các script trong `iac_goad_light_custom/aws_powershell_bootstrap/`), thay vì deploy nguyên GOAD-Light rồi xóa bớt. Lý do:
+Đồ án chọn **viết lại các cấu hình lỗ hổng trọng tâm của GOAD-Light vào một miền `clinic.local` dựng mới từ đầu** (bằng các script trong `iac_goad_light_custom/aws_powershell_bootstrap/`), thay vì deploy nguyên GOAD-Light rồi xóa bớt. Lý do:
 - Trọng tâm đồ án là phần tùy biến y tế, không phải chạy GOAD mặc định. Deploy nguyên GOAD rồi xóa tốn tiền AWS và kéo theo nhiều role (ADCS, trust, IIS...) không dùng mà vẫn phải giải thích.
-- File keep.md + discard.md này là bằng chứng tôi đã đọc và hiểu `config.json`/các role của GOAD-Light để biết cái gì cần giữ (SPN Kerberoast, MSSQL leo quyền, SMB lỏng) và cái gì bỏ.
+- keep.md và discard.md đối chiếu `config.json` và các role của GOAD-Light: phần giữ (SPN Kerberoast, MSSQL leo quyền, SMB lỏng) và phần bỏ.
 
--> Tôi không deploy GOAD-Light nguyên bản mà tái hiện các misconfiguration cốt lõi của nó trong một miền clinic.local sạch, đối chiếu từng mục ở keep.md/discard.md.
+-> Không deploy GOAD-Light nguyên bản mà tái hiện các misconfiguration cốt lõi của nó trong một miền clinic.local sạch, đối chiếu từng mục ở keep.md/discard.md.
 
-## 2. Kiến trúc bản tùy biến của tôi (GOAD-Light Clinic Edition)
+## 2. Kiến trúc bản tùy biến (GOAD-Light Clinic Edition)
 
 > Lấy vai trò DC01 và SRV02 của GOAD-Light, gộp về một miền duy nhất `clinic.local`
 > (bỏ miền con dc02/north và quan hệ trust), rồi thêm một máy trạm WS01 làm máy phòng khám
@@ -53,7 +53,7 @@ Tôi chọn **viết lại các cấu hình lỗ hổng trọng tâm của GOAD-
 | ADCS trên dc01 (ESC templates) | Bỏ | Phòng khám dùng chữ ký số công cộng theo TT13, không tự dựng PKI nội bộ |
 | IIS + WebDAV trên srv02 (webshell) | Bỏ | Đồ án đi theo hướng định danh AD và CSDL, không qua lỗ hổng web |
 
-Những thứ tôi **thêm vào** mà GOAD-Light gốc không có (vì gốc là lab cho Red Team, không bật giám sát):
+Những thứ **thêm vào** mà GOAD-Light gốc không có (vì gốc là lab cho Red Team, không bật giám sát):
 
 - Máy trạm WS01 và khoảng 200 định danh nhân sự y tế để sinh lưu lượng nền.
 - Bật telemetry phía phòng thủ: Registry `15 Field Engineering` (Event ID 1644), `auditpol` cho 4769/4624/4625, Sysmon, và SQL Server Audit đẩy vào Application Log (Event ID 33205, 15457).

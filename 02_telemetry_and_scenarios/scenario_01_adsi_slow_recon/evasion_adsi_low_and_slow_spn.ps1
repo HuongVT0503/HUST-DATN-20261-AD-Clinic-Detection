@@ -47,7 +47,7 @@ for ($i = 1; $i -le $QueryCount; $i++) {
     Write-Host "[$i/$QueryCount] Truy van ADSI: $filter -> $n ket qua" -ForegroundColor Gray
 
     # Do tre lon (low and slow) de xuong duoi nguong 50 truy van/phut cua V3
-    Start-Sleep -Seconds (Get-Random -Minimum $MinDelaySeconds -Maximum $MaxDelaySeconds)
+    if ($i -lt $QueryCount) { Start-Sleep -Seconds (Get-Random -Minimum $MinDelaySeconds -Maximum $MaxDelaySeconds) }   # khong cho sau truy van cuoi de moc END sat truy van
 }
 
 "$(Get-Date -Format 'o'),SC1-1B,END" | Add-Content -Path $GtFile

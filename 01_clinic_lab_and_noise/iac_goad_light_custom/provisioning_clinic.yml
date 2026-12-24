@@ -81,13 +81,6 @@
       ansible.windows.win_shell: |
         powershell.exe -ExecutionPolicy Bypass -File "{{ repo_guest_path }}\01_clinic_lab_and_noise\ad_identity_200_users\Import-ClinicADUsers.ps1"
 
-    - name: "Đảm bảo SVC_HIS_Database gắn đúng SPN MSSQLSvc/SRV02.clinic.local:1433 và hỗ trợ cả RC4 (0x17) & AES (0x12)"
-      ansible.windows.win_shell: |
-        Import-Module ActiveDirectory
-        Set-ADUser -Identity "{{ his_sql_svc_account }}" -ServicePrincipalNames @{Add="MSSQLSvc/SRV02.clinic.local:1433"} -ErrorAction SilentlyContinue
-        Set-ADUser -Identity "{{ his_sql_svc_account }}" -KerberosEncryptionType RC4,AES128,AES256
-        Set-ADUser -Identity "{{ his_sql_svc_account }}" -Replace @{adminCount=1}
-
     - name: "Bật Registry NTDS Field Engineering = 5 (Event ID 1644) và hạ ngưỡng bắt truy vấn ADSI xuống 1"
       ansible.windows.win_shell: |
         reg import "{{ repo_guest_path }}\02_telemetry_and_scenarios\telemetry_configs\Enable-LDAP-1644-Diagnostics.reg"
@@ -167,7 +160,13 @@
         choco install sqlserver-cmdlineutils -y
         New-NetFirewallRule -DisplayName "Allow_MSSQL_1433" -Direction Inbound -Protocol TCP -LocalPort 1433 -Action Allow -ErrorAction SilentlyContinue
 
+    # sqlcmd -E dùng danh tính của tác vụ; WinRM kết nối bằng vagrant (không phải sysadmin) nên chạy dưới CLINIC\Administrator.
     - name: "Nạp lược đồ CSDL Bệnh án HIS_ClinicDB và kích hoạt SQL Server Audit (Event ID 33205 & 15457)"
+      become: true
+      become_method: runas
+      become_user: "{{ netbios_name }}\\Administrator"
+      vars:
+        ansible_become_password: "{{ domain_admin_pass }}"
       ansible.windows.win_shell: |
         sqlcmd -S localhost -E -C -i "{{ repo_guest_path }}\01_clinic_lab_and_noise\his_mssql_database\Init_HIS_EMR_Schema.sql"
         sqlcmd -S localhost -E -C -i "{{ repo_guest_path }}\01_clinic_lab_and_noise\his_mssql_database\Configure_SQL_Server_Audit_33205.sql"

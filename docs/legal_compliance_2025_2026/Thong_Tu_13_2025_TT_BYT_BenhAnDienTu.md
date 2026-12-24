@@ -29,7 +29,7 @@ Trước 21/07/2025, Thông tư 46/2018/TT-BYT yêu cầu cơ sở phải đạt
 Thông tư 13/2025 gỡ rào cản đó nhưng kèm áp lực bảo mật:
 1. Gỡ yêu cầu mức cao, chỉ cần bảo đảm hạ tầng nền tảng (máy chủ CSDL, mạng LAN, lưu trữ sao lưu, phần mềm an toàn thông tin) và đạt an toàn hệ thống thông tin Cấp độ 2 hoặc Cấp độ 3 theo Nghị định 85/2016/NĐ-CP và Thông tư 12/2022/TT-BTTTT. Hệ quả là nhiều phòng khám chuyển sang CSDL bệnh án điện tử (`SRV02`) xác thực tập trung qua Active Directory (`DC01`) trong 2025 đến 2026, trong khi IT vẫn chỉ 2 đến 3 người kiêm nhiệm.
 2. Liên kết số định danh cá nhân (CCCD) với mỗi hồ sơ, và xác nhận bằng chữ ký số, sinh trắc học hoặc phương thức xác nhận điện tử hợp lệ. Hồ sơ bệnh án điện tử khi đó có giá trị pháp lý như bệnh án giấy theo Điều 69 Luật Khám bệnh, chữa bệnh.
-3. Toàn vẹn dữ liệu và hạn chế xóa: bệnh án đã ký xác nhận phải giữ toàn vẹn, không chỉnh sửa hay xóa vật lý trái phép; mọi đính chính thực hiện theo cơ chế ghi thêm phiên bản có lưu người sửa và thời gian. Thông tư 13/2025/TT-BYT không tự đặt thời hạn lưu trữ; bệnh án điện tử lưu trữ theo quy định về hồ sơ bệnh án của Luật Khám bệnh, chữa bệnh hiện hành — **Điều 69 Luật số 15/2023/QH15** (Luật KBCB 2009 với Điều 59 đã hết hiệu lực từ 01/01/2024) — và pháp luật về lưu trữ. Luật 15/2023/QH15 không tự ghi số năm như khoản 3 Điều 59 Luật 2009 (10 năm cho nội trú/ngoại trú, 15 năm cho tai nạn, 20 năm cho tâm thần và tử vong); thời hạn bảo quản hiện lấy theo bảng thời hạn tài liệu chuyên môn ngành y tế của Bộ Y tế (Thông tư 53/2017/TT-BYT). Đồ án không dựa vào con số cụ thể nào, nên chỉ ghi nguồn; số năm cần đối chiếu toàn văn bản hiện hành trước khi trích.
+3. Toàn vẹn dữ liệu và hạn chế xóa: bệnh án đã ký xác nhận phải giữ toàn vẹn, không chỉnh sửa hay xóa vật lý trái phép; mọi đính chính thực hiện theo cơ chế ghi thêm phiên bản có lưu người sửa và thời gian. Thông tư 13/2025/TT-BYT không tự đặt thời hạn lưu trữ; bệnh án điện tử lưu trữ theo quy định về hồ sơ bệnh án của Luật Khám bệnh, chữa bệnh hiện hành — **Điều 69 Luật số 15/2023/QH15** (Luật KBCB 2009 với Điều 59 đã hết hiệu lực từ 01/01/2024) — và pháp luật về lưu trữ. Luật 15/2023/QH15 không tự ghi số năm như khoản 3 Điều 59 Luật 2009. Thời hạn hiện hành theo Phụ lục Thông tư 33/2025/TT-BYT (hiệu lực 01/07/2025, thay Thông tư 53/2017/TT-BYT; điểm a khoản 2 Điều 1 áp dụng cả cho tài liệu điện tử): bệnh án tử vong 30 năm (dòng 39); bệnh án tâm thần, tai nạn lao động, tai nạn giao thông 20 năm (dòng 40); bệnh án nội trú, ngoại trú 10 năm (dòng 44). Thông tư 53/2017 trước đó ghi tai nạn lao động/sinh hoạt 15 năm. Đồ án không dựa vào các mốc này, chỉ nêu để thấy dấu vết truy cập bệnh án phải giữ lâu hơn nhiều so với vòng quay `.evtx` mặc định.
 
 ## 3. Ánh xạ sang CSDL và kịch bản tấn công số 3
 
@@ -75,8 +75,12 @@ Lưu ý: tỷ lệ giảm cảnh báo giả ở hàng whitelist sẽ điền sau
 
 ```text
 [1] Bộ Y tế, "Thông tư hướng dẫn triển khai hồ sơ bệnh án điện tử," Thông tư số 13/2025/TT-BYT, Hà Nội, Việt Nam, ngày 06/06/2025, hiệu lực 21/07/2025.
-[2] Bộ Y tế, "Thông tư quy định chi tiết một số điều của Luật Khám bệnh, chữa bệnh (Chương X: Hồ sơ bệnh án)," Thông tư số 32/2023/TT-BYT, Hà Nội, Việt Nam, ngày 31/12/2023.
-[3] Quốc hội, "Luật Khám bệnh, chữa bệnh," Luật số 15/2023/QH15, Hà Nội, Việt Nam, hiệu lực 01/01/2024.
-[4] Bộ Thông tin và Truyền thông, "Thông tư hướng dẫn Nghị định 85/2016/NĐ-CP về bảo đảm an toàn hệ thống thông tin theo cấp độ," Thông tư số 12/2022/TT-BTTTT, Hà Nội, Việt Nam, ngày 12/08/2022.
-[5] Microsoft, "SQL Server Audit Records (Event ID 33205)," Microsoft Learn. [Online]. Available: https://learn.microsoft.com/en-us/sql/relational-databases/security/auditing/sql-server-audit-records
+[2] Quốc hội, "Luật Khám bệnh, chữa bệnh," Luật số 15/2023/QH15, Hà Nội, Việt Nam, hiệu lực 01/01/2024.
+[3] Bộ Y tế, "Thông tư quy định về hồ sơ bệnh án điện tử," Thông tư số 46/2018/TT-BYT, Hà Nội, Việt Nam, ngày 28/12/2018 (bị Thông tư 13/2025 thay thế).
+[4] Bộ Y tế, "Thông tư hướng dẫn việc bảo đảm các điều kiện ứng dụng công nghệ thông tin trong hoạt động khám bệnh, chữa bệnh," Thông tư số 54/2017/TT-BYT, Hà Nội, Việt Nam, ngày 29/12/2017.
+[5] Chính phủ, "Nghị định về bảo đảm an toàn hệ thống thông tin theo cấp độ," Nghị định số 85/2016/NĐ-CP, Hà Nội, Việt Nam, ngày 01/07/2016.
+[6] Bộ Thông tin và Truyền thông, "Thông tư hướng dẫn Nghị định 85/2016/NĐ-CP về bảo đảm an toàn hệ thống thông tin theo cấp độ," Thông tư số 12/2022/TT-BTTTT, Hà Nội, Việt Nam, ngày 12/08/2022.
+[7] Bộ Y tế, "Thông tư quy định về thời hạn bảo quản hồ sơ, tài liệu chuyên môn nghiệp vụ ngành y tế," Thông tư số 53/2017/TT-BYT, Hà Nội, Việt Nam, ngày 29/12/2017, hiệu lực 15/02/2018 (hết hiệu lực từ 01/07/2025).
+[8] Bộ Y tế, "Thông tư quy định thời hạn lưu trữ hồ sơ, tài liệu ngành y tế," Thông tư số 33/2025/TT-BYT, Hà Nội, Việt Nam, ngày 01/07/2025.
+[9] Microsoft, "SQL Server Audit Records (Event ID 33205)," Microsoft Learn. [Online]. Available: https://learn.microsoft.com/en-us/sql/relational-databases/security/auditing/sql-server-audit-records
 ```

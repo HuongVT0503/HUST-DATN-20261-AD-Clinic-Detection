@@ -30,7 +30,7 @@ Các phòng khám này có vấn đề bảo mật sau:
 * **Quá tải cảnh báo giả (Alert Fatigue):** Khi nhân sự IT nới lỏng điều kiện bắt của luật giám sát để phát hiện các hành vi lẩn tránh nói trên một cách thô sơ, hệ thống sẽ bắt nhầm các hoạt động hợp lệ (phần mềm HIS tự động xin vé Kerberos, truy vấn LDAP và đọc bệnh án để xuất tệp XML bảo hiểm y tế, giám sát SQL định kỳ, IT rà soát tài khoản...). Chính những nhân sự IT đó sẽ phải xử lí rất nhiều cảnh báo giả, làm giảm khả năng rà soát, có thể dẫn đến bỏ sót các cuộc tấn công thật sự.
 
 ### 2. Giải pháp của Đồ án
-Đồ án giải quyết mâu thuẫn giữa **khả năng phát hiện tấn công lẩn tránh (Detection Rate)** và **kiểm soát số lượng cảnh báo giả (Precision)** thông qua phương pháp kiểm thử tất định (Deterministic Log Replay) trên tập nhật ký tĩnh (`.evtx`) và so sánh 4 mô hình luật được đo riêng: **V1** (mặc định), **V2** (nới lỏng), **V3** (ngưỡng tần suất), **V4** (ngữ cảnh). Giải pháp kết hợp ngưỡng theo cửa sổ trượt, giám sát cả hai tầng Active Directory và SQL Server (mỗi tầng có luật riêng, đối chiếu thủ công theo Playbook) và lọc ngoại lệ theo ngữ cảnh nghiệp vụ y tế, hướng tới việc nhân sự IT phòng khám chỉ cần một khoảng thời gian ngắn đầu buổi để rà soát một số lượng nhỏ cảnh báo có độ tin cậy cao. Các ca hợp lệ khó và FP có chủ đích do tác giả đặt ra, V4 chỉ có cỡ chục cảnh báo, nên kết quả trình bày theo từng cảnh báo và nguyên nhân từng FP, không dùng riêng % Precision làm số đánh giá tổng quát. Phần đo là đánh giá offline trên log replay; Playbook và luồng cảnh báo khẩn là khuyến nghị khi triển khai, repo không hiện thực (`docs/METHODOLOGY.md`).
+Đồ án là bản thiết kế và kiểm chứng có kiểm soát (proof-of-concept) các cơ chế luật phát hiện, đo sự đánh đổi giữa **khả năng phát hiện tấn công lẩn tránh (Detection Rate)** và **số cảnh báo giả (Precision)** bằng phương pháp kiểm thử tất định (Deterministic Log Replay) trên tập nhật ký tĩnh (`.evtx`) và so sánh 4 mô hình luật được đo riêng: **V1** (mặc định), **V2** (nới lỏng), **V3** (ngưỡng tần suất), **V4** (ngữ cảnh). Giải pháp kết hợp ngưỡng theo cửa sổ trượt, giám sát cả hai tầng Active Directory và SQL Server (mỗi tầng có luật riêng, đối chiếu thủ công theo Playbook) và lọc ngoại lệ theo ngữ cảnh nghiệp vụ y tế, hướng tới việc nhân sự IT phòng khám chỉ cần một khoảng thời gian ngắn đầu buổi để rà soát một số lượng nhỏ cảnh báo có độ tin cậy cao. Các ca hợp lệ khó và FP có chủ đích do tác giả đặt ra, V4 chỉ có cỡ chục cảnh báo, nên kết quả trình bày theo từng cảnh báo và nguyên nhân từng FP, không dùng riêng % Precision làm số đánh giá tổng quát. Phần đo là đánh giá offline trên log replay: V3 chạy bằng script Python chứ không phải luật trên ELK, không có luật tương quan tự động AD–SQL, ngưỡng LDAP 1644 = 1 chỉ dùng được trong lab. Playbook và luồng cảnh báo khẩn là khuyến nghị khi triển khai, repo không hiện thực (`docs/METHODOLOGY.md`).
 
 ---
 
@@ -49,7 +49,7 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 |  + WS01 : Máy trạm phòng khám (Client)          + HIS tra lẻ (SQL), BS mở share (SMB) |
 |                                                 + SVC_Monitoring health-check (4769)  |
 |                                                 + IT_Admin rà soát AD (1644, 4724)    |
-|                                                 + Backup đêm, cụm báo cáo 40 câu      |
+|                                                 + Backup đêm, cụm 40 câu (seed_2)     |
 |                                                                                      |
 +======================================================================================+
                                            |
@@ -110,7 +110,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 │
 ├── 02_telemetry_and_scenarios/               # [PHẦN 2] Cấu hình thu thập Log & 3 kịch bản kiểm thử lẩn tránh
 │   ├── telemetry_configs/                    # Cấu hình Sysmon, Registry bật LDAP 1644 và Winlogbeat replay
-│   ├── scenario_01_adsi_slow_recon/          # Kịch bản 1: BloodHound mặc định vs Dò quét chậm qua ADSI
+│   ├── scenario_01_adsi_slow_recon/          # Kịch bản 1: setspn mặc định (tùy chọn SharpHound) vs Dò quét chậm qua ADSI
 │   ├── scenario_02_kerberoast_opsec/         # Kịch bản 2: Kerberoasting vé RC4 0x17 (tài khoản legacy chỉ-RC4) vs OpSec AES256 (0x12)
 │   └── scenario_03_his_db_tampering/         # Kịch bản 3: Chiếm quyền SVC đọc/xóa bệnh án, bật xp_cmdshell, tắt Audit
 │
@@ -152,7 +152,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 ### Tạo bộ script sinh nhiễu nghiệp vụ phòng khám (Phần 1B)
 - [x] `Invoke-DoctorShiftChange_4624_4625.ps1` mô phỏng y bác sĩ đăng nhập/đăng xuất theo 3 ca giao ca (Sáng/Chiều/Đêm) kèm tỷ lệ 5% gõ sai mật khẩu.
 - [x] `Invoke-HISXmlSync_QD130_QD4750.ps1` mô phỏng tài khoản dịch vụ truy vấn CSDL (tra cứu lẻ liên tiếp cách nhau <2.5s + đồng bộ incremental cuối ngày) và trích xuất tệp XML BHYT qua SMB Share `\\SRV02\BenhAn$`.
-- [x] `Invoke-MonitoringHealthCheck_4769.ps1` (SVC_Monitoring), `Invoke-ITAdminActivity_1644_4724.ps1` (IT_Admin, FP có chủ đích cho SC1-V4), `Invoke-SRV02BackupNoise_33205.ps1`, `Invoke-HISReportLookup_33205.ps1` (SVC_HIS_Report tra cứu lẻ) — nhiễu nền hợp lệ; điều phối bởi `Invoke-ClinicNoiseSoak.ps1`. `Invoke-ReportBurstCluster.ps1` ghi mốc baseline rồi chạy cụm báo cáo 40 câu (ca thử FP của SC3-V3).
+- [x] `Invoke-MonitoringHealthCheck_4769.ps1` (SVC_Monitoring), `Invoke-ITAdminActivity_1644_4724.ps1` (IT_Admin, FP có chủ đích cho SC1-V4), `Invoke-SRV02BackupNoise_33205.ps1`, `Invoke-HISReportLookup_33205.ps1` (SVC_HIS_Report tra cứu lẻ) — nhiễu nền hợp lệ; điều phối bởi `Invoke-ClinicNoiseSoak.ps1`. `Invoke-ReportBurstCluster.ps1` ghi mốc baseline; ở seed_2 chạy thêm cụm báo cáo 40 câu (đột biến hợp lệ chưa có trong baseline, ca thử FP của SC3-V3).
 - [x] `anonymize_sensitive_emr_logs.py` băm/giả danh hóa trường nhạy cảm trong file log/dataset dạng văn bản trước khi công khai. Chi tiết và giới hạn: `docs/METHODOLOGY.md` §7, `REPLAY_RUNBOOK.md` §4.2.
 
 ### 3 kịch bản tấn công lẩn tránh & cấu hình Telemetry (Phần 2)
@@ -225,5 +225,15 @@ Bảng đối chiếu các ký hiệu dùng trong repo.
 | --- | --- |
 | **DR_T / DR_LT** | Detection Rate cho bản thường / bản lẩn tránh (định nghĩa ở `calculate_confusion_matrix.py`). |
 | **SCx / Px / Vx** | Kịch bản x / pha x / phiên bản luật x (V1 mặc định → V4 ngữ cảnh). |
+| **V1 / V2 / V3 / V4** | Luật mặc định (OOTB) / nới lỏng / ngưỡng cửa sổ trượt / ngữ cảnh phòng khám. |
+| **OOTB** | Out-of-the-Box: luật có sẵn, chưa tinh chỉnh. |
+| **EP-PS-4104** | Lớp endpoint bổ trợ, luật trên PowerShell Script Block Logging (Event 4104). |
+| **1A–1C, 2A–2D, P2–P5, P4C** | Các pha của SC1, SC2, SC3; P4C là pha đọc lặp từng hồ sơ dưới `SVC_HIS_Report`. |
+| **pha vượt luật V1** | Pha tấn công mà V1 không bắt (trong code ghi là "lẩn tránh", `phase_recall_lt_rate`). |
+| **EMR / HIS** | Bệnh án điện tử / phần mềm quản lý phòng khám dùng CSDL bệnh án. |
+| **SPN / TGS** | Service Principal Name / vé dịch vụ Kerberos (Event 4769). |
+| **ADSI** | Active Directory Service Interfaces, dùng truy vấn LDAP từ PowerShell. |
+| **TT13** | Thông tư 13/2025/TT-BYT về bệnh án điện tử. |
+| **BVDLCN** | Bảo vệ dữ liệu cá nhân (Luật 91/2025/QH15, Nghị định 356/2025/NĐ-CP). |
 
 Lập luận phương pháp và giới hạn: `docs/METHODOLOGY.md`. Nguồn của từng luật: `docs/PROVENANCE_detection_rules.md`.

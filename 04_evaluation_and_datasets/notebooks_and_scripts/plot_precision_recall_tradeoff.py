@@ -6,7 +6,8 @@ plot_precision_recall_tradeoff.py
 Doc metrics_summary.csv (dau ra cua calculate_confusion_matrix.py) va ve 2 bieu do luu vao figures/:
   1) Precision vs phase-level recall (ban lan tranh) cua cac phien ban luat - scatter, cac mo hinh do rieng
      (khong noi duong). Truc X = phase_recall_lt_rate.
-  2) Cot so False Positive theo phien ban (truc quan "giam nhieu").
+  2) Cot FP theo phien ban, dat canh nhau muc canh bao (FP) va muc su kien (FP_events, chi V1/V2/V4).
+  V3 va hang to hop co V3 ve diem vuong: cach gom canh bao khac V1/V2/V4 (docs/METHODOLOGY.md muc 1).
 
 Vi du:
   python3 -I plot_precision_recall_tradeoff.py --metrics metrics_summary.csv --outdir ../figures
@@ -53,7 +54,8 @@ def main():
     fig, ax = plt.subplots(figsize=(7, 5.5))
     for (x, y), g in df.groupby(["phase_recall_lt_rate", "y"]):
         empty = g["precision"].isna().all()
-        ax.plot(x, y, "o", ms=9, mec="#2563eb", mfc="white" if empty else "#2563eb", zorder=3)
+        has_v3 = g["rule_version"].astype(str).str.contains("V3").any()
+        ax.plot(x, y, "s" if has_v3 else "o", ms=9, mec="#2563eb", mfc="white" if empty else "#2563eb", zorder=3)
         name = ", ".join(g["rule_version"].astype(str))   # cac phien ban trung toa do -> gop nhan
         label = f"{name} (0 cảnh báo)" if empty else f"{name} ({x:.2f}; {y:.4g})"
         ax.annotate(label, (x, y), textcoords="offset points",
@@ -67,14 +69,24 @@ def main():
     p1 = os.path.join(args.outdir, "precision_recall_tradeoff.png")
     fig.tight_layout(); fig.savefig(p1, dpi=300); plt.close(fig)
 
-    # --- Bieu do 2: FP theo phien ban ---
-    fig, ax = plt.subplots(figsize=(6, 4))
-    ax.bar(df["rule_version"].astype(str), df["FP"], color="#dc2626")
+    # --- Bieu do 2: FP theo phien ban, muc canh bao va muc su kien ---
+    fig, ax = plt.subplots(figsize=(7, 4))
+    xs = range(len(df)); w = 0.4
+    ax.bar([i - w / 2 for i in xs], df["FP"], w, color="#dc2626", label="FP (cảnh báo)")
     for i, v in enumerate(df["FP"]):
-        ax.text(i, v, str(v), ha="center", va="bottom")
+        ax.text(i - w / 2, v, str(v), ha="center", va="bottom", fontsize=8)
+    if "FP_events" in df.columns:
+        fe = df["FP_events"]
+        ax.bar([i + w / 2 for i in xs], fe.fillna(0), w, color="#f59e0b", label="FP_events (sự kiện, không có ở V3)")
+        for i, v in enumerate(fe):
+            if pd.notna(v):
+                ax.text(i + w / 2, v, str(int(v)), ha="center", va="bottom", fontsize=8)
+    ax.set_xticks(list(xs)); ax.set_xticklabels(df["rule_version"].astype(str))
+    ax.legend(fontsize=8)
     ax.set_xlabel("Phiên bản luật")
-    ax.set_ylabel("Số cảnh báo giả (FP, thang symlog)")
-    ax.set_yscale("symlog", linthresh=10)  # V2 FP lon hon han -> thang log de cot nho van thay
+    ax.set_ylabel("Số FP (thang symlog)")
+    ax.set_yscale("symlog", linthresh=10)
+    ax.set_ylim(0, max(1, max(df["FP"].max(), df["FP_events"].max() if "FP_events" in df.columns else 0)) * 3)   # chua cho nhan so tren cot cao nhat  # V2 FP lon hon han -> thang log de cot nho van thay
     ax.set_title("Số cảnh báo giả theo phiên bản")
     p2 = os.path.join(args.outdir, "false_positive_by_version.png")
     fig.tight_layout(); fig.savefig(p2, dpi=300); plt.close(fig)

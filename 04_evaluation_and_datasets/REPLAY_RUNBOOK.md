@@ -156,8 +156,8 @@ python3 -I save_rule_version.py ../seed_2 --compare ../seed_1   # seed 2: báo l
 2. Stack Management → **Data Views** → tạo `winlogbeat-clinic-replay-*` (time field `@timestamp`).
 3. Stack Management → **Saved Objects** → Import `kql_queries/elastic_kibana_saved_queries.ndjson`.
 4. Discover → data view trên → khoảng thời gian phủ hết dataset → thêm cột:
-   `event.code`, `winlog.computer_name`, `source.ip`, `winlog.user.name`, `winlog.event_data.SubjectUserName`, `winlog.event_data.TargetUserName`, `winlog.event_data.ServiceName`, `winlog.event_data.TicketEncryptionType`, `process.command_line`, `winlog.event_data.ScriptBlockText`, `message`, `winlog.event_data.SearchFilter`, `winlog.event_data.action_id`, `winlog.event_data.object_name`, `winlog.event_data.statement`, `winlog.event_data.server_principal_name`.
-   (`ScriptBlockText` + `winlog.user.name` cho `EP-PS-4104`; `server_principal_name`/`action_id`/`object_name` cho SC3.) Kibana chỉ xuất CSV các cột đã chọn, thiếu cột thì script báo lỗi.
+   `event.code`, `winlog.computer_name`, `source.ip`, `winlog.user.name`, `winlog.event_data.SubjectUserName`, `winlog.event_data.TargetUserName`, `winlog.event_data.ServiceName`, `winlog.event_data.TicketEncryptionType`, `process.command_line`, `winlog.event_data.ScriptBlockText`, `message`, `winlog.event_data.SearchFilter`, `winlog.event_data.action_id`, `winlog.event_data.object_name`, `winlog.event_data.statement`, `winlog.event_data.server_principal_name`, `winlog.event_data.param1`.
+   (`ScriptBlockText` + `winlog.user.name` cho `EP-PS-4104`; `server_principal_name`/`action_id`/`object_name` cho SC3; `param1` để thấy `xp_cmdshell` của 15457, vì replay không có `message`.) Kibana chỉ xuất CSV các cột đã chọn, thiếu cột thì script báo lỗi.
 5. Mở lần lượt **13 saved query** → ghi số hit → Share → **CSV Reports** → tải về, đặt tên trong `../seed_1/alerts_exported_csv/`:
    - 12 luật V1–V4: `alerts_v{1..4}_sc{1..3}.csv`.
    - `EP_PS_ScriptBlock_Recon_Kerberoast_4104`: `alerts_ep_ps_4104.csv`.
@@ -182,34 +182,30 @@ pip install pandas matplotlib
 ```
 
 ### 6.2. Chuyển đổi ground truth + gán nhãn V1/V2/V4
+- Mỗi seed có ground truth riêng trong `$SEED/`; dùng chung thì seed_2 bị chấm bằng mốc của seed_1.
+- `--collapse-window 5min` gom sự kiện thành cảnh báo sau khi gán nhãn (lý do: `docs/METHODOLOGY.md` mục 1 và 8).
+- `--attack-ip`: chỉ tính TP khi truy vấn/vé đến từ WS01; áp cho SC1 V2/V4 và SC2 (Sysmon không có `source.ip`).
+- Cột gom nhóm theo kịch bản:
+
+| Kịch bản | `--collapse-group` | Lý do |
+| --- | --- | --- |
+| SC1 V2/V4 | `SubjectUserName,source.ip` | chỉ theo IP sẽ gộp 1644 của `SVC_HIS_Sync` và `IT_Admin01` cùng từ WS01 |
+| SC2 | `TargetUserName` | tách `SVC_HIS_Sync` khỏi tài khoản bị chiếm |
+| SC3 V2/V4 | `server_principal_name` | 33205 không có IP; 15457 không có trường này nên rơi vào một nhóm rỗng |
+| SC1-V1, SC3-V1 (Sysmon) | rỗng | chỉ gom theo nhãn và pha |
+
 ```bash
 cd 04_evaluation_and_datasets/notebooks_and_scripts
 export SEED=../seed_1               # đổi thành ../seed_2 khi chạy seed đánh giá (xem 6.5)
-# Mỗi seed có ground truth riêng (mốc tấn công khác nhau) -> để trong $SEED/, không dùng chung
-# ../evtx_master_datasets/ (nếu dùng chung, seed_2 sẽ bị chấm bằng mốc của seed_1 -> 0% TP / 100% FP).
-# ground_truth.csv (WS01) có header (timestamp,scenario,phase) -> label_alerts tự nhận (có fallback cho file cũ không header).
-# ground_truth_sql.log (đầu ra sqlcmd, encoding UTF-8/UTF-16, có/không BOM tùy Windows) -> convert bằng script, không sửa tay:
+# ground_truth_sql.log (UTF-8/UTF-16, có/không BOM) -> CSV bằng script, không sửa tay:
 python3 -I convert_sqlcmd_gt_log.py $SEED/ground_truth_sql.log $SEED/ground_truth_sql.csv
 GT="$SEED/ground_truth.csv $SEED/ground_truth_sql.csv"
-# --collapse-window: gom event-level -> alert-level cho V1/V2/V4 (đồng nhất đơn vị đo với V3, và Precision
-#   không bị số vòng lặp trong script tấn công thao túng). Cửa sổ 5min chọn trước khi xem số. Gom chạy sau
-#   khi gán nhãn (label-first): sự kiện nền đầu cửa sổ không kéo cả pha tấn công thành FP.
-#   Cột nhóm khác nhau theo kịch bản (33205/1644 không có source.ip -> nhóm theo định danh của nguồn tương ứng).
-#   Giữ cột n_events để đối chiếu cách đếm event.
 for V in v1 v2 v4; do for S in 1 2 3; do
-  # --attack-ip: chỉ tính TP khi vé/truy vấn đến từ WS01 (loại nhiễu nền từ DC01/SRV02 rơi trùng cửa sổ).
-  #   SC1-V1 là Sysmon (không có source.ip) nên bỏ qua; SC1 (V2/V4) và SC2 (đều dựa 4769 có source.ip) thì áp.
   IP=""; GRP=""
   if   [ $S = 1 ] && [ $V != v1 ]; then IP="--attack-ip 172.31.10.30";
   elif [ $S = 2 ];                 then IP="--attack-ip 172.31.10.30"; fi
-  # Cột gom nhóm theo kịch bản (nhiều cột cách nhau bởi dấu phẩy): SC2 theo TargetUserName (tránh trộn SVC_HIS_Sync
-  # với tài khoản bị chiếm); SC1 V2/V4 theo SubjectUserName + source.ip (chỉ source.ip sẽ gộp 1644 hợp lệ của
-  # SVC_HIS_Sync và IT_Admin cùng từ WS01 -> làm FP thấp hơn thật); SC3 theo server_principal_name (33205 không có
-  # source.ip); SC1-V1 Sysmon không có source.ip -> để trống, script chỉ gom theo label+matched_scenario (mặc định của script cũng là rỗng).
-  # SC3-V1 là Sysmon trên SRV02, không có server_principal_name -> cũng để trống. 15457 cũng không có trường này nên ở
-  # SC3-V2/V4 các sự kiện 15457 rơi vào một nhóm rỗng, vẫn tách theo nhãn và pha.
   if   [ $S = 2 ]; then GRP="winlog.event_data.TargetUserName";
-  elif [ $S != 2 ] && [ $V = v1 ]; then GRP="";
+  elif [ $V = v1 ]; then GRP="";
   elif [ $S = 3 ]; then GRP="winlog.event_data.server_principal_name";
   elif [ $S = 1 ]; then GRP="winlog.event_data.SubjectUserName,source.ip"; fi
   python3 -I label_alerts_from_ground_truth.py $IP --alerts $SEED/alerts_exported_csv/alerts_${V}_sc${S}.csv \
@@ -217,17 +213,13 @@ for V in v1 v2 v4; do for S in 1 2 3; do
     --collapse-window 5min --collapse-group "$GRP" \
     --out $SEED/alerts_${V}_sc${S}_labeled.csv
 done; done
-# Lớp bổ trợ endpoint EP-PS-4104: bắt recon/kerberoast qua PowerShell ScriptBlock trên WS01
-# -> chấm với ground truth WS01 (SC1+SC2), không --match-scenario vì lớp này phủ cả SC1 lẫn SC2. Cần làm mục 4.3 trước.
-# File đặt tên không có "_sc" nên không lọt vào ma trận V1-V4 ở 6.4; báo cáo riêng như lớp phụ trợ.
+# Lớp EP-PS-4104 (cần mục 4.3): chấm với ground truth WS01, không --match-scenario vì phủ cả SC1 lẫn SC2.
+# Tên file không có "_sc" nên không vào ma trận V1-V4 ở 6.4.
 python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/alerts_ep_ps_4104.csv \
   --force-version EP --pad 5s --ground-truth $SEED/ground_truth.csv \
   --collapse-window 5min --collapse-group winlog.user.name \
   --out $SEED/ep_ps_4104_labeled.csv
-# Precision/Recall cho lớp EP-PS-4104 (báo cáo riêng, không trộn vào ma trận V1-V4).
-# --skip-phases SC2-2C: EP phủ cả SC1+SC2; seed_1 không chạy 2C nên loại khỏi mẫu số (seed_2 bỏ cờ này, như 6.4).
-# Không truyền --by-scenario-out cho EP: ep_ps_4104_labeled.csv không có cột 'scenario' (lớp endpoint báo cáo
-# như một lớp, phủ cả SC1+SC2) -> script sẽ báo bỏ qua. Chỉ lấy bảng tổng hợp + ma trận theo pha.
+# seed_1 không chạy 2C nên --skip-phases SC2-2C (seed_2 bỏ cờ này). EP không có cột scenario nên không truyền --by-scenario-out.
 python3 -I calculate_confusion_matrix.py --labeled $SEED/ep_ps_4104_labeled.csv \
   --scenario-list SC1 SC2 --versions EP --skip-phases SC2-2C --out $SEED/metrics_ep_ps_4104.csv \
   --by-phase-out $SEED/ep_by_phase.csv
@@ -275,7 +267,7 @@ python3 -I calculate_confusion_matrix.py --labeled $SEED/*_sc*_labeled.csv \
   --by-scenario-out $SEED/metrics_by_scenario.csv --by-phase-out $SEED/metrics_by_phase.csv
 python3 -I plot_precision_recall_tradeoff.py --metrics $SEED/metrics_summary.csv --outdir $SEED/figures
 ```
-`calculate_confusion_matrix.py` xuất 3 file (phải truyền đủ `--out`, `--by-scenario-out`, `--by-phase-out` vào `$SEED/`, nếu không 2 file sau rơi vào thư mục mã nguồn và bị ghi đè giữa các seed): `metrics_summary.csv`, `metrics_by_scenario.csv`, `metrics_by_phase.csv`. Sau khi gom alert-level ở 6.2, **Precision đếm theo cảnh báo (alert-level, đồng nhất cả V1-V4)**; Detection Rate đếm theo kịch bản (`DR_T` bản thường, `DR_LT` bản lẩn tránh); **trục X biểu đồ PR = `phase_recall_lt_rate`** (tỉ lệ pha lẩn tránh bắt được, mịn hơn `DR_LT`). Ngoài `precision` (alert-level) còn có `precision_event`/`TP_events`/`FP_events` (event-level, để không che bùng nổ FP của V2). Hàng `V3+V4` khử trùng TP theo pha (pha bị cả hai bắt chỉ giữ TP của phiên bản có nhiều cảnh báo hơn ở pha đó, hàng này chỉ là ước lượng: `docs/METHODOLOGY.md` mục 1; cột `TP_overlap_removed` = số TP trùng bị loại), FP giữ hợp. `$SEED/metrics_summary.csv` + ảnh trong `$SEED/figures/` là số liệu thật (Chương Kết quả).
+`calculate_confusion_matrix.py` xuất 3 file (phải truyền đủ `--out`, `--by-scenario-out`, `--by-phase-out` vào `$SEED/`, nếu không 2 file sau rơi vào thư mục mã nguồn và bị ghi đè giữa các seed): `metrics_summary.csv`, `metrics_by_scenario.csv`, `metrics_by_phase.csv`. Sau khi gom alert-level ở 6.2, **Precision đếm theo cảnh báo (alert-level, đồng nhất cả V1-V4)**; Detection Rate đếm theo kịch bản (`DR_T` bản thường, `DR_LT` bản lẩn tránh); **trục X biểu đồ PR = `phase_recall_lt_rate`** (tỉ lệ pha lẩn tránh bắt được, mịn hơn `DR_LT`). Ngoài `precision` (alert-level) còn có `precision_event`/`TP_events`/`FP_events` (event-level, để không che bùng nổ FP của V2). Hàng `V3+V4` loại trùng lặp TP theo pha (pha bị cả hai bắt chỉ giữ TP của phiên bản có ít cảnh báo hơn ở pha đó, hàng này chỉ là ước lượng: `docs/METHODOLOGY.md` mục 1; cột `TP_overlap_removed` = số TP trùng bị loại), FP giữ hợp. `$SEED/metrics_summary.csv` + ảnh trong `$SEED/figures/` là số liệu thật (Chương Kết quả).
 
 ### 6.5. Chạy nhiều seed (tránh ghi đè, giữ seed độc lập)
 - Mỗi seed: một index sạch (xóa index theo pattern, mục 2), `.evtx`/ground truth/CSV để riêng trong `seed_1/`, `seed_2/`. Ground truth (`ground_truth.csv`, `ground_truth_sql.log`) của mỗi seed phải nằm trong `$SEED/` (mục 6.2 đã trỏ `$SEED/`). Toàn bộ mục 6 ghi vào `$SEED/` nên **đổi `export SEED=../seed_2` là đủ**, không ghi đè seed_1.

@@ -3,7 +3,7 @@
 File này gom các lập luận phương pháp, quy ước đo và giới hạn thiết kế. Code, luật và các tài liệu khác chỉ nói ngắn
 rồi trỏ về đây. Số TP/FP/Precision/Recall để trống cho tới khi replay thật.
 
-**Phạm vi kết luận.** Đây là kiểm thử cơ chế có kiểm soát: các ca hợp lệ khó (`SVC_Monitoring`, `IT_Admin01`, cụm báo cáo 40 câu, truy
+**Phạm vi kết luận.** Đây là kiểm thử cơ chế có kiểm soát: các ca hợp lệ khó (`SVC_Monitoring`, `IT_Admin01`, cụm báo cáo 40 câu ở seed_2, truy
 vấn SPN của `SVC_HIS_Sync`) và các pha tấn công đều do tác giả đặt ra để thử từng cơ chế của luật. Kết quả cho biết luật phản ứng
 thế nào với các ca đó, không ước lượng tỷ lệ FP hay tỷ lệ phát hiện ở một phòng khám thật.
 
@@ -21,9 +21,9 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
 - `calculate_confusion_matrix.py` xuất thêm số event-level (`TP_events`, `FP_events`, `precision_event`) cho V1/V2/V4, vì gom
   5 phút có thể che mức tăng FP của V2. V3 là luật đếm, không có số sự kiện thô tương ứng, nên các cột này để trống (NaN)
   ở V3 và ở mọi hàng tổ hợp có V3.
-- **Hàng tổ hợp V3+V4 chỉ là ước lượng.** `dedup_tp_across_versions()` khử trùng TP theo pha: khi cả V3 và V4 cùng bắt một pha thì giữ
-  TP của phiên bản có nhiều cảnh báo hơn ở pha đó (`idxmax()`), còn FP lấy hợp. Cách này giữ được trường hợp pha dài sinh 2 cảnh
-  báo hợp lệ, nhưng có lợi cho tử số Precision so với cách đếm 1 pha = 1 cảnh báo. Thêm nữa V4 gom bằng cửa sổ 5 phút có dùng nhãn,
+- **Hàng tổ hợp V3+V4 chỉ là ước lượng.** `dedup_tp_across_versions()` loại trùng lặp TP theo pha: khi cả V3 và V4 cùng bắt một pha thì giữ
+  TP của phiên bản có ít cảnh báo hơn ở pha đó (`idxmin()`, cách bảo thủ), còn FP lấy hợp. Nếu cả hai luật cùng sinh 2 TP ở một
+  pha dài thì vẫn giữ 2. Script in ra những pha mà `idxmin()` và `idxmax()` cho số khác nhau để đối chiếu. Thêm nữa V4 gom bằng cửa sổ 5 phút có dùng nhãn,
   V3 dùng cửa sổ trượt không dùng nhãn (1 phút ở SC1/SC3, 10 phút ở SC2), nên điểm V3+V4 trên biểu đồ không phải phép đo đồng chất
   với các điểm còn lại.
 - **Mẫu số nhỏ.** V4 dự kiến chỉ có cỡ chục cảnh báo sau khi gom, nên mỗi FP có chủ đích (`SVC_Monitoring`, `IT_Admin01`) đổi
@@ -51,17 +51,18 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
 ## 4. Ngưỡng V3 (N) và baseline
 - N = max baseline + 1. Baseline là các sự kiện trước mốc `BASELINE,MARK` trong ground truth. Mốc do
   `Invoke-ReportBurstCluster.ps1` ghi sau khi nhiễu nền chạy xong trên cả WS01 và SRV02.
-- Thứ tự chạy: nhiễu nền -> mốc -> chờ -> cụm báo cáo -> chờ -> tấn công. Thiếu mốc thì script gán nhãn dừng và báo lỗi.
+- Thứ tự chạy: nhiễu nền -> mốc -> chờ -> (chỉ seed_2: cụm báo cáo -> chờ) -> tấn công. Thiếu mốc thì script gán nhãn dừng và báo lỗi.
 - seed_1 dùng để hiệu chỉnh (`--threshold auto`), seed_2 dùng để kiểm chứng với đúng N đó. FP = 0 trên nền seed_1 là hệ quả của
   cách chọn N, không phải bằng chứng. Hai seed nhằm tách tập hiệu chỉnh khỏi tập kiểm chứng, không đủ để suy rộng thống kê.
-- seed_2 cùng phân phối với seed_1 (cùng lịch ca, 80 chu kỳ sync, khoảng nghỉ 0,8–2,5 giây, cụm 40 câu, 2 SQL instance của
+- seed_2 cùng phân phối với seed_1 (cùng lịch ca, 80 chu kỳ sync, khoảng nghỉ 0,8–2,5 giây, 2 SQL instance của
   `SVC_Monitoring`), chỉ khác lần rút ngẫu nhiên. Vì vậy seed_2 kiểm tính tái lập, không kiểm khả năng chịu biến động hành vi
-  (ngày cao điểm, thêm máy trạm, đổi lịch HIS).
+  (ngày cao điểm, thêm máy trạm, đổi lịch HIS). Ngoại lệ duy nhất là cụm báo cáo 40 câu của `SVC_HIS_Report`, chỉ chạy ở seed_2 làm
+  ca đột biến hợp lệ chưa có trong baseline (mục 9).
 - `apply_threshold()` là cửa sổ trượt có nén cảnh báo: khi chạm ngưỡng thì sinh 1 cảnh báo rồi nhảy qua hết cửa sổ.
 - **N của SC3-V3 do tài khoản nào quyết định.** Luật đếm riêng từng `server_principal_name` nhưng dùng chung một N, và N bị kéo
   bởi tài khoản đọc dày nhất là `SVC_HIS_Sync`. Tính từ dãy nghỉ 0,8–2,5 giây sinh theo seed, số lần đọc của tài khoản này
   trong 60 giây tối đa là 39 (seed_1) và 37 (seed_2), với giả định mỗi chu kỳ không tốn thêm thời gian nào. Chạy thật có thêm
-  thời gian gọi LDAP, sqlcmd và SMB nên sẽ thấp hơn. Do đó N khó vượt 40, cụm báo cáo 40 câu đủ chạm ngưỡng và P4C 80 câu
+  thời gian gọi LDAP, sqlcmd và SMB nên sẽ thấp hơn. Do đó N khó vượt 40, cụm báo cáo 40 câu ở seed_2 đủ chạm ngưỡng và P4C 80 câu
   vượt xa. Đây là cận tính từ code, số thật lấy sau khi thu log.
 - **Điểm yếu:** ngưỡng chung cho hai tài khoản có nhịp khác nhau. `SVC_HIS_Report` bình thường đọc thưa hơn nhiều, nên kẻ chiếm
   tài khoản này có thể đọc tới N-1 hồ sơ mỗi phút mà V3 không báo. Triển khai thật nên đặt ngưỡng riêng cho từng tài khoản.
@@ -79,6 +80,8 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
   minh họa bước này. Nguyên tắc của EP-PS-4104: loại sẵn tài khoản chạy tự động đã biết (`SVC_HIS_Sync`, `SVC_Monitoring`), không
   loại tài khoản quản trị do người dùng (`IT_Admin01`), vì việc quản trị của người vẫn cần rà soát đầu giờ. SC2-V4 giữ
   `SVC_Monitoring` là ngoại lệ có chủ đích để minh họa bước tuning, đã nêu ở trên.
+  Luật giữ nguyên cho cả hai seed để seed_2 kiểm chứng đúng bộ luật đã chốt, nên bước IT thêm `SVC_Monitoring` vào whitelist chỉ
+  được mô tả trong Playbook, không được đo như một vòng tinh chỉnh. FP này phải báo riêng khi trình bày Precision của SC2-V4.
 - **`SVC_HIS_Report` có trong whitelist của SC2-V4** (cùng `SVC_HIS_Sync`, chỉ từ WS01). Vé của tài khoản này sinh ra khi chạy
   nhiễu cho SC3 nhưng vẫn nằm trong 4769 của SC2. Nếu không loại thì SC2-V4 có thêm FP. Loại `SVC_HIS_Report` mà giữ `SVC_Monitoring`
   là lựa chọn thiết kế, chốt trước khi chạy lab và giữ nguyên cho cả hai seed, nên số FP của SC2-V4 phụ thuộc lựa chọn này. Hệ quả: nếu kẻ tấn
@@ -90,7 +93,8 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
 ## 6. SC1-V4: ca kiểm thử whitelist
 - Phần lớn mức giảm FP đến từ `selection_sensitive` (chỉ xét 1644 có servicePrincipalName, adminCount...). Whitelist
   `filter_his_identity_source` được kiểm bằng một ca chủ động: `SVC_HIS_Sync` trên WS01 truy vấn SPN của SQL. Client Kerberos thật
-  tự ghép SPN từ tên máy, không cần truy vấn này, nên không tính nó vào mức giảm FP thực nghiệm.
+  tự ghép SPN từ tên máy, không cần truy vấn này. Truy vấn này vẫn nằm trong log nên V2 tính nó là FP và V4 loại nó; khi nói mức giảm
+  FP từ V2 sang V4 phải tách riêng số cảnh báo của ca này (tính từ ground truth theo `SubjectUserName = SVC_HIS_Sync`).
 - `Invoke-ITAdminActivity_1644_4724.ps1` sinh 1644 nhạy cảm dưới `IT_Admin01`, ngoài whitelist nên V4 báo FP. FP này giữ lại để
   thấy whitelist theo danh tính không tự loại mọi việc quản trị hợp lệ.
 - Lý do neo whitelist vào danh tính: `docs/PROVENANCE_detection_rules.md` mục 5.
@@ -152,6 +156,9 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
   nhóm audit đang bật.
 - **Điểm mù còn lại:** P4C lặp khoảng 80 câu tra cứu đúng mẫu dưới `SVC_HIS_Report`. V4 không báo, V3 bắt theo tần suất. Nếu lặp
   chậm dưới ngưỡng thì cả hai bỏ lọt.
-- **FP của V3 ở cụm báo cáo:** cụm 40 câu tra cứu hợp lệ của `SVC_HIS_Report` chạy sau mốc baseline (mục 4). Nếu vượt N thì V3 báo
-  FP còn V4 thì không. Nếu không vượt thì V3 có 0 FP và báo cáo đúng như vậy. Cỡ cụm chốt trước khi chạy và được chọn để thử
-  đúng tình huống này, nên FP đó cho thấy một giới hạn của V3, không ước lượng tần suất FP ngoài thực tế.
+- **FP của V3 ở cụm báo cáo (chỉ seed_2):** cụm 40 câu tra cứu hợp lệ của `SVC_HIS_Report` là đột biến hợp lệ chưa có trong giai
+  đoạn baseline: seed_1 (hiệu chỉnh N) không chạy cụm, seed_2 (kiểm chứng) chạy cụm sau mốc baseline. Câu hỏi được thử là luật ngưỡng
+  phản ứng thế nào khi nghiệp vụ hợp lệ dồn dập hơn mọi thứ đã thấy lúc hiệu chỉnh (workload drift). Nếu cụm vượt N thì V3 báo FP
+  còn V4 thì không; nếu không vượt thì V3 có 0 FP và báo cáo đúng như vậy. Nếu chu kỳ báo cáo này có trong 7 ngày baseline thật thì
+  N sẽ cao hơn cỡ cụm và V3 không còn FP ở đây; vì vậy kết quả này cho thấy giới hạn của V3 khi baseline thiếu một loại nghiệp vụ,
+  không ước lượng tần suất FP ngoài thực tế. Cỡ cụm chốt trước khi chạy.

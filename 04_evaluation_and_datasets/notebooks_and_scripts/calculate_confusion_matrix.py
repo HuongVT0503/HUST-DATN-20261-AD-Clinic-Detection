@@ -22,7 +22,7 @@ Dinh nghia (2 muc, khong tron lan):
 Luu y: detection_rate (muc ho kich ban) khong dung lam truc recall cua bieu do PR: V1 bat 3 pha thuong
   -> detection_rate = 3/3 = 1.0 du bo lot moi pha evasive. Bieu do PR ve theo phase_recall_lt_rate.
   --skip-phases: pha khong chay lan nay (vd seed_1 khong chay SC2-2C) -> loai khoi mau so, khong tinh "bo lot".
-  --combine V3 V4: them 1 hang danh gia to hop chay song song; TP khu trung theo pha, FP giu hop (xem --combine).
+  --combine V3 V4: them 1 hang danh gia to hop chay song song; TP loai trung lap theo pha, FP giu hop (xem --combine).
 
 Dau vao:  --labeled  cac CSV co cot rule_version, label, matched_scenario.
 Dau ra:   --out      metrics_summary.csv (plot_precision_recall_tradeoff.py doc file nay).
@@ -46,23 +46,22 @@ BAN_LAN_TRANH = {"SC1-1B", "SC1-1C", "SC2-2B", "SC2-2C", "SC2-2D", "SC3-P2", "SC
 
 
 def dedup_tp_across_versions(g):
-    """Hang to hop (vd V3+V4 song song): mot pha bi nhieu phien ban bat se co TP o moi phien ban -> dem nhieu lan
-    lam phong TP alert-level. Khu trung chi giua cac phien ban: voi moi pha, neu nhieu phien ban cung co TP thi giu
-    TP cua mot phien ban (phien ban nhieu dong TP nhat o pha do, de khong mat vi du pha dai sinh 2 canh bao hop le),
-    bo TP cua phien ban khac. Khong dung drop_duplicates (se gop ca 2 canh bao hop le trong cung mot phien ban).
-    FP giu hop (union). Giu idxmax co loi cho Precision hang to hop, xem docs/METHODOLOGY.md muc 1. Tra ve (df_da_khu_trung, so_dong_TP_bi_loai). Dung chung cho bang tong hop va bang chi tiet."""
+    """Hang to hop (vd V3+V4): pha bi nhieu phien ban bat chi giu TP cua phien ban co IT dong TP nhat o pha do (bao thu),
+    FP giu hop (union). In ra cac pha ma idxmin khac idxmax de doi chieu. Tra ve (df, so_dong_TP_bi_loai)."""
     tp_mask = g["label"] == "TP"
     tp_rows = g[tp_mask]
     keep_idx = []
     removed = 0
-    for _, grp in tp_rows.groupby(["matched_scenario", "matched_phase"], dropna=False):
+    for key, grp in tp_rows.groupby(["matched_scenario", "matched_phase"], dropna=False):
         if grp["rule_version"].nunique() <= 1:
-            keep_idx.extend(grp.index.tolist())          # 1 phien ban -> giu het (khong co trung phien ban)
-        else:
-            keep_ver = grp.groupby("rule_version").size().idxmax()
-            kept = grp[grp["rule_version"] == keep_ver]
-            keep_idx.extend(kept.index.tolist())
-            removed += len(grp) - len(kept)
+            keep_idx.extend(grp.index.tolist())
+            continue
+        sizes = grp.groupby("rule_version").size()
+        if sizes.min() != sizes.max():
+            print(f"[i] Pha {key}: so TP moi phien ban {sizes.to_dict()} -> giu {sizes.min()} (idxmin), idxmax se giu {sizes.max()}")
+        kept = grp[grp["rule_version"] == sizes.idxmin()]
+        keep_idx.extend(kept.index.tolist())
+        removed += len(grp) - len(kept)
     return pd.concat([tp_rows.loc[keep_idx], g[~tp_mask]], ignore_index=True), removed
 
 
@@ -84,10 +83,10 @@ def main():
                          "phase_recall de khong bi tinh la 'bo lot'.")
     ap.add_argument("--combine", nargs="*", default=None,
                     help="Danh gia to hop cac phien ban chay song song (vd --combine V3 V4): them 1 hang. "
-                         "TP khu trung chi giua cac phien ban (pha bi nhieu phien ban bat chi tinh TP cua 1 phien "
-                         "ban, giu phien ban nhieu canh bao nhat o pha do; khong gop 2 canh bao hop le trong cung "
+                         "TP loai trung lap chi giua cac phien ban (pha bi nhieu phien ban bat chi tinh TP cua 1 phien "
+                         "ban, giu phien ban it canh bao nhat o pha do (idxmin); khong gop 2 canh bao hop le trong cung "
                          "1 phien ban). Cot TP_overlap_removed = so TP trung giua phien ban bi loai. FP giu hop. "
-                         "Event-level (TP_events/FP_events) tinh tren union truoc khu trung, chi khi to hop khong co V3; co V3 thi de NaN.")
+                         "Event-level (TP_events/FP_events) tinh tren union truoc loai trung lap, chi khi to hop khong co V3; co V3 thi de NaN.")
     args = ap.parse_args()
 
     frames = []
@@ -120,12 +119,7 @@ def main():
 
     def metrics_row(ver, g, dedup_tp=False):
         tp_overlap_removed = 0
-        # Do song song event-level: tinh truoc khi khu trung, tren toan bo g (union). alert-level (tp/fp ben duoi)
-        #   gom 5min co the che bung no FP cua V2 (nen HIS day su kien nhung gom lai con it canh bao). Muc su kien
-        #   la tong volume that su (analyst thay het su kien ca hai luat khop) nen khong khu trung.
-        # V3 la luat correlation (alert-level san), khong co so su kien thuc (n_events): moi "canh bao" tom tat N su
-        #   kien nen khong the ep thanh 1 roi cong tron voi so su kien tho cua V4 (tron don vi -> vo nghia toan hoc,
-        #   trai nguyen tac Precision_Recall_Alert_Level_Granularity.md). -> alert-only version & to hop lan V3: event-level = NaN.
+        # Event-level tinh tren union truoc khi loai trung lap; V3 va to hop co V3 de NaN (METHODOLOGY muc 1).
         ne_raw = pd.to_numeric(g["n_events"], errors="coerce") if "n_events" in g.columns else None
         if ne_raw is not None and not ne_raw.isna().any():
             tp_ev = int(ne_raw[g["label"] == "TP"].sum())
@@ -216,7 +210,7 @@ def main():
         det = []
         for ver in versions:
             base = sel(ver)
-            # Hang to hop: khu trung TP y het bang tong hop, de tong 3 dong SC1+SC2+SC3 cua V3+V4 o bang chi tiet
+            # Hang to hop: loai trung lap TP y het bang tong hop, de tong 3 dong SC1+SC2+SC3 cua V3+V4 o bang chi tiet
             # khop voi TP cua V3+V4 o bang tong hop.
             if comb and ver == comb_name:
                 base, _ = dedup_tp_across_versions(base)

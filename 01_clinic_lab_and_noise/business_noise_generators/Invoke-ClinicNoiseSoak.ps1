@@ -7,8 +7,7 @@
       - SRV02 (máy chủ CSDL): backup đêm.
 .DESCRIPTION
     Driver nén lịch ca + 2 tuần vào 1 chuỗi tất định có seed (Register-ClinicNoiseScheduledTasks.ps1 dùng khi chạy nền liên tục).
-    Đồng bộ HIS chạy ở WS01 (không phải SRV02): kết nối máy trạm -> SRV02 là mạng thật nên dùng Kerberos (có 4769 tới
-    SVC_HIS_Database); chạy loopback trên SRV02 sẽ dùng NTLM/shared memory, không sinh 4769 hợp lệ để đo FP SC2.
+    Đồng bộ HIS chạy ở WS01, không chạy trên SRV02 (lý do: guide §6).
 .NOTES
     Chạy trước khi tấn công, bằng CLINIC\Administrator (Run as administrator). Xem guide §6.
 #>
@@ -78,7 +77,7 @@ if ($machine -eq "WS01") {
                 -ArgumentList $argListR -RedirectStandardOutput $rLog -ErrorAction Stop
             Write-Host "    Xong. Log: $rLog" -ForegroundColor Gray
             Write-Host "    [!] Khi soak xong tren ca WS01 va SRV02, chay tiep:" -ForegroundColor Yellow
-            Write-Host "        Invoke-ReportBurstCluster.ps1   (ghi moc baseline + cum bao cao, guide 6.1)" -ForegroundColor Yellow
+            Write-Host "        Invoke-ReportBurstCluster.ps1   (ghi moc baseline; seed_2 them -Drift, guide 6.1)" -ForegroundColor Yellow
         } catch {
             Write-Warning "Khong chay duoc duoi SVC_HIS_Report: $($_.Exception.Message)"
             Write-Warning "Can: SVC_HIS_Report co quyen log on + login SQL (Init_HIS_EMR_Schema muc 1c/4c). Hoac bo qua: -SkipReport."

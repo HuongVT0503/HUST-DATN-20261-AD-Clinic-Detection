@@ -2,7 +2,8 @@
   <!--
   Cau hinh Sysmon toi thieu cho 3 kich ban. Trong tam Event ID 1 (SC1 setspn, SC3 sqlservr->cmd);
   them Event 3 va 11 o muc giam cho may lab 8GB. Cat gon tu SwiftOnSecurity sysmon-config +
-  Olaf Hartong sysmon-modular (xem docs/PROVENANCE_detection_rules.md). 
+  Olaf Hartong sysmon-modular (xem docs/PROVENANCE_detection_rules.md).
+  Nguon: https://github.com/SwiftOnSecurity/sysmon-config (ghi cong, xem CREDITS.md), https://github.com/olafhartong/sysmon-modular (MIT).
   Nap (da goi trong 02_.._ConfigureAD_Audit.ps1 / 04_.._SetupHIS_SQL_SMB.ps1):Sysmon64.exe -accepteula -i sysmon_clinic_config.xml
   -->
   <HashAlgorithms>SHA256</HashAlgorithms>

@@ -10,7 +10,7 @@
 | 3 | DC01: dựng forest + 205 user + telemetry + Sysmon | DC01 | guide §3 |
 | 4 | SRV02: SQL + SMB + Audit + Sysmon -> chạy khối kiểm tra §4.1 | SRV02 | guide §4 |
 | 5 | WS01: join + quyền + Sysmon | WS01 | guide §5 |
-| 6 | Bật sinh nhiễu: driver `Invoke-ClinicNoiseSoak.ps1` (giao ca + đồng bộ HIS + IT admin trên WS01, backup trên SRV02) ~30–60 phút; xong cả hai máy thì chạy `Invoke-ReportBurstCluster.ps1` trên WS01 để ghi mốc baseline | WS01 + SRV02 | guide §6, §6.1 |
+| 6 | Bật sinh nhiễu: driver `Invoke-ClinicNoiseSoak.ps1` (giao ca + đồng bộ HIS + IT admin trên WS01, backup trên SRV02) ~30–60 phút; xong cả hai máy thì chạy `Invoke-ReportBurstCluster.ps1` trên WS01 để ghi mốc baseline (seed_2 thêm `-Drift` để chạy cụm báo cáo) | WS01 + SRV02 | guide §6, §6.1 |
 | 7 | Chạy 3 kịch bản tấn công (ghi ground truth) | WS01 (Kịch bản 1, 2), SRV02 (Kịch bản 3) | guide §7 |
 | 8 | Xuất đủ `.evtx` (Sysmon, Security, Application, Directory Service, PowerShell/Operational) + 2 file ground truth + `sid_samaccountname_map.csv` | 3 máy | guide §8 + bảng §11 |
 | 9 | Terminate EC2 -> bật ELK trên WSL2, nạp `.evtx`, chạy luật V1->V4, xuất CSV | WSL2/Docker | `04_.../REPLAY_RUNBOOK.md` |

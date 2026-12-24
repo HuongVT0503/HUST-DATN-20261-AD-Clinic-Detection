@@ -133,7 +133,7 @@ if ($b1c.Count -and $b1b.Count) {
 }
 
 # Mốc kết thúc baseline (BASELINE,MARK): V3 (--threshold auto/--sweep) tính ngưỡng chỉ trên sự kiện trước mốc này.
-# File WS01 (có pha SC1/SC2) phải có mốc, và mốc phải nằm trước pha tấn công đầu tiên (baseline -> cụm báo cáo -> tấn công).
+# File WS01 (có pha SC1/SC2) phải có mốc, và mốc phải nằm trước pha tấn công đầu tiên (baseline -> cụm báo cáo nếu là seed_2 -> tấn công).
 $hasWs01Phase = @($marks.Phase | Where-Object { $_ -like 'SC1-*' -or $_ -like 'SC2-*' }).Count -gt 0
 if ($baselineMarks.Count) {
     $firstStart = if ($spans.Count) { $spans[0].Start } else { $null }
@@ -145,7 +145,7 @@ if ($baselineMarks.Count) {
     if ($baselineMarks.Count -gt 1) { $warnings += "Có $($baselineMarks.Count) mốc BASELINE,MARK; label_alerts lấy mốc sớm nhất." }
     Write-Host "[i] Mốc kết thúc baseline: $(($baselineMarks | Sort-Object | ForEach-Object { $_.ToString('HH:mm:ss') }) -join ', ')" -ForegroundColor Cyan
 } elseif ($hasWs01Phase) {
-    $warnings += "Không thấy mốc BASELINE,MARK trong file này. V3 (--threshold auto/--sweep) sẽ dừng khi gán nhãn. Chạy Invoke-ReportBurstCluster.ps1 (ghi mốc + cụm báo cáo) sau soak, trước tấn công."
+    $warnings += "Không thấy mốc BASELINE,MARK trong file này. V3 (--threshold auto/--sweep) sẽ dừng khi gán nhãn. Chạy Invoke-ReportBurstCluster.ps1 (ghi mốc; seed_2 thêm -Drift) sau soak, trước tấn công."
 }
 
 $spans | Format-Table Phase, @{n = 'Start'; e = { $_.Start.ToString('HH:mm:ss.fff') } }, @{n = 'End'; e = { $_.End.ToString('HH:mm:ss.fff') } }, Seconds -AutoSize | Out-String -Width 160 | Write-Host
