@@ -5,7 +5,7 @@ calculate_confusion_matrix.py
 
 Tu cac file canh bao da gan nhan (output cua label_alerts_from_ground_truth.py), tinh chi so cho V1-V4.
 
-Precision = TP/(TP+FP) dem theo canh bao; Detection Rate dem theo kich ban; phase_recall_lt dem theo pha ngoai pham vi bat cua V1
+Precision = TP/(TP+FP) dem theo canh bao; Detection Rate dem theo kich ban; phase_recall_ngoai_v1 dem theo pha ngoai pham vi bat cua V1
 (truc X cua bieu do). Dinh nghia va quy uoc: docs/METHODOLOGY.md muc 1, 2, 3, 5.
 
 Dau vao:  --labeled  cac CSV co cot rule_version, label, matched_scenario.
@@ -101,8 +101,8 @@ def main():
                   if (not scen_set or fam(p) in scen_set) and p not in skip}
     n_phase = len(all_attack)
     # Pha ngoai pham vi bat cua V1 co chay trong seed (mau so truc X bieu do PR).
-    lt_run = {p for p in NGOAI_V1 if p in all_attack}
-    n_lt = len(lt_run)
+    nv1_run = {p for p in NGOAI_V1 if p in all_attack}
+    n_nv1 = len(nv1_run)
 
     rows = []
     unknown_phases = set()
@@ -144,7 +144,7 @@ def main():
         unk = {p for p in phases if p not in BAN_THUONG and p not in NGOAI_V1}
         detected = {fam(p) for p in phases}
         det_t = {fam(p) for p in phases if p in BAN_THUONG}
-        det_lt = {fam(p) for p in phases if p in NGOAI_V1}
+        det_nv1 = {fam(p) for p in phases if p in NGOAI_V1}
         # 0 canh bao -> Precision khong xac dinh (0/0): de trong (NaN), khong gan 0 hay 1
         precision = tp / (tp + fp) if (tp + fp) > 0 else float("nan")
         fp_known = count_known_fp(g)
@@ -160,18 +160,18 @@ def main():
             "TP_overlap_removed": tp_overlap_removed,
             "detection_rate": round(len(detected) / total_scen, 4),
             "DR_T": f"{len(det_t)}/{total_scen}",
-            "DR_LT": f"{len(det_lt)}/{total_scen}",
+            "DR_NGOAI_V1": f"{len(det_nv1)}/{total_scen}",
             "DR_T_rate": round(len(det_t) / total_scen, 4),    # cot so de ve/mo bang Excel, khong bi doc thanh ngay
-            "DR_LT_rate": round(len(det_lt) / total_scen, 4),
+            "DR_NGOAI_V1_rate": round(len(det_nv1) / total_scen, 4),
             "phase_recall": f"{len(phases & all_attack)}/{n_phase}",
             "phase_recall_rate": round(len(phases & all_attack) / n_phase, 4) if n_phase else float("nan"),
-            # Truc X bieu do PR: recall muc pha cua cac pha ngoai V1 (min hon DR_LT 4 muc, khong lan pha thuong).
-            "phase_recall_lt": f"{len(phases & lt_run)}/{n_lt}",
-            "phase_recall_lt_rate": round(len(phases & lt_run) / n_lt, 4) if n_lt else float("nan"),
-            # Tach phase_recall_lt theo co che (docs/METHODOLOGY.md muc 3)
-            "pha_ne_chu_ky": f"{len(phases & lt_run & NE_CHU_KY)}/{len(lt_run & NE_CHU_KY)}",
-            "pha_thieu_nguon_log": f"{len(phases & lt_run & THIEU_NGUON_LOG)}/{len(lt_run & THIEU_NGUON_LOG)}",
-            "pha_ne_whitelist_v4": f"{len(phases & lt_run & NE_WHITELIST_V4)}/{len(lt_run & NE_WHITELIST_V4)}",
+            # Truc X bieu do PR: recall muc pha cua cac pha ngoai V1 (min hon DR_NGOAI_V1 4 muc, khong lan pha thuong).
+            "phase_recall_ngoai_v1": f"{len(phases & nv1_run)}/{n_nv1}",
+            "phase_recall_ngoai_v1_rate": round(len(phases & nv1_run) / n_nv1, 4) if n_nv1 else float("nan"),
+            # Tach phase_recall_ngoai_v1 theo co che (docs/METHODOLOGY.md muc 3)
+            "pha_ne_chu_ky": f"{len(phases & nv1_run & NE_CHU_KY)}/{len(nv1_run & NE_CHU_KY)}",
+            "pha_thieu_nguon_log": f"{len(phases & nv1_run & THIEU_NGUON_LOG)}/{len(nv1_run & THIEU_NGUON_LOG)}",
+            "pha_ne_whitelist_v4": f"{len(phases & nv1_run & NE_WHITELIST_V4)}/{len(nv1_run & NE_WHITELIST_V4)}",
             "phases_detected": ",".join(sorted(phases)),
         }
 
@@ -198,7 +198,7 @@ def main():
         versions = versions + [comb_name]
 
     if unknown_phases:
-        print(f"[!] Pha la (khong co trong BAN_THUONG/NGOAI_V1), khong tinh vao DR_T/DR_LT: "
+        print(f"[!] Pha la (khong co trong BAN_THUONG/NGOAI_V1), khong tinh vao DR_T/DR_NGOAI_V1: "
               f"{', '.join(sorted(unknown_phases))}. Kiem matched_scenario / NGOAI_V1.")
 
     # Sap theo thu tu logic (V1<V2<V3<V4<...), khong theo ASCII: "V3+V4" ('+'=0x2B) khong duoc dung truoc "V4".
@@ -230,7 +230,7 @@ def main():
                 det.append({"rule_version": ver, "scenario": sc, "alerts": int(len(g)),
                             "TP": int(len(tp_g)), "FP": int((g["label"] == "FP").sum()),
                             "detected_T": "yes" if ph & BAN_THUONG else "no",
-                            "detected_LT": "yes" if ph & NGOAI_V1 else "no",
+                            "detected_NGOAI_V1": "yes" if ph & NGOAI_V1 else "no",
                             "phases_detected": ",".join(sorted(ph))})
         det = pd.DataFrame(det)
         det.to_csv(args.by_scenario_out, index=False)

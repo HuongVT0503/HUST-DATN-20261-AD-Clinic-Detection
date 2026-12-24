@@ -113,7 +113,7 @@ if ($machine -eq "WS01") {
 
     # 4. Monitoring health-check hợp lệ dưới danh tính CLINIC\SVC_Monitoring: xin vé cho 2 SQL instance mỗi chu kỳ.
     #    Nền đa-SPN cho ngưỡng SC2-V3 (docs/METHODOLOGY.md mục 5). Không ghi ground truth.
-    #    (Pha này xin :1433 nên cũng sinh FP cho SC2-V4 - xem README scenario_02.)
+    #    Vé tới :1433 và :1434 đều sinh FP cho SC2-V4 (cùng mục 5).
     if (-not $SkipMonitoring) {
         Write-Host "`n--- Monitoring health-check 2 SQL instance duoi SVC_Monitoring (nen SC2-V3) ---" -ForegroundColor White
         $monScript = Join-Path $root "Invoke-MonitoringHealthCheck_4769.ps1"

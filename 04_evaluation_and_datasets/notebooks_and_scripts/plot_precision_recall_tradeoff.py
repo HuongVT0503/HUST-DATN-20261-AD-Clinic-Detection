@@ -5,7 +5,7 @@ plot_precision_recall_tradeoff.py
 
 Doc metrics_summary.csv (dau ra cua calculate_confusion_matrix.py) va ve 2 bieu do luu vao figures/:
   1) Precision vs phase-level recall (pha ngoai V1) cua cac phien ban luat - scatter, cac mo hinh do rieng
-     (khong noi duong). Truc X = phase_recall_lt_rate.
+     (khong noi duong). Truc X = phase_recall_ngoai_v1_rate. Bang duoi bieu do tach so pha bat duoc theo 3 co che (METHODOLOGY muc 3).
   2) Cot FP theo phien ban, dat canh nhau muc canh bao (FP) va muc su kien (FP_events, chi V1/V2/V4).
   V3 va hang to hop co V3 ve diem vuong, diem rong = 0 canh bao: cach gom canh bao khac V1/V2/V4 (docs/METHODOLOGY.md muc 1).
 
@@ -27,7 +27,7 @@ plt.rcParams["font.family"] = "DejaVu Sans"  # co san trong matplotlib, du dau t
 
 def frac(g, x):
     """Nhan truc X dang phan so k/n (mau so khac nhau giua 2 seed); file cu khong co cot nay thi ghi so thap phan."""
-    return str(g["phase_recall_lt"].iloc[0]) if "phase_recall_lt" in g.columns else f"{x:.2f}"
+    return str(g["phase_recall_ngoai_v1"].iloc[0]) if "phase_recall_ngoai_v1" in g.columns else f"{x:.2f}"
 
 
 def main():
@@ -39,8 +39,8 @@ def main():
     if not os.path.exists(args.metrics):
         sys.exit(f"[!] Khong thay {args.metrics}. Chay calculate_confusion_matrix.py truoc.")
     df = pd.read_csv(args.metrics)
-    # Truc recall = phase_recall_lt_rate (so pha ngoai V1 bat duoc / tong pha ngoai V1). Ly do chon: docs/METHODOLOGY.md muc 2.
-    for c in ("rule_version", "precision", "phase_recall_lt_rate", "FP"):
+    # Truc recall = phase_recall_ngoai_v1_rate (so pha ngoai V1 bat duoc / tong pha ngoai V1). Ly do chon: docs/METHODOLOGY.md muc 2.
+    for c in ("rule_version", "precision", "phase_recall_ngoai_v1_rate", "FP"):
         if c not in df.columns:
             sys.exit(f"[!] {args.metrics} thieu cot '{c}'. Chay lai calculate_confusion_matrix.py ban moi.")
     # Sap theo thu tu logic (V1<V2<V3<V4<...), khong theo ASCII: neu khong "V3+V4" ('+'=0x2B) se dung truoc "V4"
@@ -59,13 +59,15 @@ def main():
     df["y"] = df["precision"].fillna(0)   # 0 canh bao: Precision khong xac dinh -> diem rong o y=0
     fig, ax = plt.subplots(figsize=(7, 5.5))
     df["empty"] = df["precision"].isna()   # tach khoi Precision = 0 (co canh bao nhung khong co TP) khi trung toa do
-    for (x, y, empty), g in df.groupby(["phase_recall_lt_rate", "y", "empty"]):
+    for (x, y, empty), g in df.groupby(["phase_recall_ngoai_v1_rate", "y", "empty"]):
         has_v3 = g["rule_version"].astype(str).str.contains("V3").any()
         ax.plot(x, y, "s" if has_v3 else "o", ms=9, mec="#2563eb", mfc="white" if empty else "#2563eb", zorder=3)
         name = ", ".join(g["rule_version"].astype(str))   # cac phien ban trung toa do -> gop nhan
         label = f"{name} (0 cảnh báo)" if empty else f"{name} ({frac(g, x)}; {y:.4g})"
-        ax.annotate(label, (x, y), textcoords="offset points",
-                    xytext=(10, -14) if empty else (10, -4) if x > 0.8 else (10, 8), color="#111827", zorder=4)
+        left = 0.7 < x < 1   # nhan ve ben trai de khong de len diem o x = 1
+        ax.annotate(label, (x, y), textcoords="offset points", ha="right" if left else "left",
+                    xytext=(10, -14) if empty else (-10, -4) if left else (10, -4) if x >= 1 else (10, 8),
+                    color="#111827", zorder=4)
     def mk(marker, face, text):
         return Line2D([], [], ls="", marker=marker, ms=8, mec="#2563eb", mfc=face, label=text)
     ax.legend(handles=[mk("o", "#2563eb", "V1, V2, V4 (gom cảnh báo 5 phút)"),
@@ -75,11 +77,22 @@ def main():
     ax.set_xlabel("Tỉ lệ phát hiện pha ngoài phạm vi bắt của V1 (số pha bắt được / tổng số pha)")
     ax.set_ylabel("Precision")
     ax.set_title("Precision và tỉ lệ phát hiện pha ngoài phạm vi bắt của V1")
-    ax.set_xlim(-0.04, 1.18); ax.set_ylim(-0.08, 1.12)
+    ax.set_xlim(-0.04, 1.28); ax.set_ylim(-0.08, 1.12)
     ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])   # chua le phai cho nhan trung toa do
     ax.grid(True, alpha=0.3)
     p1 = os.path.join(args.outdir, "precision_recall_tradeoff.png")
-    fig.tight_layout(); fig.savefig(p1, dpi=300); plt.close(fig)
+    fig.tight_layout()
+    # Mot phan truc X den tu viec bat them SQL Audit, nen bang tach co che di lien voi bieu do.
+    mech = [("pha_ne_chu_ky", "Né chữ ký V1"), ("pha_thieu_nguon_log", "V1 thiếu log CSDL"), ("pha_ne_whitelist_v4", "Né whitelist V4"),
+            ("phase_recall_ngoai_v1", "Tổng (trục X)")]
+    if all(c in df.columns for c, _ in mech):
+        h = 0.28 * (len(df) + 1) / 5.5
+        tab = ax.table(cellText=[[str(r[c]) for c, _ in mech] for _, r in df.iterrows()], rowLabels=list(df["rule_version"].astype(str)),
+                       colLabels=[n for _, n in mech], cellLoc="center", bbox=[0.02, -0.36 - h * 1.3, 0.98, h * 1.3])
+        tab.auto_set_font_size(False); tab.set_fontsize(8)
+    else:
+        print("[!] metrics thieu cot tach co che, bieu do khong co bang di kem. Chay lai calculate_confusion_matrix.py ban moi.")
+    fig.savefig(p1, dpi=300, bbox_inches="tight"); plt.close(fig)
 
     # --- Bieu do 2: FP theo phien ban, muc canh bao va muc su kien ---
     fig, ax = plt.subplots(figsize=(7, 4))

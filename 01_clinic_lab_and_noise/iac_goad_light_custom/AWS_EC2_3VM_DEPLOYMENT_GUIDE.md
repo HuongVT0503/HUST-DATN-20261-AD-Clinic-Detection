@@ -104,7 +104,7 @@ Invoke-WebRequest $u -OutFile C:\repo.zip -UseBasicParsing
 Expand-Archive C:\repo.zip -DestinationPath C:\ -Force
 Rename-Item C:\HUST-DATN-20261-AD-Clinic-Detection-main HUST-DATN-20261-AD-Clinic-Detection
 ```
-Tất cả 3 kịch bản tấn công chạy bằng công cụ có sẵn của Windows (.NET native, setspn, sqlcmd); không cần tool ngoài như Rubeus/SharpHound (SharpHound chỉ là tùy chọn của SC1-1A, xem `scenario_01.../README.md`).
+Tất cả 3 kịch bản tấn công chạy bằng công cụ có sẵn của Windows (.NET native, setspn, sqlcmd); không cần tool ngoài như Rubeus/SharpHound (SharpHound chỉ là tùy chọn của SC1-1A, tự tải theo `docs/PROVENANCE_detection_rules.md` mục 4).
 
 ---
 
@@ -204,7 +204,7 @@ w32tm /stripchart /computer:DC01.clinic.local /samples:5 /dataonly   # độ l�
 Lệch hơn 1 giây: chạy `w32tm /config /syncfromflags:domhier /update`, `Restart-Service w32time`, `w32tm /resync /rediscover` rồi đo lại.
 
 Đặt đúng máy (whitelist V4 và 4769 hợp lệ phụ thuộc vào đây):
-- **WS01** (máy trạm, cài HIS client): giao ca (4624/4625), **đồng bộ HIS** dưới `CLINIC\SVC_HIS_Sync` (4769 0x12 tới `SVC_HIS_Database`, 1644, 33205 SELECT, 5140/5145), IT admin (1644 nhạy cảm + 4724).
+- **WS01** (máy trạm, cài HIS client): giao ca (4624/4625), **đồng bộ HIS** dưới `CLINIC\SVC_HIS_Sync` (4769 0x12 tới `SVC_HIS_Database`, 1644, 33205 SELECT, 5140/5145), tra cứu lẻ dưới `CLINIC\SVC_HIS_Report` (4769, 33205 SELECT), IT admin (1644 nhạy cảm + 4724), health-check dưới `CLINIC\SVC_Monitoring` (4769 tới 2 SQL instance).
 - **SRV02** (máy chủ CSDL): backup đêm (33205 BACKUP).
 - Đồng bộ HIS **không** chạy trên SRV02: nối SQL tới chính máy là loopback, Windows dùng NTLM/shared memory nên không có vé Kerberos (không có 4769).
 
@@ -215,7 +215,7 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise
 .\Invoke-ClinicNoiseSoak.ps1
 ```
 - Trên WS01 driver chạy phần đồng bộ HIS bằng `Start-Process -Credential CLINIC\SVC_HIS_Sync`; output ghi ở `C:\Users\Public\his_sync_*.log`. Log rỗng hoặc báo lỗi đăng nhập -> kiểm tra mật khẩu `SVC_HIS_Sync` và kiểm tra §4.1(f).
-- Trên WS01 driver cũng chạy phần monitoring health-check bằng `Start-Process -Credential CLINIC\SVC_Monitoring` (xin vé cho 2 SQL instance mỗi chu kỳ); output ở `C:\Users\Public\sql_monitoring_healthcheck.log`. Đây là **nền hợp lệ đa-SPN** cho SC2-V3: nhờ có 1 client hợp lệ xin vé 2 SPN, ngưỡng `auto` của SC2-V3 ra 3 có căn cứ và FP là mẫu âm thật. Không ghi ground truth. `-SkipMonitoring` nếu chưa tạo `SVC_Monitoring`.
+- Trên WS01 driver cũng chạy phần monitoring health-check bằng `Start-Process -Credential CLINIC\SVC_Monitoring` (xin vé cho 2 SQL instance mỗi chu kỳ); output ở `C:\Users\Public\sql_monitoring_healthcheck.log`. Vai trò: `docs/METHODOLOGY.md` mục 5. `-SkipMonitoring` nếu chưa tạo `SVC_Monitoring`.
 - Driver không chạy thay bằng tài khoản khác. Cuối lần chạy có dòng `[LOI] Cac buoc khong chay duoc: ...` thì sửa (thường là sai mật khẩu hoặc thiếu quyền log on) rồi soak lại từ đầu, chưa ghi mốc ở §6.1.
 - Kiểm tra ngay sau khi soak xong, trước khi tấn công: SRV02 phải có 33205 SELECT của HIS (§8.4). Bằng 0 -> truy vấn HIS lỗi, xem `his_sync_*.log`; thiếu phần này thì baseline của SC3 sai.
 - Kiểm phần reset mật khẩu: cuối `C:\Users\Public\it_admin_activity.log` phải ghi `Reset thanh cong 2/2`, và trên DC01 lệnh `(Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4724}).Count` phải từ 2 trở lên. 4724 là log nền, thiếu thì không ảnh hưởng số TP/FP.
@@ -232,7 +232,7 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise
 Get-Content C:\ground_truth.csv                   # phải có 1 dòng ...,BASELINE,MARK
 ```
 - Script ghi mốc `BASELINE,MARK` vào `C:\ground_truth.csv` rồi chờ 75 giây. Với `-Drift` (chỉ seed_2) script chạy thêm 40 tra cứu lẻ hợp lệ dưới `SVC_HIS_Report` rồi chờ 75 giây nữa.
-- Cụm chỉ có ở seed_2 vì đây là ca kiểm thử vượt ngưỡng có chủ đích, dùng nghiệp vụ hợp lệ chưa có trong baseline. Giữ cỡ 40, không chỉnh sau khi xem kết quả. Lý do: `docs/METHODOLOGY.md` mục 4 và 9.
+- Cụm chỉ có ở seed_2. Giữ cỡ 40, không chỉnh sau khi xem kết quả. Lý do: `docs/METHODOLOGY.md` mục 4 và 9.
 - Log của cụm: `C:\Users\Public\his_report_burst.log`; dòng cuối phải là `Xong 40/40 ... trong <số> giay` và số giây phải dưới 60 (cửa sổ của SC3-V3 là 1 phút). `SVC_HIS_Report` cần đăng nhập được WS01 và có login SQL (`Init_HIS_EMR_Schema.sql` mục 1c/4c).
 
 ---
@@ -253,7 +253,7 @@ Chạy §7.1 và §7.2 trong cửa sổ mới (gõ `whoami` phải ra `clinic\bs
 cd ...\scenario_01_adsi_slow_recon
 .\sharphound_setspn_default.ps1      # 1A (V1 bắt) - Sysmon 1 trên WS01
 .\evasion_adsi_low_and_slow_spn.ps1  # 1B (V1 bỏ lọt; V3 bỏ lọt vì low-and-slow) - 1644 trên DC01
-Start-Sleep 90                       # tách 1C khỏi 1B > cửa sổ 1 phút của V3 (90s đủ cho cửa sổ 1 phút; không cần 11 phút như pha 2D/10-phút)
+Start-Sleep 90                       # tách 1C khỏi 1B, dài hơn cửa sổ 1 phút của V3
 .\burst_adsi_fast_spn_enum.ps1       # 1C (V1 bỏ lọt; V3 bắt theo tần suất) - cụm 1644 dày < 1 phút trên DC01
 ```
 ### 7.2 Kịch bản 2 (WS01)
@@ -264,9 +264,8 @@ Start-Sleep 660                      # tách 2B khỏi 2A > 10 phút để hai p
 .\evasion_aes256_opsec_0x12.ps1      # 2B - .NET native
 Start-Sleep 60                       # tách 2C khỏi 2B (chỉ lần thu đánh giá). Chờ ở đây vì 4104 ghi lúc script khởi chạy
 .\variant_lowslow_single_ticket_0x12.ps1   # 2C: xóa cache vé, xin đúng 1 vé
-Start-Sleep 660                      # tách 2D khỏi pha trước > 10 phút: V3-SC2 gom theo cửa sổ 10 phút/1 client (TargetUserName).
-                                     # Nếu chung cửa sổ, value_count sẽ trộn SPN của nhiều pha -> không tách được pha nào kích ngưỡng.
-.\attack_kerberoast_sweep_multi_spn.ps1 -Spns 'HTTP/pacs.clinic.local','MSSQLSvc/srv02.clinic.local:1433','MSSQLSvc/srv02.clinic.local:1434','MSSQLSvc/backup.clinic.local:1433'     # 2D - quét 4 SPN RC4+AES (PACS, HIS_Database, HIS_Report, Backup), né V1 (vé 0x12). Không gồm SVC_LIS_Lab (xem README scenario_02). Truyền tay -Spns để không quét LDAP (tránh 1644 lạc thành FP giả của SC1).
+Start-Sleep 660                      # tách 2D khỏi pha trước > 10 phút (cửa sổ của SC2-V3)
+.\attack_kerberoast_sweep_multi_spn.ps1 -Spns 'HTTP/pacs.clinic.local','MSSQLSvc/srv02.clinic.local:1433','MSSQLSvc/srv02.clinic.local:1434','MSSQLSvc/backup.clinic.local:1433'     # 2D - giữ nguyên -Spns: bỏ đi thì script tự quét LDAP, sinh 1644 lạc vào SC1
 ```
 > 2B và 2C cùng xin vé `SVC_HIS_Database` nên chung cửa sổ vẫn chỉ tính 1 SPN, không cần tách thêm.
 > Biến thể 2C chỉ chạy ở lần thu dùng để đánh giá, không dùng lúc tune ngưỡng V3 (giữ tính độc lập tune/test).
@@ -476,14 +475,14 @@ Xem `04_evaluation_and_datasets/REPLAY_RUNBOOK.md` (bật ELK, nạp `.evtx`, ch
 | Event ID | Kênh log | Máy | Dùng cho |
 |---|---|---|---|
 | 1 (ProcessCreate) | Microsoft-Windows-Sysmon/Operational | WS01, SRV02 | SC1-1A (setspn), SC3-P3 (sqlservr->cmd) |
-| 1644 | Directory Service | DC01 | SC1-1B (ADSI low-and-slow) |
+| 1644 | Directory Service | DC01 | SC1-1A, 1B, 1C + nền: đồng bộ HIS, IT admin |
 | 4624/4625 | Security | DC01, WS01 | Nhiễu giao ca |
 | 4740 | Security | DC01 | Nhiễu sự cố khóa tài khoản (nền, không đụng luật) |
 | 4724 | Security | DC01 | Nhiễu IT admin reset mật khẩu (nền, không đụng luật) |
-| 4769 | Security | DC01 | SC2 (tấn công 0x17/0x12 + HIS client hợp lệ 0x12 tới `SVC_HIS_Database`, từ WS01) |
+| 4769 | Security | DC01 | SC2 2A–2D + nền từ WS01: `SVC_HIS_Sync` và `SVC_HIS_Report` (tới `SVC_HIS_Database`), `SVC_Monitoring` (tới 2 SQL instance) |
 | 5140/5145 | Security | SRV02 | Nhiễu nền: truy cập SMB BenhAn$ (không luật nào dùng) |
 | 15457 | Application | SRV02 | SC3-P3 (xp_cmdshell) |
-| 33205 | Application | SRV02 | SC3 (role-change, SELECT/DELETE, tắt audit) + nền backup + đọc hàng loạt hợp lệ |
+| 33205 | Application | SRV02 | SC3-P2, P4C, P4, P5 + nền: tra cứu lẻ và đọc cuối ngày của HIS, backup, cụm báo cáo 40 câu (seed_2) |
 | 4104 | Microsoft-Windows-PowerShell/Operational | WS01 | EP-PS-4104 (recon/kerberoast qua PowerShell ScriptBlock, bổ trợ SC1/SC2) -> tệp `ws01_powershell_4104.evtx` |
 
 Dòng nào không có `.evtx` tương ứng ở §8 -> xuất thiếu.

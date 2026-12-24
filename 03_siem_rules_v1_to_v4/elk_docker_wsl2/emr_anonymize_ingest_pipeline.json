@@ -1,32 +1,24 @@
 {
-  "description": "emr-anonymize: che (redact) CCCD/BHYT/ten benh nhan trong log truoc khi luu index. Tuan thu Luat BVDLCN 91/2025/QH15 & ND 356/2025/ND-CP. Giu nguyen cac truong ECS phuc vu phat hien.",
+  "description": "emr-anonymize: che CCCD, BHYT, ho ten benh nhan ngay khi nap log truc tiep tu DC/SQL (REPLAY_RUNBOOK phu luc A).",
   "_comment_cach_dung": [
-    "0) Tao pipeline clinic-classic-fields truoc (clinic_classic_fields_pipeline.json), vi pipeline nay goi no o buoc dau.",
-    "1) Tao pipeline:  PUT _ingest/pipeline/emr-anonymize  voi noi dung file nay (bo cac khoa _comment_*).",
-    "   Hoac dung Kibana: Stack Management -> Ingest Pipelines -> Import.",
-    "2) Tro Winlogbeat toi pipeline (winlogbeat.yml):",
-    "     output.elasticsearch:",
-    "       hosts: ['http://localhost:9200']",
-    "       pipeline: 'emr-anonymize'",
-    "   Pipeline nay goi tiep 'winlogbeat-8.12.2-routing' o cuoi -> van co ECS (process.*, source.ip). Doi version neu doi .env.",
-    "   -> Day la cach 'goi an danh hoa trong winlogbeat config' (winlogbeat khong chay Python; no goi ingest pipeline).",
-    "3) Pipeline nay redact (thay bang token). Neu can hash+salt doi chieu cho file text/CSV/JSON thi dung anonymize_sensitive_emr_logs.py."
+    "PUT clinic-classic-fields truoc, roi PUT file nay (bo cac khoa _comment_*), roi doi dong pipeline trong cau hinh Winlogbeat.",
+    "Can hash co salt cho file van ban thi dung anonymize_sensitive_emr_logs.py. Ly do thiet ke: docs/METHODOLOGY.md muc 7."
   ],
   "processors": [
     {
       "pipeline": {
         "name": "clinic-classic-fields",
-        "description": "Tach param1..param17 thanh statement/SearchFilter/action_id... truoc khi che va ha chu thuong. Phai PUT pipeline nay truoc."
+        "description": "Tach param thanh statement/SearchFilter/action_id"
       }
     },
     {
       "gsub": {
         "field": "message",
-        "pattern": "\\b0\\d{11}\\b",
+        "pattern": "(?<![0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-)\\b0\\d{11}\\b",
         "replacement": "<CCCD_REDACTED>",
         "ignore_missing": true,
         "if": "ctx.event?.code == '33205'",
-        "description": "Che so CCCD 12 chu so trong message, chi event 33205 (SQL audit). Khong duoc bo dieu kien nay: 4624/4625 co Logon GUID toan so 0 (00000000-0000-0000-0000-000000000000) tinh co khop dung pattern 12 chu so bat dau '0' -> co the redact nham hang nghin dong neu khong co dieu kien 'if' nay."
+        "description": "CCCD 12 so; bo qua nhom cuoi cua GUID"
       }
     },
     {
@@ -36,26 +28,56 @@
         "replacement": "<BHYT_REDACTED>",
         "ignore_missing": true,
         "if": "ctx.event?.code == '33205'",
-        "description": "Che ma the BHYT (2 chu + 13 so) trong message, chi event 33205"
+        "description": "Ma the BHYT"
       }
     },
     {
       "gsub": {
         "field": "message",
-        "pattern": "(Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh|NGUYEN VAN BENH NHAN)(?:\\s*\\(\\d+\\)|\\s+\\d+)",
+        "pattern": "(?iu)(?:(?:Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh)(?:\\s*\\(\\d+\\)|\\s+\\d+)|(?:NGUYEN VAN BENH NHAN|NGUOI BENH)\\s*\\d+)",
         "replacement": "<PATIENT_REDACTED>",
         "ignore_missing": true,
         "if": "ctx.event?.code == '33205'",
-        "description": "Che ho ten benh nhan mau trong message, chi event 33205"
+        "description": "Ho ten benh nhan mau"
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.param1",
+        "pattern": "(?<![0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-)\\b0\\d{11}\\b",
+        "replacement": "<CCCD_REDACTED>",
+        "ignore_missing": true,
+        "if": "ctx.event?.code == '33205'",
+        "description": "CCCD 12 so; bo qua nhom cuoi cua GUID"
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.param1",
+        "pattern": "\\b[A-Z]{2}\\d{13}\\b",
+        "replacement": "<BHYT_REDACTED>",
+        "ignore_missing": true,
+        "if": "ctx.event?.code == '33205'",
+        "description": "Ma the BHYT"
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.param1",
+        "pattern": "(?iu)(?:(?:Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh)(?:\\s*\\(\\d+\\)|\\s+\\d+)|(?:NGUYEN VAN BENH NHAN|NGUOI BENH)\\s*\\d+)",
+        "replacement": "<PATIENT_REDACTED>",
+        "ignore_missing": true,
+        "if": "ctx.event?.code == '33205'",
+        "description": "Ho ten benh nhan mau"
       }
     },
     {
       "gsub": {
         "field": "winlog.event_data.statement",
-        "pattern": "\\b0\\d{11}\\b",
+        "pattern": "(?<![0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-)\\b0\\d{11}\\b",
         "replacement": "<CCCD_REDACTED>",
         "ignore_missing": true,
-        "description": "Che CCCD trong truong statement cua 33205 (do clinic-classic-fields tach ra)"
+        "description": "CCCD 12 so; bo qua nhom cuoi cua GUID"
       }
     },
     {
@@ -63,24 +85,26 @@
         "field": "winlog.event_data.statement",
         "pattern": "\\b[A-Z]{2}\\d{13}\\b",
         "replacement": "<BHYT_REDACTED>",
-        "ignore_missing": true
+        "ignore_missing": true,
+        "description": "Ma the BHYT"
       }
     },
     {
       "gsub": {
         "field": "winlog.event_data.statement",
-        "pattern": "(Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh|NGUYEN VAN BENH NHAN)(?:\\s*\\(\\d+\\)|\\s+\\d+)",
+        "pattern": "(?iu)(?:(?:Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh)(?:\\s*\\(\\d+\\)|\\s+\\d+)|(?:NGUYEN VAN BENH NHAN|NGUOI BENH)\\s*\\d+)",
         "replacement": "<PATIENT_REDACTED>",
-        "ignore_missing": true
+        "ignore_missing": true,
+        "description": "Ho ten benh nhan mau"
       }
     },
     {
       "gsub": {
         "field": "winlog.event_data.SearchFilter",
-        "pattern": "\\b0\\d{11}\\b",
+        "pattern": "(?<![0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-)\\b0\\d{11}\\b",
         "replacement": "<CCCD_REDACTED>",
         "ignore_missing": true,
-        "description": "Phong khi SC1 ADSI filter chua vo tinh chua CCCD (binh thuong chi chua ten AD attribute)"
+        "description": "Phong khi bo loc LDAP chua CCCD"
       }
     },
     {
@@ -88,7 +112,7 @@
         "field": "winlog.event_data.SearchFilter",
         "target_field": "winlog.event_data.SearchFilter_lc",
         "ignore_missing": true,
-        "description": "Ban chu thuong cho SC1_V4 (khop *serviceprincipalname*...)."
+        "description": "Ban chu thuong cho SC1-V4"
       }
     },
     {
@@ -96,13 +120,13 @@
         "field": "winlog.event_data.ScriptBlockText",
         "target_field": "winlog.event_data.ScriptBlockText_lc",
         "ignore_missing": true,
-        "description": "Ban chu thuong cho EP-PS-4104. Routing pipeline (goi ngay sau) moi doi ten ScriptBlockText -> powershell.file.script_block_text; o day truong goc con nguyen nen lowercase truc tiep duoc."
+        "description": "Ban chu thuong cho EP-PS-4104"
       }
     },
     {
       "pipeline": {
         "name": "winlogbeat-8.12.2-routing",
-        "description": "Chuyen tiep sang routing pipeline cua Winlogbeat (khop ELASTIC_VERSION trong .env) de giu truong ECS cho luat KQL"
+        "description": "Giu truong ECS cho luat KQL; doi so phien ban neu doi ELASTIC_VERSION"
       }
     }
   ],

@@ -8,8 +8,7 @@
 .DESCRIPTION
     1644 nhạy cảm từ IT_Admin khớp selection_sensitive của SC1-V4 nhưng không khớp whitelist (chỉ neo
     SVC_HIS_Sync + IP máy trạm HIS) -> FP có chủ đích: whitelist neo danh tính không nuốt mọi hoạt
-    động quản trị. Đánh đổi Precision-Recall có chủ đích (use-case tinh chỉnh whitelist - xem bảng ký hiệu
-    README). Lý lẽ đầy đủ: docs/METHODOLOGY.md §6.
+    động quản trị. Lý do: docs/METHODOLOGY.md mục 5 và 6.
 .NOTES
     Tham số tự quyết (tác giả chọn): số lần truy vấn, số lần reset, tài khoản IT.
     Yêu cầu: chạy dưới 1 tài khoản có quyền reset mật khẩu (GRP_IT_Admin hoặc CLINIC\Administrator).

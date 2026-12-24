@@ -50,7 +50,7 @@ Write-Host "   [khoi dong] Ca kiem thu: truy van SPN MSSQLSvc/${TargetServer}:14
 for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
     Write-Host "`n--- [Chu ky dong bo HIS/BHYT $cycle / $SyncCycles] ---" -ForegroundColor Cyan
 
-    # 1. Truy vấn LDAP lẻ hợp lệ (Event 1644 tần suất thấp < ngưỡng 50/p)
+    # 1. Truy vấn LDAP lẻ hợp lệ (Event 1644, là một phần baseline của SC1-V3)
     $Searcher = [adsisearcher]"(&(objectCategory=person)(objectClass=user)(department=Khoa Kham Benh))"
     $Searcher.PageSize = 5
     $null = $Searcher.FindOne()

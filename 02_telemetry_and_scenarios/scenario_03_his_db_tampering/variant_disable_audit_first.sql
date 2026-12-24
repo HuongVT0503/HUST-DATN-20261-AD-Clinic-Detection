@@ -29,7 +29,7 @@ GO
 WAITFOR DELAY '00:00:20';
 GO
 
--- --- B1: tat audit truoc (anti-forensics som). Chinh lenh nay sinh 33205 STATE=OFF -> SC3-V4 CRITICAL ---
+-- --- B1: tat audit truoc (anti-forensics som). Chinh lenh nay sinh 33205 voi action_id = AL -> SC3-V4 bat ---
 SELECT SYSUTCDATETIME() AS VARIANT_AUDITOFF_BatDau;
 GO
 USE master;

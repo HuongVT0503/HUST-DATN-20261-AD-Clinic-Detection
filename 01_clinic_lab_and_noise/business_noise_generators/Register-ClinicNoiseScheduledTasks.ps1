@@ -57,7 +57,7 @@ Register-ScheduledTask -TaskName "ClinicLab_HIS_XML_BHYT_Sync_Noise" `
 
 # 3. Task monitoring health-check: client hợp lệ (SVC_Monitoring) xin vé cho 2 SQL instance mỗi chu kỳ.
 #    -> baseline SC2-V3 có client đa-SPN (2 SPN) hợp lệ, để `--threshold auto` seed_1 ra N=3. (FP=0 trên nền seed_1 là hiển nhiên; tách bạch chỉ ở seed_2.)
-#    Lưu ý: pha này xin :1433 nên cũng sinh FP cho SC2-V4 - xem README scenario_02.
+#    Vé tới :1433 và :1434 đều sinh FP cho SC2-V4 (docs/METHODOLOGY.md mục 5).
 #    Chạy dưới SVC_Monitoring (không phải SYSTEM) để TargetUserName = SVC_Monitoring. Cần "Log on as a batch job" cho SVC_Monitoring trên WS01.
 $MonUser = "CLINIC\SVC_Monitoring"
 $MonPass = "Password123!"

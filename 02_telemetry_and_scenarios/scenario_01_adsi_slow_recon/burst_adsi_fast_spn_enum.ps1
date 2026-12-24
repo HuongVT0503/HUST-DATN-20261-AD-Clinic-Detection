@@ -9,12 +9,12 @@
     Bo doi voi 1B: 1B low-and-slow (duoi nguong -> V3 bo lot, chi V4 ngu canh bat); 1C fast-burst (tren nguong
     -> V3 bat theo tan suat). Cap 1B/1C cho thay ca hai mat cua nguong V3: diem mu low-and-slow va kha nang bat burst.
     Event 1644 chi sinh khi da nap Enable-LDAP-1644-Diagnostics.reg tren DC01.
-    Whitelist V4 neo vao danh tinh SVC_HIS_Sync (+ IP may tram HIS), khong neo vao chuoi filter (xem README.md).
+    Whitelist V4 neo vao danh tinh SVC_HIS_Sync (+ IP may tram HIS), khong neo vao chuoi filter (docs/PROVENANCE_detection_rules.md muc 5).
 #>
 
 param(
     [int]$QueryCount = 80,          # du lon de vuot nguong auto cua SC1-V3 (baseline HIS sync nen ~ chuc truy van/phut)
-    [int]$MinDelayMs = 150,         # nhip nhanh (ms): 80 truy van ~ 15-45s -> >> 50 truy van/phut
+    [int]$MinDelayMs = 150,         # nhip nhanh (ms): 80 truy van trong khoang 12-40 giay
     [int]$MaxDelayMs = 500
 )
 
@@ -28,8 +28,8 @@ if (-not (Test-Path $GtFile)) { "timestamp,scenario,phase" | Set-Content -Path $
 Write-Host "[*] [SC1-1C BURST] Do quet ADSI tan suat cao (muc tieu: vuot V1 lan vuot nguong SC1-V3, sinh 1644)." -ForegroundColor Cyan
 Write-Host "    bat dau: $(Get-Date -Format 'o')" -ForegroundColor Yellow
 
-# Cung 5 bo loc nhu 1B. V2 bat ca 5 (moi 1644); V4 chi bat 4 bo loc dau (selection_sensitive), bo loc operatingSystem
-# khong nam trong selection_sensitive nen khoang 1/5 truy van cua 1B/1C khong tinh vao TP_events cua V4.
+# Cung 5 bo loc nhu 1B, chay xoay vong. Bo loc operatingSystem chi V2 bat, V4 khong: 1/8 truy van o 1B, 16/80 (1/5) o 1C
+# (docs/METHODOLOGY.md muc 6).
 $Filters = @(
     "(&(objectCategory=user)(servicePrincipalName=*MSSQL*))",
     "(&(objectCategory=user)(servicePrincipalName=*))",

@@ -26,11 +26,11 @@
 
 Các phòng khám này có vấn đề bảo mật sau:
 * **Nhân sự CNTT quá ít:** Thường chỉ có 2–3 nhân viên IT kiêm nhiệm, làm việc theo giờ hành chính, không có đội ngũ trực giám sát an ninh mạng (SOC) 24/7.
-* **Không phát hiện tấn công lẩn tránh (Evasion):** Các bộ luật giám sát mặc định (Out-of-the-Box) thường chỉ phát hiện tấn công dựa trên các chữ ký công cụ tĩnh và không đọc log CSDL. Kẻ tấn công dễ lẩn tránh việc bị phát hiện bằng cách làm chậm tốc độ dò quét, xin vé Kerberos mã hóa AES256 (0x12) thay cho RC4 (0x17) mà luật mặc định tìm, hoặc lạm dụng chính các công cụ quản trị hợp lệ để đọc/sửa/xóa bệnh án.
+* **Không phát hiện tấn công lẩn tránh (Evasion):** Các bộ luật giám sát mặc định (Out-of-the-Box) thường chỉ phát hiện tấn công dựa trên các chữ ký công cụ tĩnh và không đọc log CSDL. Kẻ tấn công dễ qua mặt các luật này bằng cách làm chậm tốc độ dò quét, xin vé Kerberos mã hóa AES256 (0x12) thay cho RC4 (0x17) mà luật mặc định tìm, hoặc lạm dụng chính các công cụ quản trị hợp lệ để đọc/sửa/xóa bệnh án.
 * **Quá tải cảnh báo giả (Alert Fatigue):** Khi nhân sự IT nới lỏng điều kiện bắt của luật giám sát để phát hiện các hành vi lẩn tránh nói trên một cách thô sơ, hệ thống sẽ bắt nhầm các hoạt động hợp lệ (phần mềm HIS tự động xin vé Kerberos, truy vấn LDAP và đọc bệnh án để xuất tệp XML bảo hiểm y tế, giám sát SQL định kỳ, IT rà soát tài khoản...). Chính những nhân sự IT đó sẽ phải xử lý rất nhiều cảnh báo giả, làm giảm khả năng rà soát, có thể dẫn đến bỏ sót các cuộc tấn công thật sự.
 
 ### 2. Giải pháp của Đồ án
-Đồ án thiết kế và kiểm chứng có kiểm soát (proof-of-concept) các cơ chế luật phát hiện. Câu hỏi chính là đánh đổi giữa **khả năng phát hiện tấn công lẩn tránh (Detection Rate)** và **độ chính xác của cảnh báo (Precision)**.
+Đồ án thiết kế và kiểm chứng có kiểm soát (proof-of-concept) các cơ chế luật phát hiện. Câu hỏi chính là đánh đổi giữa **khả năng phát hiện các pha mà luật mặc định bỏ lọt (Detection Rate, tỉ lệ pha bắt được)** và **độ chính xác của cảnh báo (Precision)**.
 
 **Cách làm**
 - Kiểm thử tất định (Deterministic Log Replay) trên tập nhật ký tĩnh `.evtx`.
@@ -70,7 +70,7 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
                                            | (Soak lưu lượng nền trước, rồi mới chạy tấn công — baseline V3 là nền thuần trước tấn công)
                                            v
 +======================================================================================+
-|      PHẦN 2: KỊCH BẢN TẤN CÔNG LẨN TRÁNH & THU THẬP LOG (02_telemetry_and_scenarios) |
+|      PHẦN 2: KỊCH BẢN TẤN CÔNG & THU THẬP LOG (02_telemetry_and_scenarios)           |
 +======================================================================================+
 |                                                                                      |
 |  [ 3 kịch bản tấn công (chạy trên WS01/SRV02) ] [ Thu thập & khử nhận dạng nhật ký ]      |
@@ -122,7 +122,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 │   ├── business_noise_generators/            # Script PowerShell giả lập giao ca trực & đồng bộ XML BHYT định kỳ
 │   └── log_anonymizer/                       # Script Python giả danh hóa file log/dataset trước khi công khai (không phải đường nạp SIEM)
 │
-├── 02_telemetry_and_scenarios/               # [PHẦN 2] Cấu hình thu thập Log & 3 kịch bản kiểm thử lẩn tránh
+├── 02_telemetry_and_scenarios/               # [PHẦN 2] Cấu hình thu thập log & 3 kịch bản tấn công (pha mặc định và pha ngoài V1)
 │   ├── telemetry_configs/                    # Cấu hình Sysmon, Registry bật LDAP 1644 và Winlogbeat replay
 │   ├── scenario_01_adsi_slow_recon/          # Kịch bản 1: setspn mặc định (tùy chọn SharpHound) vs Dò quét chậm qua ADSI
 │   ├── scenario_02_kerberoast_opsec/         # Kịch bản 2: Kerberoasting vé RC4 0x17 (tài khoản legacy chỉ-RC4) vs OpSec AES256 (0x12)
@@ -213,6 +213,12 @@ Quy trình thực nghiệm tách pha thu thập dữ liệu và pha phân tích:
 12. **Riddle, A., Westfall, K., Bates, A. (2024)**, *"ATLASv2: ATLAS Attack Engagements, Version 2"*, arXiv:2401.01341 (dataset benign + attack gán nhãn theo thời gian).
 13. **Ferriyan, A. et al. (2021)**, *"Generating Network Intrusion Detection Dataset Based on Real and Encrypted Synthetic Attack Traffic"*, Applied Sciences, 11(17), 7868. DOI 10.3390/app11177868.
 14. **CISA (2020)**, *#StopRansomware: Healthcare and Public Health (HPH) Sector* (Advisory AA20-302A). https://www.cisa.gov/stopransomware/healthcare-and-public-health-sector
+15. **Davis, J., Goadrich, M. (2006)**, *"The Relationship Between Precision-Recall and ROC Curves"*, ICML 2006, pp. 233–240. DOI 10.1145/1143844.1143874.
+16. **Saito, T., Rehmsmeier, M. (2015)**, *"The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets"*, PLOS ONE 10(3): e0118432. DOI 10.1371/journal.pone.0118432.
+17. **Sommer, R., Paxson, V. (2010)**, *"Outside the Closed World: On Using Machine Learning for Network Intrusion Detection"*, IEEE Symposium on Security and Privacy. DOI 10.1109/SP.2010.25.
+18. **Hassan, W. U. et al. (2019)**, *"NoDoze: Combatting Threat Alert Fatigue with Automated Provenance Triage"*, NDSS 2019.
+19. **Atkinson, J. (2019)**, *"Introducing the Funnel of Fidelity"*, SpecterOps Blog, 20/11/2019. https://specterops.io/blog/2019/11/20/introducing-the-funnel-of-fidelity/
+20. **Chuvakin, A. (2020)**, *"Can We Have 'Detection as Code'?"*, 21/09/2020. https://securityboulevard.com/2020/09/can-we-have-detection-as-code/
 
 ## Thuật ngữ viết tắt nội bộ
 
@@ -220,7 +226,7 @@ Bảng đối chiếu các ký hiệu dùng trong repo.
 
 | Ký hiệu | Nghĩa |
 | --- | --- |
-| **DR_T / DR_LT** | Detection Rate cho pha thường / pha ngoài V1 (định nghĩa ở `calculate_confusion_matrix.py`). |
+| **DR_T / DR_NGOAI_V1** | Detection Rate cho pha thường / pha ngoài V1 (định nghĩa ở `calculate_confusion_matrix.py`). |
 | **SCx / Px / Vx** | Kịch bản x / pha x / phiên bản luật x (V1 mặc định → V4 ngữ cảnh). |
 | **V1 / V2 / V3 / V4** | Luật mặc định (OOTB) / nới lỏng / ngưỡng cửa sổ trượt / ngữ cảnh phòng khám. |
 | **OOTB** | Out-of-the-Box: luật có sẵn, chưa tinh chỉnh. |
@@ -228,7 +234,7 @@ Bảng đối chiếu các ký hiệu dùng trong repo.
 | **1A / 1B / 1C** | Dò SPN: `setspn` mặc định / ADSI chậm dưới ngưỡng V3 / ADSI dồn dập khoảng 80 truy vấn. |
 | **2A / 2B / 2C / 2D** | Kerberoast: RC4 `0x17` tới tài khoản legacy / AES `0x12` / một vé AES (chỉ seed_2) / quét nhiều SPN. |
 | **P2 / P3 / P4C / P4 / P5** | SQL: leo quyền sysadmin / `xp_cmdshell` / đọc lặp từng hồ sơ dưới `SVC_HIS_Report` / đọc và xóa bệnh án / tắt audit. |
-| **pha ngoài V1** | Pha nằm ngoài phạm vi bắt của V1, gồm ba cơ chế: lẩn tránh chữ ký của V1, V1 thiếu log CSDL, lẩn tránh whitelist của V4 (`docs/METHODOLOGY.md` mục 3; cột `phase_recall_lt_rate`). |
+| **pha ngoài V1** | Pha nằm ngoài phạm vi bắt của V1, gồm ba cơ chế: lẩn tránh chữ ký của V1, V1 thiếu log CSDL, lẩn tránh whitelist của V4 (`docs/METHODOLOGY.md` mục 3; cột `phase_recall_ngoai_v1_rate`). |
 | **EMR / HIS** | Bệnh án điện tử / phần mềm quản lý phòng khám dùng CSDL bệnh án. |
 | **SPN / TGS** | Service Principal Name / vé dịch vụ Kerberos (Event 4769). |
 | **ADSI** | Active Directory Service Interfaces, dùng truy vấn LDAP từ PowerShell. |

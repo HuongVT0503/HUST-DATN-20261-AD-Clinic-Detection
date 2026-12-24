@@ -44,4 +44,4 @@ level: high
 tags:
   - attack.credential_access
   - attack.t1558.003
-# V4 nen chong len nguong V3 (sc2_v3): vua loc ngu canh vua chan low-and-slow.
+# Chay song song voi sc2_v3: V4 bat ca xin ve cham (2B, 2C) toi 5 SPN da biet, V3 bat quet SPN ngoai danh sach nay.

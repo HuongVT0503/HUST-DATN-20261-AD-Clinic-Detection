@@ -7,7 +7,7 @@
 .NOTES
     Lab co lap. MITRE: T1087.002, T1018, T1069.002. Lam bang .NET native, khong tool ngoai.
     Event 1644 chi sinh khi da nap Enable-LDAP-1644-Diagnostics.reg tren DC01.
-    Whitelist V4 neo vao danh tinh SVC_HIS_Sync (+ IP may tram HIS), khong neo vao chuoi filter (xem README.md).
+    Whitelist V4 neo vao danh tinh SVC_HIS_Sync (+ IP may tram HIS), khong neo vao chuoi filter (docs/PROVENANCE_detection_rules.md muc 5).
 #>
 
 param(
@@ -32,7 +32,7 @@ $Filters = @(
     "(&(objectCategory=user)(servicePrincipalName=*))",         # moi tai khoan co SPN
     "(&(objectCategory=user)(adminCount=1))",                   # tai khoan duoc AdminSDHolder bao ve
     "(&(objectCategory=user)(description=*Pass*))",             # lab khong plant pass (xem discard.md) nhung van sinh 1644 cho V4 bat (recon binh thuong cua ke tan cong)
-    "(&(objectCategory=computer)(operatingSystem=*Server*))"    # tim may chu; V2 bat, V4 khong (ngoai selection_sensitive)
+    "(&(objectCategory=computer)(operatingSystem=*Server*))"    # tim may chu; V2 bat, V4 khong (docs/METHODOLOGY.md muc 6)
 )
 
 for ($i = 1; $i -le $QueryCount; $i++) {
@@ -46,7 +46,7 @@ for ($i = 1; $i -le $QueryCount; $i++) {
     $results.Dispose()
     Write-Host "[$i/$QueryCount] Truy van ADSI: $filter -> $n ket qua" -ForegroundColor Gray
 
-    # Do tre lon (low and slow) de xuong duoi nguong 50 truy van/phut cua V3
+    # Do tre lon (low and slow) de nam duoi nguong N cua SC1-V3 (N tinh tu baseline)
     if ($i -lt $QueryCount) { Start-Sleep -Seconds (Get-Random -Minimum $MinDelaySeconds -Maximum $MaxDelaySeconds) }   # khong cho sau truy van cuoi de moc END sat truy van
 }
 

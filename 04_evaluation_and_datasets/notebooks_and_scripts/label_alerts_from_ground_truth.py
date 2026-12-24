@@ -44,15 +44,21 @@ import sys
 import pandas as pd
 
 
-def ip_in_nets(v, nets):
-    """True/False neu v la IP hop le, None neu khong phai IP (rong, '-', 'Internal')."""
+def norm_ip(v):
+    """Chuoi -> dia chi IP (bo khoang trang, ngoac vuong, tien to ::ffff:). None neu khong phai IP (rong, '-', 'Internal')."""
     try:
         ip = ipaddress.ip_address(str(v).strip().strip("[]"))
     except ValueError:
         return None
     if ip.version == 6 and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
-    return any(ip in n for n in nets)
+    return ip
+
+
+def ip_in_nets(v, nets):
+    """True/False neu v la IP hop le, None neu khong phai IP."""
+    ip = norm_ip(v)
+    return None if ip is None else any(ip in n for n in nets)
 
 
 def build_intervals(gt_files, pad="0s"):
@@ -246,11 +252,14 @@ def label_rows(alerts, intervals, time_col, match_scenario, attack_ip=None):
     attack_ip: canh bao trong khoang nhung source.ip khac may tan cong la nhieu nen -> FP."""
     if attack_ip and "source.ip" not in alerts.columns:
         sys.exit("[!] --attack-ip can cot 'source.ip' trong file alerts.")
+    atk = norm_ip(attack_ip) if attack_ip else None
+    if attack_ip and atk is None:
+        sys.exit(f"[!] --attack-ip '{attack_ip}' khong phai dia chi IP.")
     labels, matched_scen, matched_phase = [], [], []
     for _, row in alerts.iterrows():
         t = row[time_col]
         hit = None
-        if pd.notna(t) and (not attack_ip or str(row["source.ip"]) == attack_ip):
+        if pd.notna(t) and (atk is None or norm_ip(row["source.ip"]) == atk):
             for scen, st, en in intervals:
                 if st <= t <= en:
                     if match_scenario and "scenario" in alerts.columns:

@@ -38,7 +38,7 @@ Theo Bayes, độ chính xác của cảnh báo đẩy lên màn hình SOC chín
               = [ P(I) * P(A|I) ] / [ P(I) * P(A|I) + P(không I) * P(A|không I) ]
               = TP / (TP + FP)
 
-Điểm mấu chốt: vì P(không I) rất lớn, chỉ cần FPR nhỉnh lên một chút là FP sẽ nhiều hơn TP vô cùng nhiều, khiến Precision rất thấp. Đó là lý do nới luật để tăng Recall gần như luôn phải trả giá bằng Precision.
+Điểm mấu chốt: vì P(không I) rất lớn, chỉ cần FPR nhỉnh lên một chút là FP sẽ áp đảo TP, khiến Precision rất thấp. Đó là lý do nới luật để tăng Recall gần như luôn phải trả giá bằng Precision.
 
 ## 4. Khung bảng kết quả (chưa có số, điền sau khi replay)
 Số thật sẽ đếm từ `04_evaluation_and_datasets/seed_1/` và `seed_2/` sau khi replay .evtx qua từng phiên bản luật. Ở đây chỉ dựng sẵn khung và công thức.
@@ -47,11 +47,11 @@ Ký hiệu khớp với cột của `calculate_confusion_matrix.py` (không tự
 - N: tổng số sự kiện của các kênh có luật đọc (mẫu số base-rate, `docs/METHODOLOGY.md` mục 1).
 - TP, FP: số cảnh báo đúng / nhầm ở mức alert-level; `TP_events`, `FP_events`: mức sự kiện (chỉ V1/V2/V4).
 - precision = TP / (TP + FP).
-- `DR_T`, `DR_LT`: Detection Rate theo kịch bản cho pha thường / pha ngoài V1 (`docs/METHODOLOGY.md` mục 3).
-- `phase_recall_lt_rate`: số pha ngoài V1 bắt được / tổng pha ngoài V1 có chạy (trục X của biểu đồ).
+- `DR_T`, `DR_NGOAI_V1`: Detection Rate theo kịch bản cho pha thường / pha ngoài V1 (`docs/METHODOLOGY.md` mục 3).
+- `phase_recall_ngoai_v1_rate`: số pha ngoài V1 bắt được / tổng pha ngoài V1 có chạy (trục X của biểu đồ).
 - GiamFP = (FP_V2 - FP_Vi) / FP_V2 * 100%: phần trăm FP giảm so với V2.
 
-| Phiên bản | TP | FP | FP_events | precision | DR_T / DR_LT | phase_recall_lt_rate | Kỳ vọng định tính |
+| Phiên bản | TP | FP | FP_events | precision | DR_T / DR_NGOAI_V1 | phase_recall_ngoai_v1_rate | Kỳ vọng định tính |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | V1 mặc định | | | | | | | Bắt bản thường, bỏ lọt pha ngoài V1 |
 | V2 nới lỏng | | | | | | | DR cao, FP cao nhất (nhiều cảnh báo nhất) |

@@ -44,7 +44,7 @@ correlation:
   rules:
     - 11111111-0001-4003-a003-000000000031   # rule nen o tren
   group-by:
-    - IpAddress        # neu 1644 khong co IpAddress dang field, xem muc 8.1 playbook
+    - IpAddress        # neu 1644 khong co IpAddress dang field, xem AWS_EC2_3VM_DEPLOYMENT_GUIDE.md muc 8.1
   # KQL va script danh gia (--exclude-source-ip) loai cung pham vi voi rule nen.
   timespan: 1m
   condition:

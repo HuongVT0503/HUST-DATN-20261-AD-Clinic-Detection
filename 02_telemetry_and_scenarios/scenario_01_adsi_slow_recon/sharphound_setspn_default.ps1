@@ -38,7 +38,7 @@ setspn.exe -T clinic.local -Q */* | Out-Null
 # Liet ke them nhom dac quyen (T1069.002), khong phai chu ky V1 nhung tao them nhieu recon native
 net group "Domain Admins" /domain | Out-Null
 
-# --- Cach 2 (tuy chon): SharpHound.exe neu ban da tu dat vao C:\Tools (xem README.md) ---
+# --- Cach 2 (tuy chon): SharpHound.exe neu ban da tu dat vao C:\Tools (docs/PROVENANCE_detection_rules.md muc 4) ---
 $SharpHound = "C:\Tools\SharpHound.exe"
 if (Test-Path $SharpHound) {
     Write-Host "[2] Phat hien SharpHound.exe -> chay thu thap BloodHound day du." -ForegroundColor Gray

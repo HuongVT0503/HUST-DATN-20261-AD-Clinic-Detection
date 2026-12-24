@@ -44,15 +44,7 @@ Bản nới lỏng tự viết, dùng để đo FP tăng bao nhiêu khi mở r�
 ### V3 (ngưỡng / cửa sổ trượt)
 Viết bằng **Sigma Correlation** (`event_count`, `group-by`, `timespan`, `condition`), tương đương **Elastic Threshold rule**. Analogue thực tế (phát hiện theo bất thường thay vì chữ ký): Elastic prebuilt "Newly Observed RC4 Kerberos Service Ticket Request" (`new_terms`).
 
-**SC3 có hai kiểu đọc trộm, mỗi kiểu cần một mô hình:**
-- *Lặp từng hồ sơ* dưới `SVC_HIS_Report` bị chiếm (pha P4C, khoảng 80 câu): từng câu là tra cứu hợp lệ nên V4 miễn trừ, V3 bắt theo số
-  sự kiện 33205 mỗi phút.
-- *Đọc cả bảng bằng một câu:* SQL Server Audit ghi 1 sự kiện 33205 bất kể số dòng, nên V3 không thấy. V4 bắt vì danh tính hoặc dạng
-  câu lệnh không nằm trong ngoại lệ.
-- FP của V3 ở cụm báo cáo, cách chọn N và điểm mù còn lại: `docs/METHODOLOGY.md` mục 4 và 9.
-- Giới hạn: kẻ chiếm `SVC_HIS_Sync` đọc được mà V4 không báo; đọc chậm vài hồ sơ mỗi phút nằm dưới ngưỡng V3, cần cửa sổ dài hơn. Phần
-  mềm HIS gửi truy vấn tham số hóa (`sp_executesql`) thì `statement` chứa `@tham_số` thay cho mã hồ sơ, khi đó phải sửa mẫu
-  `single_record_lookup`. Kỹ thuật: MITRE ATT&CK T1005.
+Vai trò của V3 và V4 với hai kiểu đọc trộm bệnh án, cách chọn N và điểm mù: `docs/METHODOLOGY.md` mục 4, 9, 10. Kỹ thuật: MITRE ATT&CK T1005.
 - https://sigmahq.io/docs/meta/correlations.html
 - https://www.elastic.co/guide/en/security/current/rules-ui-create.html
 - https://www.elastic.co/docs/reference/security/prebuilt-rules/rules/windows/credential_access_kerberos_service_ticket_rc4
@@ -84,7 +76,7 @@ Nguyên tắc tham khảo (Kerckhoffs): luật nên còn tác dụng khi kẻ t�
 - SC2-V4 (4769, do KDC sinh): `TargetUserName` là tài khoản đã được KDC xác thực khi xin vé, kẻ tấn công không tự khai được. Whitelist "bỏ qua khi người xin vé là `SVC_HIS_Sync@` hoặc `SVC_HIS_Report@` từ WS01 và vé tới `SVC_HIS_Database`" vẫn có tác dụng khi kẻ tấn công biết luật, trừ khi họ chiếm được chính tài khoản này; khi đó vé tới các SPN khác vẫn bị báo. Điều kiện IP chỉ thu hẹp: mật khẩu `SVC_HIS_Sync` bị dùng từ máy khác vẫn bị bắt.
 - SC1-V4 (1644): tài khoản gọi LDAP nằm ở `param17` (pipeline `clinic-classic-fields` đổi thành `SubjectUserName`), do DC ghi theo phiên đã xác thực. Áp cùng nguyên tắc với SC2-V4.
 - SC3-V4: các nhánh thao túng neo theo `action_id`/`class_type` do SQL Audit sinh (guide §8.5). Ngoại lệ của `SVC_HIS_Report` gồm danh tính và mẫu câu lệnh (`single_record_lookup`), nên vẫn phụ thuộc một phần vào nội dung.
-- Giới hạn: nếu kẻ tấn công chiếm được chính `SVC_HIS_Sync` trên WS01 thì truy vấn dò quét/xin vé rơi vào whitelist của SC1-V4, SC2-V4. Lớp chặn còn lại là các nhánh phá hoại của SC3-V4 (không miễn trừ ai); hướng khắc phục là giám sát bất thường khối lượng/hành vi của chính tài khoản trong whitelist.
+- Giới hạn khi chính tài khoản trong whitelist bị chiếm: `docs/METHODOLOGY.md` mục 10.
 
 ## 6. Kiểm tra Event 1644 có lộ danh tính không
 Làm 1 lần sau khi có 1644 thật. Cách kiểm và cách chọn whitelist: Playbook rà soát đầu giờ, Bước 0 (`03_siem_rules_v1_to_v4/tuning_playbook/Clinic_IT_Morning_Review_Playbook.md`). Trong lab chạy ở guide §8.1.

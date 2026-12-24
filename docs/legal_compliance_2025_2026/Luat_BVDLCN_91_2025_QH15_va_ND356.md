@@ -26,8 +26,13 @@ Lưu ý: theo Luật 91/2025 và Nghị định 356/2025, miễn trừ dành cho
 
 ### Về mức phạt
 
-Luật 91/2025/QH15 đặt trần phạt tiền tối đa 3 tỷ đồng cho các hành vi vi phạm hành chính khác trong lĩnh vực này. Nhưng khung chế tài chi tiết không nằm trong Luật hay Nghị định 356, mà nằm ở Nghị định 330/2026/NĐ-CP ngày 19/08/2026 quy định xử phạt vi phạm hành chính trong lĩnh vực an ninh mạng và bảo vệ dữ liệu cá nhân. 
-Vậy nói đúng là: Luật quy định quyền và nghĩa vụ, Nghị định 356/2025 hướng dẫn tuân thủ, Nghị định 330/2026 quy định chế tài. Các mức phạt theo tỉ lệ doanh thu hoặc theo khoản thu bất chính (nếu trích dẫn trong quyển) phải lấy đúng từ Nghị định 330/2026/NĐ-CP, không gán cho Luật 91 hay Nghị định 356.
+Điều 8 Luật 91/2025/QH15 đặt mức phạt tiền tối đa cho tổ chức, cá nhân bằng một nửa (khoản 6):
+
+- Mua, bán dữ liệu cá nhân: 10 lần khoản thu có được từ vi phạm (khoản 3).
+- Vi phạm quy định chuyển dữ liệu cá nhân xuyên biên giới: 5% doanh thu năm trước liền kề (khoản 4).
+- Các vi phạm khác trong lĩnh vực bảo vệ dữ liệu cá nhân, gồm cả bảo mật bệnh án: 3 tỷ đồng (khoản 5). Mức này cũng áp dụng khi khoản 3, 4 tính ra thấp hơn hoặc không có khoản thu, doanh thu.
+
+Mức phạt cụ thể cho từng hành vi nằm ở Nghị định 330/2026/NĐ-CP ngày 19/08/2026 về xử phạt vi phạm hành chính trong lĩnh vực an ninh mạng và bảo vệ dữ liệu cá nhân. Nghị định 356/2025 chỉ hướng dẫn tuân thủ, không có mức phạt.
 
 ## 3. Ánh xạ yêu cầu pháp lý sang kỹ thuật trong đồ án
 
