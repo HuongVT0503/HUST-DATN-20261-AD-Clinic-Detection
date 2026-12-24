@@ -7,6 +7,10 @@ rồi trỏ về đây. Số TP/FP/Precision/Recall để trống cho tới khi 
 vấn SPN của `SVC_HIS_Sync`) và các pha tấn công đều do tác giả đặt ra để thử từng cơ chế của luật. Kết quả cho biết luật phản ứng
 thế nào với các ca đó, không ước lượng tỷ lệ FP hay tỷ lệ phát hiện ở một phòng khám thật.
 
+**Đánh giá offline và khuyến nghị vận hành là hai phần riêng.** Kết quả đo đến từ replay `.evtx` trên ELK cục bộ (tắt bảo mật,
+không có kênh gửi cảnh báo), V3 chạy bằng script đánh giá. Playbook, luồng cảnh báo khẩn qua Telegram/SMS/Email và lịch rà
+soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, repo không hiện thực.
+
 ## 1. Đơn vị đo: alert-level cho cả V1–V4
 - Precision/Recall đo ở mức cảnh báo. V1/V2/V4 xuất từng sự kiện từ Kibana rồi gom thành cảnh báo bằng
   `label_alerts_from_ground_truth.py --collapse-window` (cùng nhóm tài khoản/IP, trong cửa sổ 5 phút chọn trước khi xem số).
@@ -17,6 +21,11 @@ thế nào với các ca đó, không ước lượng tỷ lệ FP hay tỷ lệ
 - `calculate_confusion_matrix.py` xuất thêm số event-level (`TP_events`, `FP_events`, `precision_event`) cho V1/V2/V4, vì gom
   5 phút có thể che mức tăng FP của V2. V3 là luật đếm, không có số sự kiện thô tương ứng, nên các cột này để trống (NaN)
   ở V3 và ở mọi hàng tổ hợp có V3.
+- **Mẫu số nhỏ.** V4 dự kiến chỉ có cỡ chục cảnh báo sau khi gom, nên mỗi FP có chủ đích (`SVC_Monitoring`, `IT_Admin01`) đổi
+  Precision nhiều điểm phần trăm. Kết quả phải kèm danh sách từng FP và lý do (FP đặt ra để thử quy trình tuning hay hạn chế
+  thật của luật), không dùng riêng % Precision làm bằng chứng.
+- **Mẫu số base-rate.** Chỉ tính các kênh có luật đọc (Sysmon 1, 1644, 4769, 33205, 15457, 4104). 4624/4625/4740/4724/5140/5145
+  là log nền cho giống phòng khám, báo riêng, không cộng vào N khi nói về mức giảm nhiễu.
 - Khi so V2 với V4 phải báo cả hai mức. Gom cảnh báo có dùng nhãn cho V1/V2/V4 còn V3 thì không (mục 8), nên số alert-level của V3 và
   của các phiên bản khác không hoàn toàn cùng cách tính.
 - SC3 chỉ tính log SQL (33205, 15457) ở cả V2, V3, V4 để so trên cùng nguồn log. Truy cập share `BenhAn$` (5140/5145) là log nền,
@@ -39,6 +48,9 @@ thế nào với các ca đó, không ước lượng tỷ lệ FP hay tỷ lệ
 - Thứ tự chạy: nhiễu nền -> mốc -> chờ -> cụm báo cáo -> chờ -> tấn công. Thiếu mốc thì script gán nhãn dừng và báo lỗi.
 - seed_1 dùng để hiệu chỉnh (`--threshold auto`), seed_2 dùng để kiểm chứng với đúng N đó. FP = 0 trên nền seed_1 là hệ quả của
   cách chọn N, không phải bằng chứng. Hai seed nhằm tách tập hiệu chỉnh khỏi tập kiểm chứng, không đủ để suy rộng thống kê.
+- seed_2 cùng phân phối với seed_1 (cùng lịch ca, 80 chu kỳ sync, khoảng nghỉ 0,8–2,5 giây, cụm 40 câu, 2 SQL instance của
+  `SVC_Monitoring`), chỉ khác lần rút ngẫu nhiên. Vì vậy seed_2 kiểm tính tái lập, không kiểm khả năng chịu biến động hành vi
+  (ngày cao điểm, thêm máy trạm, đổi lịch HIS).
 - `apply_threshold()` là cửa sổ trượt có nén cảnh báo: khi chạm ngưỡng thì sinh 1 cảnh báo rồi nhảy qua hết cửa sổ.
 - **N của SC3-V3 do tài khoản nào quyết định.** Luật đếm riêng từng `server_principal_name` nhưng dùng chung một N, và N bị kéo
   bởi tài khoản đọc dày nhất là `SVC_HIS_Sync`. Tính từ dãy nghỉ 0,8–2,5 giây sinh theo seed, số lần đọc của tài khoản này

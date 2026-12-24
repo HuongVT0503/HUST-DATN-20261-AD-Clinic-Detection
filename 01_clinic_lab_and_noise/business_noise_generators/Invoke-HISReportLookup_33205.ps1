@@ -14,9 +14,9 @@
 param(
     [string]$TargetServer = "SRV02.clinic.local",
     [int]$LookupCount     = 12,            # số tra cứu lẻ mỗi lần chạy; -BurstMode không truyền thì dùng 40
-    [int]$RecordMax       = 150,           # BA2026_0001..BA2026_0150 (khop du lieu Init_HIS_EMR_Schema)
+    [int]$RecordMax       = 150,           # BA2026_0001..BA2026_0150 (khớp dữ liệu Init_HIS_EMR_Schema)
     [int]$Seed            = 20225135,      # seed cố định -> nhiễu tái lập
-    [switch]$BurstMode                      # chu ky bao cao: don mot cum tra cuu le
+    [switch]$BurstMode                      # chu kỳ báo cáo: dồn một cụm tra cứu lẻ
 )
 
 $ErrorActionPreference = "SilentlyContinue"
@@ -38,7 +38,7 @@ for ($i = 1; $i -le $LookupCount; $i++) {
     $id = "BA2026_" + ("{0:D4}" -f ($rng.Next(1, $RecordMax + 1)))
     $ok = Invoke-ReportLookup $id
     if ($ok) { Write-Host "   Tra cuu le ho so $id (33205 SL hop le)." -ForegroundColor Green }
-    # Nhip thuong: gian cach rong (rai rac trong ngay). Burst: gian cach rat ngan (don cum bao cao).
+    # Nhịp thường: giãn cách rộng (rải rác trong ngày). Burst: giãn cách rất ngắn (dồn cụm báo cáo).
     if ($BurstMode) { Start-Sleep -Milliseconds $rng.Next(150, 500) }
     else            { Start-Sleep -Milliseconds $rng.Next(1500, 4000) }
 }

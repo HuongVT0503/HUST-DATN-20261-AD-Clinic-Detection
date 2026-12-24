@@ -1,4 +1,6 @@
-# Ẩn danh hóa dữ liệu bệnh nhân
+# Khử nhận dạng dữ liệu bệnh nhân
+
+Hai đường dưới đây là che hẳn (redact, pipeline) và giả danh hóa (pseudonymization, script băm), đều chưa phải ẩn danh hóa thật. Tên thư mục và tên file giữ chữ `anonymize` để không đổi đường dẫn đã dùng.
 
 ## 1 — Live (log vào SIEM): ES ingest pipeline `emr-anonymize`
 Luồng nạp log là `.evtx -> Winlogbeat -> Elasticsearch`. Winlogbeat không chạy được script ngoài, nên che dữ liệu ở Elasticsearch ingest pipeline: Winlogbeat gửi sang ES, ES chạy pipeline `emr-anonymize` (redact CCCD/BHYT/tên bằng `gsub`) trước khi lưu index. Cách này giữ nguyên trường ECS nên luật KQL/Sigma chạy bình thường.
@@ -28,7 +30,7 @@ Dùng cho file văn bản công khai: CSV cảnh báo xuất từ Kibana, log m�
 export EMR_ANON_SALT="chuoi-bi-mat-cua-ban"        # Windows PowerShell: $env:EMR_ANON_SALT="chuoi-bi-mat-cua-ban"
 python3 -I anonymize_sensitive_emr_logs.py -i alerts_export.csv -o alerts_export_public.csv
 ```
-> **Không ẩn danh `ground_truth_sql.log`:** chỉ phát hành `ground_truth_sql.csv`. Lý do: `docs/METHODOLOGY.md` mục 7.
+> **Không dùng cho `ground_truth_sql.log`:** chỉ phát hành `ground_truth_sql.csv`. Lý do: `docs/METHODOLOGY.md` mục 7.
 
 Script này băm (SHA-256 + salt, giữ 10 ký tự để đối sánh tương quan), khác pipeline live (redact hẳn). Không đọc `.evtx` trực tiếp vì file ẩn danh dạng text/JSON nếu nạp lại bằng Filebeat sẽ mất ánh xạ ECS.
 

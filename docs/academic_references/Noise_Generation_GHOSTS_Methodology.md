@@ -26,8 +26,8 @@ Source cho quy trình "trộn nhiễu hợp lệ + tấn công rồi gán nhãn 
 
 ## 3. Vì sao False Positive là vấn đề trung tâm (nền lý thuyết đánh đổi)
 
-- S. Axelsson. "The Base-Rate Fallacy and the Difficulty of Intrusion Detection." (1999/2000).
-  Chi tiết và cách dùng: xem Base_Rate_Fallacy_Axelsson1999.md.
+- S. Axelsson. "The Base-Rate Fallacy and the Difficulty of Intrusion Detection." ACM TISSEC, 2000.
+  Chi tiết và cách dùng: xem Base_Rate_Fallacy_Axelsson2000.md.
 
 ## 4. Bối cảnh an ninh y tế (ngữ cảnh thực tế cho noise + 3 kịch bản)
 

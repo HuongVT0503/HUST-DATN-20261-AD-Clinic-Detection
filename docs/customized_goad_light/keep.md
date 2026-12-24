@@ -57,7 +57,7 @@ Những thứ tôi **thêm vào** mà GOAD-Light gốc không có (vì gốc là
 
 - Máy trạm WS01 và khoảng 200 định danh nhân sự y tế để sinh lưu lượng nền.
 - Bật telemetry phía phòng thủ: Registry `15 Field Engineering` (Event ID 1644), `auditpol` cho 4769/4624/4625, Sysmon, và SQL Server Audit đẩy vào Application Log (Event ID 33205, 15457).
-- Bộ script sinh nhiễu nghiệp vụ (giao ca, đồng bộ XML BHYT) và script ẩn danh hóa log.
+- Bộ script sinh nhiễu nghiệp vụ (giao ca, đồng bộ XML BHYT) và script khử nhận dạng log (giả danh hóa).
 
 ## 4. Nguồn tham khảo
 

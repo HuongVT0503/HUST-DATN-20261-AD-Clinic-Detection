@@ -24,7 +24,7 @@ param(
     [string]$DomainName     = "clinic.local",
     [int]$SyncCycles        = 15,
     [int]$Seed              = 20225135,   # seed cố định -> noise tái lập được
-    [switch]$EndOfDayRun                   # chu ky cuoi ngay: doc + xuat hang loat
+    [switch]$EndOfDayRun                   # chu kỳ cuối ngày: đọc + xuất hàng loạt
 )
 
 $ErrorActionPreference = "SilentlyContinue"
@@ -36,7 +36,7 @@ $SyncUser  = "SVC_HIS_Sync"
 $SharePath = "\\$TargetServer\BenhAn$"
 
 # Chuỗi kết nối Windows auth, ép TCP + FQDN để dùng Kerberos (sinh 4769 tới SVC_HIS_Database).
-# -E = Trusted Connection (danh tinh Windows cua tien trinh = CLINIC\SVC_HIS_Sync).
+# -E = Trusted Connection (danh tính Windows của tiến trình = CLINIC\SVC_HIS_Sync).
 $SqlConn = "tcp:$TargetServer,1433"
 
 # -C: tin chứng chỉ tự ký của SQL Server trong lab. -b: lỗi SQL -> exit code khác 0.
@@ -50,7 +50,7 @@ function Invoke-HisQuery([string]$Query) {
 # 0. Khởi động: ca kiểm thử chủ động cho whitelist SC1-V4: truy vấn LDAP tìm tài khoản giữ SPN MSSQLSvc
 #    (chạy dưới SVC_HIS_Sync @ WS01) -> 1644 có servicePrincipalName từ đúng danh tính+IP -> kỳ vọng True Negative.
 #    Đây là ca kiểm thử chủ định đặt vào (client Kerberos thường tự ghép SPN, không cần LDAP) -> xem docs/METHODOLOGY.md mục 6.
-# PS gotcha: dung ${TargetServer} vi "$TargetServer:1433" se bi doc nhu bien co scope/drive -> rong.
+# Lưu ý PowerShell: dùng ${TargetServer} vì "$TargetServer:1433" bị đọc như biến có scope/drive -> rỗng.
 $spnSearcher = [adsisearcher]"(&(objectClass=user)(servicePrincipalName=MSSQLSvc/${TargetServer}:1433))"
 $spnSearcher.PageSize = 1
 $null = $spnSearcher.FindOne()
@@ -73,7 +73,7 @@ for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
     $SingleQuery = "SET NOCOUNT ON; SELECT MaBenhAn, HoTen, ChanDoanICD10, DaKySoTT13 FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE MaBenhAn = '$RandomID';"
     if (Invoke-HisQuery $SingleQuery) { Write-Host "   Tra cuu le 01 ho so benh an ($RandomID) qua Kerberos (Event 33205 + 4769 0x12 toi SVC_HIS_Database)." -ForegroundColor Green }
 
-    # 3. Dong bo XML BHYT (QD 130/4750) qua SMB Share (Event 5140/5145), chu ky vai phut
+    # 3. Đồng bộ XML BHYT (QĐ 130/4750) qua SMB share (Event 5140/5145), chu kỳ vài phút
     if (Test-Path $SharePath) {
         $XmlFiles = Get-ChildItem -Path $SharePath -Filter "BHYT_QD130_*.xml" | Select-Object -First 2
         foreach ($file in $XmlFiles) { $null = Get-Content -Path $file.FullName -TotalCount 5 }
@@ -85,7 +85,7 @@ for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
     Start-Sleep -Milliseconds $rng.Next(800, 2500)
 }
 
-# 4. Chu ky cuoi ngay: 1 SELECT incremental + xuat XML hang loat hop le.
+# 4. Chu kỳ cuối ngày: 1 SELECT incremental + xuất XML hàng loạt hợp lệ.
 #    Chỉ có 1 câu SELECT nên chỉ thêm 1 sự kiện 33205 (SQL Audit ghi theo câu lệnh, không theo số dòng). Vai trò: kiểm SC3-V4
 #    miễn trừ theo danh tính SVC_HIS_Sync. Ngưỡng SC3-V3 chủ yếu do các câu tra cứu lẻ ở mục 2 quyết định.
 if ($EndOfDayRun) {
@@ -96,7 +96,7 @@ if ($EndOfDayRun) {
     $BulkQuery = "SET NOCOUNT ON; SELECT MaBenhAn, MaTheBHYT, ChanDoanICD10, PhacDoDieuTri, DaKySoTT13 FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE NgayCapNhat >= CAST(CAST(GETDATE() AS date) AS datetime) ORDER BY NgayCapNhat;"
     if (Invoke-HisQuery $BulkQuery) { Write-Host "   Dong bo incremental cuoi ngay cac ho so cap nhat trong ngay (33205 SELECT co WHERE, hop le)." -ForegroundColor Green }
 
-    # 4b. Xuat XML BHYT hang loat ra share (5140/5145 cum lon, hop le).
+    # 4b. Xuất XML BHYT hàng loạt ra share (5140/5145 cụm lớn, hợp lệ).
     if (Test-Path $SharePath) {
         for ($f = 1; $f -le 20; $f++) {
             $OutFile = Join-Path $SharePath ("BHYT_QD130_EndOfDay_{0:D3}.xml" -f $f)

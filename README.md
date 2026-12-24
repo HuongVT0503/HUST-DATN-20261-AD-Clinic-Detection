@@ -30,7 +30,7 @@ Các phòng khám này có vấn đề bảo mật sau:
 * **Quá tải cảnh báo giả (Alert Fatigue):** Khi nhân sự IT nới lỏng điều kiện bắt của luật giám sát để phát hiện các hành vi lẩn tránh nói trên một cách thô sơ, hệ thống sẽ bắt nhầm các hoạt động hợp lệ (phần mềm HIS tự động xin vé Kerberos, truy vấn LDAP và đọc bệnh án để xuất tệp XML bảo hiểm y tế, giám sát SQL định kỳ, IT rà soát tài khoản...). Chính những nhân sự IT đó sẽ phải xử lí rất nhiều cảnh báo giả, làm giảm khả năng rà soát, có thể dẫn đến bỏ sót các cuộc tấn công thật sự.
 
 ### 2. Giải pháp của Đồ án
-Đồ án giải quyết mâu thuẫn giữa **khả năng phát hiện tấn công lẩn tránh (Detection Rate)** và **kiểm soát số lượng cảnh báo giả (Precision)** thông qua phương pháp kiểm thử tất định (Deterministic Log Replay) trên tập nhật ký tĩnh (`.evtx`) và so sánh 4 mô hình luật được đo riêng: **V1** (mặc định), **V2** (nới lỏng), **V3** (ngưỡng tần suất), **V4** (ngữ cảnh). Giải pháp kết hợp ngưỡng theo cửa sổ trượt, giám sát cả hai tầng Active Directory và SQL Server (mỗi tầng có luật riêng, đối chiếu thủ công theo Playbook) và lọc ngoại lệ theo ngữ cảnh nghiệp vụ y tế, giúp nhân sự IT phòng khám bảo đảm an toàn cho hệ thống mà chỉ cần bỏ ra một khoảng thời gian ngắn đầu các buổi làm việc để rà soát một số lượng nhỏ cảnh báo có độ tin cậy cao.
+Đồ án giải quyết mâu thuẫn giữa **khả năng phát hiện tấn công lẩn tránh (Detection Rate)** và **kiểm soát số lượng cảnh báo giả (Precision)** thông qua phương pháp kiểm thử tất định (Deterministic Log Replay) trên tập nhật ký tĩnh (`.evtx`) và so sánh 4 mô hình luật được đo riêng: **V1** (mặc định), **V2** (nới lỏng), **V3** (ngưỡng tần suất), **V4** (ngữ cảnh). Giải pháp kết hợp ngưỡng theo cửa sổ trượt, giám sát cả hai tầng Active Directory và SQL Server (mỗi tầng có luật riêng, đối chiếu thủ công theo Playbook) và lọc ngoại lệ theo ngữ cảnh nghiệp vụ y tế, hướng tới việc nhân sự IT phòng khám chỉ cần một khoảng thời gian ngắn đầu buổi để rà soát một số lượng nhỏ cảnh báo có độ tin cậy cao. Phần đo là đánh giá offline trên log replay; Playbook và luồng cảnh báo khẩn là khuyến nghị khi triển khai, repo không hiện thực (`docs/METHODOLOGY.md`).
 
 ---
 
@@ -46,7 +46,7 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 |  [ Hạ tầng GOAD-Light tùy biến (3 nút) ]        [ Bộ script sinh nhiễu y tế (PowerShell) ]  |
 |  + DC01 : Quản lý 205 định danh          <===>  + Giao ca (Sáng/Chiều/Đêm) -> ID 4624 |
 |  + SRV02: Máy chủ HIS (MSSQL + BenhAn$)         + Đồng bộ XML BHYT (QĐ 130/4750)     |
-|  + WS01 : Máy trạm phòng khám (Client)          + Bác sĩ tra cứu bệnh án lẻ (SMB/SQL)|
+|  + WS01 : Máy trạm phòng khám (Client)          + HIS tra lẻ (SQL), BS mở share (SMB) |
 |                                                                                      |
 +======================================================================================+
                                            |
@@ -56,11 +56,11 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 |      PHẦN 2: KỊCH BẢN TẤN CÔNG LẨN TRÁNH & THU THẬP LOG (02_telemetry_and_scenarios) |
 +======================================================================================+
 |                                                                                      |
-|  [ 3 kịch bản tấn công (chạy trên WS01/SRV02) ] [ Thu thập & ẩn danh hóa nhật ký /log ]   |
+|  [ 3 kịch bản tấn công (chạy trên WS01/SRV02) ] [ Thu thập & khử nhận dạng nhật ký ]      |
 |  1. Dò quét AD & SPN chậm qua ADSI       ====>  + Windows Security (4624, 4625, 4769)|
 |  2. Kerberoasting: RC4 0x17 vs AES 0x12         + Directory Service (1644) & Sysmon  |
 |  3. Chiếm SVC đọc/xóa DB, tắt SQL Audit         + SQL Server Audit (33205, 15457)    |
-|                                                 + Ẩn danh hóa (Luật BVDLCN 2025)     |
+|                                                 + Khử nhận dạng (Luật BVDLCN 2025)   |
 |                                                                                      |
 +======================================================================================+
                                            |
@@ -122,11 +122,10 @@ HUST-DATN-20261-AD-Clinic-Detection/
 │   └── tuning_playbook/                      # Hướng dẫn vận hành & kiểm tra cảnh báo 30 phút đầu giờ cho IT phòng khám
 │
 ├── 04_evaluation_and_datasets/               # [PHẦN 3B] Tập dữ liệu .evtx chuẩn & công cụ đo lường thực nghiệm
-│   ├── evtx_master_datasets/                 # Các tệp log mẫu (.evtx) đã gán nhãn thời gian và ẩn danh hóa (phân phối qua GitHub Release, xem README_DATASET_MANIFEST.md)
+│   ├── evtx_master_datasets/                 # Các tệp log mẫu (.evtx) đã gán nhãn thời gian và khử nhận dạng (phân phối qua GitHub Release, xem README_DATASET_MANIFEST.md)
 │   ├── seed_1/, seed_2/                      # Dữ liệu từng lần thu: ground truth, alerts_exported_csv/, metrics (tạo khi replay)
-│   ├── alerts_exported_csv/                  # Dữ liệu cũ của lần chạy 15/12/2026, luật và lab khi đó khác bản hiện tại, không dùng để báo cáo
 │   ├── notebooks_and_scripts/                # Script Python/Jupyter tính Confusion Matrix & vẽ đồ thị Precision–Recall mức pha
-│   └── figures/                              # Biểu đồ thực nghiệm
+│   └── figures/                              # Biểu đồ thực nghiệm (tạo khi replay)
 │
 └── docs/                                     # Tài liệu căn cứ pháp lý (2025-2026), trích dẫn học thuật & Playbook
     ├── legal_compliance_2025_2026/           # Tóm tắt yêu cầu kỹ thuật từ luật BVDLCN 2025, NĐ 356, TT 13/2025/TT-BYT

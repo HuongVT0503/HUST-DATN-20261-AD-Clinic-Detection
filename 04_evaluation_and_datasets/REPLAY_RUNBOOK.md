@@ -10,7 +10,7 @@
 
 **Phân loại PII và quy ước git cho thư mục này:**
 - `.evtx` (Event 33205) chỉ ghi **câu lệnh SQL**, không ghi kết quả truy vấn — đúng cơ chế SQL Server Audit.
-- `ground_truth_sql.log` / `ground_truth_variant.log` **có thể chứa giá trị literal** vì là đầu ra `sqlcmd` (`Tee-Object`) khi chạy `SELECT` trong `abuse_svc_his_read_delete_emr.sql` — tức chứa cả kết quả truy vấn.
+- `ground_truth_sql.log` / `ground_truth_variant.log` chứa cả kết quả `SELECT` (lý do không phát hành: `docs/METHODOLOGY.md` mục 7).
 - Vì vậy: `.evtx`, `ground_truth*.csv/log` (raw dataset) **không push git**, phát hành sau qua GitHub Release riêng.
 - `alerts_exported_csv/*.csv` (đã qua pipeline ẩn danh mục 4.2), các file `*_labeled.csv`, `metrics_*.csv`, `figures/*.png` **push bình thường** — đây là kết quả phân tích.
 
@@ -93,7 +93,7 @@ curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=_exists_:winlog.even
 curl -s "localhost:9200/winlogbeat-clinic-replay-*/_count?q=winlog.event_data.single_record_lookup:true"  # > 0 (tra cứu lẻ của HIS và P4C)
 ```
 
-### 4.2. Ẩn danh dataset replay (bắt buộc cho đồ án — chạy sau 4.1, một lần)
+### 4.2. Khử nhận dạng dataset replay (bắt buộc cho đồ án — chạy sau 4.1, một lần)
 Lý do tách riêng: `statement`/`SearchFilter` chỉ sinh ra sau khi `clinic-classic-fields` chạy (4.1), nên ẩn danh phải chạy sau. Dùng pipeline rút gọn `emr-anonymize-postingest` (không forward sang routing pipeline, khác bản ở **Phụ lục A** dành cho nạp trực tiếp từ DC/SQL thật). Pipeline này cũng tạo các trường chữ thường `statement_lc`, `SearchFilter_lc`, `ScriptBlockText_lc` mà luật V4 và `EP-PS-4104` dùng.
 
 Pipeline này chỉ che định danh trực tiếp (CCCD, BHYT, họ tên) và là bản thử theo lược đồ lab; phạm vi và giới hạn: `docs/METHODOLOGY.md` mục 7. Câu lệnh trong lab chỉ chứa tên cột và mã hồ sơ giả lập, nên không có giá trị nào bị thay thế là bình thường.
@@ -121,7 +121,7 @@ curl -s "localhost:9200/winlogbeat-clinic-replay-*/_mapping/field/winlog.event_d
 ```
 Nếu `_lc` nhỏ hơn: tức là index template `wildcard` ở **mục 2** chưa được áp trước khi nạp doc đầu tiên (mapping đã bị suy ra `keyword` + `ignore_above`). Cách sửa đúng là làm lại mục 2 (đặt lại index template kiểu `wildcard` cho `ScriptBlockText_lc`/`statement_lc`/`SearchFilter_lc`) rồi **xóa index replay và nạp lại từ đầu** — không đổi sang `text`/`keyword` (sẽ làm truy vấn wildcard KQL hoạt động khác đi, lệch với luật V4/EP đã viết cho `wildcard`). Giá trị `param1` của 33205 cũng theo nguyên lý này (xem Phụ lục B) — đó là lý do tách trường ở 4.1.
 
-Regex CCCD chỉ chạy trên 33205 vì mẫu này khớp nhầm Logon GUID toàn số 0 của 4624 (Phụ lục B).
+Regex CCCD trên `message` chỉ chạy với 33205 vì mẫu này khớp nhầm Logon GUID toàn số 0 của 4624 (Phụ lục B). Hai trường đã tách là `statement` (33205) và `SearchFilter` (1644) thì chạy riêng, không bị lỗi này.
 
 ### 4.3. Điền tên tài khoản cho Event 4104 (sau 4.2, trước khi xuất CSV)
 4104 chỉ ghi SID. Máy phân tích ngoài miền không đổi được SID ra tên, nên `winlog.user.name` trống và bộ lọc tài khoản dịch vụ của `EP-PS-4104` không có tác dụng. Pipeline dưới điền tên từ bảng xuất ở guide §8, chỉ điền chỗ còn trống nên chạy lại không sao:
@@ -237,16 +237,16 @@ python3 -I calculate_confusion_matrix.py --labeled $SEED/ep_ps_4104_labeled.csv 
 ### 6.3. V3 (ngưỡng trượt trong script)
 Quy tắc chọn ngưỡng (áp cho cả SC1/SC2/SC3): **N = max baseline + 1** (nhỏ nhất mà nền không sinh cảnh báo). `--threshold auto` tự tính N này ở **seed hiệu chỉnh (seed_1)**. Nếu N làm mất kịch bản (`phat_hien_kich_ban = '-'`) thì đó là kết quả thật, ghi nhận — không hạ N cho đẹp số.
 
-> Baseline là các sự kiện trước mốc `BASELINE,MARK` trong `ground_truth.csv` (guide §6.5). Thiếu mốc thì script dừng và báo lỗi. Seed_2 không chạy lại `auto` mà truyền N của seed_1 (mục 6.5).
+> Baseline là các sự kiện trước mốc `BASELINE,MARK` trong `ground_truth.csv` (guide §6.1). Thiếu mốc thì script dừng và báo lỗi. Seed_2 không chạy lại `auto` mà truyền N của seed_1 (mục 6.5).
 ```bash
 # Bước 1 — khảo sát ngưỡng (chỉ in bảng baseline + N, không ghi file):
 python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/alerts_v3_sc1.csv \
   --scenario SC1 --match-scenario --pad 5s --window 1min --group-col source.ip \
-  --attack-ip 172.31.10.30 --exclude-source-ip 172.31.10.10 --ground-truth $GT --sweep 1-60
+  --attack-ip 172.31.10.30 --exclude-source-ip 172.31.10.10,127.0.0.0/8,::1,fe80::/10 --ground-truth $GT --sweep 1-60
 # Bước 2 — chạy với ngưỡng auto (in luôn N chọn được):
 python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/alerts_v3_sc1.csv \
   --force-version V3 --scenario SC1 --match-scenario --pad 5s --threshold auto --window 1min \
-  --group-col source.ip --attack-ip 172.31.10.30 --exclude-source-ip 172.31.10.10 \
+  --group-col source.ip --attack-ip 172.31.10.30 --exclude-source-ip 172.31.10.10,127.0.0.0/8,::1,fe80::/10 \
   --ground-truth $GT --out $SEED/v3_sc1_labeled.csv
 # SC2-V3 = value_count: đếm số SPN riêng biệt (ServiceName) mỗi client (TargetUserName) xin -> bắt kerberoast sweep (SC2-2D).
 # --attack-ip 172.31.10.30: chỉ tính TP khi vé đến từ WS01 (nhất quán với SC2-V2/V4 ở 6.2; loại 4769 nền từ DC/SRV02 rơi trùng cửa sổ).
@@ -260,7 +260,7 @@ python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/
   --group-col winlog.event_data.server_principal_name --ground-truth $GT --out $SEED/v3_sc3_labeled.csv
 ```
 Ghi chú thiết kế V3 (để ở đây, không nhồi vào comment lệnh):
-- **DC01 (SC1):** luật SC1-V3 không áp cho Domain Controller (DC tự truy vấn LDAP nội bộ rất nhiều, không thuộc mối đe dọa "máy trạm quét LDAP"). KQL loại `172.31.10.10`, script dùng `--exclude-source-ip 172.31.10.10`, nên DC01 bị loại như nhau ở luật và ở bước gán nhãn.
+- **DC01 (SC1):** luật SC1-V3 không áp cho Domain Controller (DC tự truy vấn LDAP nội bộ rất nhiều, không thuộc mối đe dọa "máy trạm quét LDAP"). DC01 tự truy vấn qua IP riêng, `::1` và địa chỉ link-local `fe80::`, có dòng không có IP. Luật, KQL và `--exclude-source-ip` cùng loại các nguồn này và dòng không có `source.ip`, nên DC01 bị loại như nhau ở luật và ở bước gán nhãn.
 - **Low-and-slow (SC3):** trích xuất chậm (~10 hồ sơ/phút) nằm dưới ngưỡng cửa sổ 1 phút → ghi vào mục Giới hạn, ngoài phạm vi cửa sổ.
 - **Đọc cả bảng bằng một câu:** chỉ sinh 1 sự kiện nên V3 không thấy, SC3-V4 bắt.
 
@@ -318,7 +318,7 @@ wsl --shutdown
 
 ---
 
-## Phụ lục A. Ẩn danh ngay khi nạp (chỉ dùng khi nạp log trực tiếp từ DC/SQL Server thật)
+## Phụ lục A. Khử nhận dạng ngay khi nạp (chỉ dùng khi nạp log trực tiếp từ DC/SQL Server thật)
 Dành cho triển khai thật ở phòng khám (Winlogbeat chạy ngay trên DC/SRV02, `message` có sẵn). Không áp dụng cho dataset replay trên máy phân tích — bước ẩn danh của đồ án là mục 4.2. Nếu dùng ở đây: PUT `clinic-classic-fields` (lệnh ở mục 4.1) rồi PUT `emr-anonymize` (bỏ các khóa `_comment_*`), rồi trong `winlogbeat_evtx_replay.yml` đổi dòng `pipeline:` sang `"emr-anonymize"`. `emr-anonymize` gọi `clinic-classic-fields` trước để có `statement`, `SearchFilter`, `single_record_lookup`, và gọi `winlogbeat-8.12.2-routing` ở cuối để giữ trường ECS.
 ```bash
 cd 03_siem_rules_v1_to_v4/elk_docker_wsl2

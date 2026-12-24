@@ -6,7 +6,7 @@
 | --- | --- | --- | --- | --- |
 | `attack_rc4_downgrade_0x17.ps1` | 2A: xin vé RC4 0x17 nhằm tài khoản legacy **chỉ RC4** (SVC_LIS_Lab) | 4769, etype 0x17 | Không (native .NET) | V1 bắt |
 | `evasion_aes256_opsec_0x12.ps1` | 2B: xin vé AES256 0x12 | 4769, etype 0x12 | Không (native .NET) | V1 bỏ lọt, V2/V4 bắt |
-| `variant_lowslow_single_ticket_0x12.ps1` | 2C: chờ ≥ 60 giây sau 2B, `klist purge`, rồi xin đúng 1 vé 0x12 | 4769, etype 0x12 | Không (native .NET) | V2/V4 bắt; V3 không nhắm kiểu 1-vé |
+| `variant_lowslow_single_ticket_0x12.ps1` | 2C: `klist purge` rồi xin đúng 1 vé 0x12 (guide §7.2 chờ 60 giây sau 2B, ngoài script) | 4769, etype 0x12 | Không (native .NET) | V2/V4 bắt; V3 không nhắm kiểu 1-vé |
 | `attack_kerberoast_sweep_multi_spn.ps1` | 2D: quét nhiều SPN (SVC_PACS/HIS_Report/Backup_SQL/HIS_Database — đều RC4+AES), 1 client xin vé cho tất cả | nhiều 4769 cùng TargetUserName, ServiceName khác nhau | Không (native .NET) | V2/V4 bắt (V4 whitelist các SPN đã biết); **V3 bắt theo tần suất** (value_count ≥ N SPN riêng biệt/client) |
 
 > **SVC_LIS_Lab không nằm trong danh sách sweep 2D.** Tài khoản này chỉ hỗ trợ RC4 nên mọi vé của nó là 0x17 và bị V1 bắt; để nó trong sweep sẽ làm bẩn lập luận "2D vượt qua V1". Các đích sweep 2D đều là tài khoản RC4+AES (xin vé ra 0x12, né V1).

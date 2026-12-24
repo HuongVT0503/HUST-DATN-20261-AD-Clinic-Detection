@@ -41,6 +41,15 @@
         include_sub_features: yes
         state: present
 
+    # Administrator cục bộ trở thành CLINIC\Administrator khi tạo forest và giữ nguyên mật khẩu cũ của box.
+    # PLAY 3 join domain bằng domain_admin_pass nên phải đặt trước, giống 01_DC01_Stage1_InstallForest.ps1.
+    - name: "Đặt mật khẩu Administrator cục bộ = domain_admin_pass trước khi tạo forest"
+      ansible.windows.win_user:
+        name: Administrator
+        password: "{{ domain_admin_pass }}"
+        password_never_expires: yes
+        state: present
+
     - name: "Khởi tạo Active Directory Forest clinic.local (NetBIOS: CLINIC)"
       microsoft.ad.domain:
         dns_domain_name: "{{ domain_name }}"

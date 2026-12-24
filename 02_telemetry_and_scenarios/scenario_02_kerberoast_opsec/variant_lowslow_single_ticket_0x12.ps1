@@ -9,13 +9,13 @@
     - klist purge: vé của 2B còn trong cache thì Windows trả vé từ cache, không gửi TGS-REQ -> không có 4769.
     - END = START + Stopwatch: Get-Date trên Windows PowerShell chỉ mịn cỡ vài ms đến ~15 ms, thao tác
       nhanh hơn 1 nhịp đồng hồ sẽ cho START = END.
+    - Không chờ trong script: 4104 ghi toàn bộ script lúc khởi chạy, chờ trước mốc START sẽ đẩy 4104 ra ngoài
+      khoảng gán nhãn. Khoảng cách 60 giây với pha 2B nằm ở guide §7.2.
     Không dùng lần chạy này để tune ngưỡng V3.
 #>
 
 param(
-    [string]$Spn = "MSSQLSvc/SRV02.clinic.local:1433",
-    [ValidateRange(60, 3600)]
-    [int]$DelaySeconds = 60      # khoang cach toi thieu voi pha 2B
+    [string]$Spn = "MSSQLSvc/SRV02.clinic.local:1433"
 )
 
 $ErrorActionPreference = "Stop"
@@ -24,10 +24,9 @@ $GtFile = "C:\ground_truth.csv"
 if (-not (Test-Path $GtFile)) { "timestamp,scenario,phase" | Set-Content -Path $GtFile -Encoding UTF8 }
 Add-Type -AssemblyName System.IdentityModel     # nạp trước để không tính vào thời gian xin vé
 
-Write-Host "[*] [SC2-2C] Xin dung 1 ve TGS cho $Spn. Cho $DelaySeconds giay de tach khoi pha 2B..." -ForegroundColor Cyan
-Start-Sleep -Seconds $DelaySeconds
+Write-Host "[*] [SC2-2C] Xin dung 1 ve TGS cho $Spn..." -ForegroundColor Cyan
 
-# Purge ngay trước khi xin vé, để trong lúc chờ không có vé nào kịp vào lại cache
+# Purge ngay trước khi xin vé để vé của 2B không còn trong cache
 klist purge | Out-Null
 
 $start = Get-Date

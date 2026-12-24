@@ -17,7 +17,7 @@ Dinh nghia (2 muc, khong tron lan):
   - phase_recall_lt_rate = so pha lan tranh bat duoc / tong pha lan tranh co chay -> truc X bieu do PR
       (min hon DR_LT chi 4 muc 0/3..3/3, va khong lan 3 pha thuong nhu phase_recall tong).
   - phase_recall_rate = so pha tan cong (ca thuong + evasive) bat duoc / tong pha -> chi tham khao.
-  - TN khong dua vao cong thuc (xem docs/academic_references/Base_Rate_Fallacy_Axelsson1999.md).
+  - TN khong dua vao cong thuc (xem docs/academic_references/Base_Rate_Fallacy_Axelsson2000.md).
 
 Luu y: detection_rate (muc ho kich ban) khong dung lam truc recall cua bieu do PR: V1 bat 3 pha thuong
   -> detection_rate = 3/3 = 1.0 du bo lot moi pha evasive. Bieu do PR ve theo phase_recall_lt_rate.
@@ -87,7 +87,7 @@ def main():
                          "TP khu trung chi giua cac phien ban (pha bi nhieu phien ban bat chi tinh TP cua 1 phien "
                          "ban, giu phien ban nhieu canh bao nhat o pha do; khong gop 2 canh bao hop le trong cung "
                          "1 phien ban). Cot TP_overlap_removed = so TP trung giua phien ban bi loai. FP giu hop. "
-                         "Event-level (TP_events/FP_events) tinh tren union truoc khu trung.")
+                         "Event-level (TP_events/FP_events) tinh tren union truoc khu trung, chi khi to hop khong co V3; co V3 thi de NaN.")
     args = ap.parse_args()
 
     frames = []
@@ -216,8 +216,8 @@ def main():
         det = []
         for ver in versions:
             base = sel(ver)
-            # Hang to hop: phai khu trung TP y het bang tong hop, neu khong tong 3 dong SC1+SC2+SC3 cua V3+V4
-            # o bang chi tiet se lech voi TP cua V3+V4 o bang tong hop (loi doi chieu hoi dong de bat).
+            # Hang to hop: khu trung TP y het bang tong hop, de tong 3 dong SC1+SC2+SC3 cua V3+V4 o bang chi tiet
+            # khop voi TP cua V3+V4 o bang tong hop.
             if comb and ver == comb_name:
                 base, _ = dedup_tp_across_versions(base)
             for sc in sorted(scen_set) if scen_set else sorted(set(data["scenario"].dropna().map(fam))):

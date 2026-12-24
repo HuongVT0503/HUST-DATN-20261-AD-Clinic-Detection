@@ -3,7 +3,7 @@
 # Provenance: Sigma Correlation spec (event_count/group-by/timespan); tuong duong Elastic Threshold rule.
 # Nguong 50/phut la placeholder - phai tune tu baseline 1644 that cua HIS, ghi lai so + ly do.
 # Rule nen nam ngay trong file nay va da loai DC01, correlation tham chieu rule nen theo id. Chi tiet: docs/PROVENANCE_detection_rules.md.
-title: "[SC1-V3 base] 1644 tu may khong phai Domain Controller"
+title: "[SC1-V3 base] 1644 tu may tram, khong phai DC tu truy van"
 id: 11111111-0001-4003-a003-000000000031
 status: experimental
 license: "MIT"   # luat tu viet cua do an (xem CREDITS.md)
@@ -15,9 +15,18 @@ logsource:
 detection:
   selection:
     EventID: 1644
+  # DC01 tu truy van LDAP qua IP rieng, loopback va link-local IPv6 (du lieu thu 15/12: phan lon 1644 cua DC01 den tu ::1 va fe80::).
+  # Lab chi co may tram IPv4 nen loai ca fe80::/10; mang co client IPv6 link-local thi thay bang dia chi rieng cua DC.
   filter_dc:
-    IpAddress: '172.31.10.10'   # DC01 tu truy van LDAP noi bo voi tan suat cao, khong phai may tram quet LDAP
-  condition: selection and not filter_dc
+    IpAddress:
+      - '172.31.10.10'
+      - '127.0.0.1'
+      - '::1'
+  filter_dc_linklocal:
+    IpAddress|startswith: 'fe80:'
+  filter_no_source:
+    IpAddress: null             # 'Internal' hoac rong: khong co nguon de gom nhom
+  condition: selection and not filter_dc and not filter_dc_linklocal and not filter_no_source
 level: informational
 ---
 title: "[SC1-V3] Do quet LDAP qua nguong tan suat 1644 (placeholder 50/phut/nguon)"
@@ -33,7 +42,7 @@ correlation:
     - 11111111-0001-4003-a003-000000000031   # rule nen o tren
   group-by:
     - IpAddress        # neu 1644 khong co IpAddress dang field, xem muc 8.1 playbook
-  # Loai DC01: KQL dung `not source.ip: 172.31.10.10`, script danh gia dung `--exclude-source-ip 172.31.10.10`, cung pham vi voi rule nen.
+  # KQL va script danh gia (--exclude-source-ip) loai cung pham vi voi rule nen.
   timespan: 1m
   condition:
     gte: 50            # placeholder - giu nguyen giua cac seed; N thuc thi truyen qua --threshold. Tune tu baseline

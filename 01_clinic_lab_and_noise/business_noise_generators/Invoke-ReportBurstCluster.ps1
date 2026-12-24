@@ -10,7 +10,7 @@
 
 .NOTES
     Chay tren WS01, bang CLINIC\Administrator (Run as administrator). SVC_HIS_Report phai co quyen log on + login
-    SQL (Init_HIS_EMR_Schema muc 1c/4c). Xem AWS guide §6.5.
+    SQL (Init_HIS_EMR_Schema muc 1c/4c). Xem AWS guide §6.1.
 #>
 param(
     [string]$GtFile       = "C:\ground_truth.csv",

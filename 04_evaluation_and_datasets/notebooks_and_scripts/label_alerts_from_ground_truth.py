@@ -38,8 +38,20 @@ Luu y (V3 --threshold auto / --sweep): baseline la cac su kien truoc dong BASELI
   Invoke-ReportBurstCluster.ps1 ghi). Thieu moc thi script dung. Ly do: docs/METHODOLOGY.md muc 4.
 """
 import argparse
+import ipaddress
 import sys
 import pandas as pd
+
+
+def ip_in_nets(v, nets):
+    """True/False neu v la IP hop le, None neu khong phai IP (rong, '-', 'Internal')."""
+    try:
+        ip = ipaddress.ip_address(str(v).strip().strip("[]"))
+    except ValueError:
+        return None
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return any(ip in n for n in nets)
 
 
 def build_intervals(gt_files, pad="0s"):
@@ -199,7 +211,7 @@ def baseline_cut(gt_files):
     cuts = [t for t in cuts if pd.notna(t)]
     if not cuts:
         sys.exit("[!] Khong thay moc ket thuc baseline (dong BASELINE,MARK) trong ground truth.\n"
-                 "    Chay Invoke-ReportBurstCluster.ps1 sau khi soak xong va truoc khi tan cong (guide 6.5).")
+                 "    Chay Invoke-ReportBurstCluster.ps1 sau khi soak xong va truoc khi tan cong (guide 6.1).")
     return min(cuts)
 
 
@@ -290,10 +302,10 @@ def main():
     ap.add_argument("--attack-ip", default=None,
                     help="Chi tinh TP khi source.ip = IP nay (SC1: 1644 nen cua DC01 roi trung khoang tan cong se la FP).")
     ap.add_argument("--exclude-source-ip", "--baseline-exclude-ip", dest="exclude_source_ip", default=None,
-                    help="Loai hoan toan source.ip nay khoi pham vi luat (ca luc tinh nguong, ap nguong lan gan nhan) "
-                         "- vd SC1-V3 loai DC01 172.31.10.10 vi DC tu truy van LDAP noi bo rat nhieu, khong thuoc "
-                         "pham vi 'may tram quet LDAP'. Luat SC1-V3/KQL cung loai DC01 nen offline va luat nhat quan. "
-                         "(Ten cu --baseline-exclude-ip van dung duoc.)")
+                    help="Danh sach IP/CIDR cach nhau dau phay, loai khoi pham vi luat (ca luc tinh nguong, ap nguong lan gan nhan). "
+                         "Dong khong co source.ip hop le cung bi loai vi luat gom theo nguon. Vd SC1-V3: "
+                         "'172.31.10.10,127.0.0.0/8,::1,fe80::/10' (DC01 tu truy van LDAP qua IP rieng, loopback, link-local). "
+                         "Luat SC1-V3/KQL loai cung pham vi. (Ten cu --baseline-exclude-ip van dung duoc.)")
     ap.add_argument("--pad", default="0s",
                     help="Noi moi khoang [START-pad, END+pad] (vd 5s): bu lech dong ho giua cac may + do tre ghi log.")
     ap.add_argument("--scenario", default=None,
@@ -331,9 +343,12 @@ def main():
 
     if args.exclude_source_ip:
         if "source.ip" in alerts.columns:
-            before = len(alerts)
-            alerts = alerts[alerts["source.ip"].astype(str) != str(args.exclude_source_ip)].copy()
-            print(f"[+] Loai source.ip={args.exclude_source_ip} khoi pham vi luat (nhat quan voi KQL SC1-V3): {before} -> {len(alerts)} dong.")
+            nets = [ipaddress.ip_network(x.strip(), strict=False) for x in args.exclude_source_ip.split(",") if x.strip()]
+            m = alerts["source.ip"].map(lambda v: ip_in_nets(v, nets))
+            n_noip, n_ex = int(m.isna().sum()), int((m == True).sum())  # noqa: E712
+            alerts = alerts[m == False].copy()  # noqa: E712
+            print(f"[+] Loai {n_ex} dong co source.ip thuoc {args.exclude_source_ip} va {n_noip} dong khong co IP hop le "
+                  f"(nhat quan voi KQL SC1-V3): con {len(alerts)} dong.")
         else:
             print("[!] --exclude-source-ip duoc dat nhung file alerts khong co cot 'source.ip' -> bo qua.")
 

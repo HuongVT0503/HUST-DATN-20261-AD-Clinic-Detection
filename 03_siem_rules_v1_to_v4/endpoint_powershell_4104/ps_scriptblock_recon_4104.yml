@@ -32,7 +32,7 @@ detection:
       - 'FromBase64String'
   filter_automated_sync:
     User|endswith:
-      - 'SVC_HIS_Sync'      # tac vu dong bo HIS tu dong (Invoke-HISXmlSync goi [adsisearcher]) -> nen, loai de khoi tu ban vao chan
+      - 'SVC_HIS_Sync'      # tac vu dong bo HIS tu dong (Invoke-HISXmlSync goi [adsisearcher]) -> la nen hop le, loai de khong tu bao chinh he thong
       - 'SVC_Monitoring'    # health-check SQL (Invoke-MonitoringHealthCheck goi KerberosRequestorSecurityToken) -> cung khop selection, la nen hop le
   condition: selection and not filter_automated_sync
 # Luu y 1: Sigma 'contains' khong phan biet hoa thuong (tot); ban KQL phai dung ScriptBlockText_lc (da xu ly o pipeline).

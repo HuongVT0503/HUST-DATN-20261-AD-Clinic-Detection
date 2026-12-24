@@ -60,7 +60,7 @@ def pseudonymize_content(content: str) -> str:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="An danh hoa file text/CSV/JSON truoc khi cong khai.")
+    ap = argparse.ArgumentParser(description="Gia danh hoa (bam SHA-256 + salt) file text/CSV/JSON truoc khi cong khai.")
     ap.add_argument("-i", "--input", help="File dau vao (text/CSV/JSON)")
     ap.add_argument("-o", "--output", help="File dau ra")
     args = ap.parse_args()

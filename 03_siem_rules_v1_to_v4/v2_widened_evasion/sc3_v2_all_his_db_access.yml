@@ -3,7 +3,7 @@ id: 11111111-0003-4002-a002-000000000013
 status: experimental
 license: "MIT"   # luat tu viet cua do an (xem CREDITS.md)
 description: >
-  V2 (noi long) cho Kich ban 3: bat moi 33205 doc/ghi HoSoBenhAn va 15457, khong loc nguon.
+  V2 (noi long) cho Kich ban 3: bat moi 33205 (moi action, moi doi tuong, ke ca backup va doi audit) va moi 15457, khong loc nguon.
   Hau qua: moi lan HIS tra cuu benh an deu bi bat -> FP tang (base-rate).
 # Provenance: 33205/15457 (Microsoft Learn, NetSPI PowerUpSQL); nen sqlservr->shell: Elastic "Execution via MSSQL xp_cmdshell" + Splunk "Windows Sqlservr Spawning Shell" d33aac9f.
 # Phan noi long la tu viet. 

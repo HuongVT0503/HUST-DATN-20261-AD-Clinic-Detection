@@ -3,14 +3,14 @@
 > Phương pháp: phát lại nhật ký tĩnh (Deterministic Log Replay).
 > `.evtx` không nằm trong repo (bị `.gitignore`) -> phân phối qua **GitHub Release** (mục 4).
 
-## 1. Danh mục `.evtx` (9 tệp, khớp AWS_EC2_3VM_DEPLOYMENT_GUIDE.md §8)
+## 1. Danh mục `.evtx` (9 tệp chính khớp AWS_EC2_3VM_DEPLOYMENT_GUIDE.md §8, cộng 1 tệp biến thể SC3 ở dòng cuối)
 
 Xuất thiếu bất kỳ tệp nào dưới đây sẽ làm kịch bản tương ứng bị bỏ lọt tấn công oan (xem bảng Event ID -> log ở guide §11).
 
 | Tệp | Máy | Kênh log | Event ID | Dùng cho |
 | --- | --- | --- | --- | --- |
 | `dc01_security_4769_4624_4625.evtx` | DC01 | Security | 4769, 4624, 4625 | SC2 (gồm 2A/2B/2C + 2D sweep nhiều SPN); nhiễu giao ca |
-| `dc01_directory_service_1644.evtx` | DC01 | Directory Service | 1644 | SC1-1B (ADSI low-and-slow) + SC1-1C (ADSI burst tần suất cao) |
+| `dc01_directory_service_1644.evtx` | DC01 | Directory Service | 1644 | SC1-1B (ADSI low-and-slow) + SC1-1C (ADSI burst tần suất cao); 1A (setspn) cũng sinh 1644 |
 | `dc01_sysmon.evtx` | DC01 | Sysmon/Operational | 1 | đối chiếu |
 | `srv02_application_33205_15457.evtx` | SRV02 | Application | 33205, 15457 | SC3 (audit/xp_cmdshell) |
 | `srv02_security_5140_5145.evtx` | SRV02 | Security | 5140, 5145 | nhiễu nền: truy cập SMB `BenhAn$` (không luật nào dùng) |
@@ -18,8 +18,9 @@ Xuất thiếu bất kỳ tệp nào dưới đây sẽ làm kịch bản tươn
 | `ws01_security.evtx` | WS01 | Security | 4624/4625 | đăng nhập máy trạm |
 | `ws01_sysmon_setspn.evtx` | WS01 | Sysmon/Operational | 1 | SC1-1A (setspn/SharpHound) |
 | `ws01_powershell_4104.evtx` | WS01 | PowerShell/Operational | 4104 | lớp endpoint bổ trợ SC1/SC2 (EP-PS-4104) |
+| `srv02_application_variant_audit_first.evtx` | SRV02 | Application | 33205, 15457 | biến thể SC3 tắt audit trước (guide §7.3, chỉ lần thu đánh giá) |
 
-## 2. Ẩn danh hóa
+## 2. Khử nhận dạng
 Dữ liệu bệnh nhân là giả lập, bản phát hành công khai được che PII bằng `01_clinic_lab_and_noise/log_anonymizer/` (xem README ở thư mục đó. 2 cách: ES ingest pipeline khi nạp, script `.py` khi xuất file văn bản/chia sẻ).
 
 ## 3. Ground truth (gán nhãn thời gian)

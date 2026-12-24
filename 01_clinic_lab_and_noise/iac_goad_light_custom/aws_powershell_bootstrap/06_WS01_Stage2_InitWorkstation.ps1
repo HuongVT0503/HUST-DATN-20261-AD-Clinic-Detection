@@ -53,7 +53,7 @@ if (-not (Get-Service Sysmon64 -ErrorAction SilentlyContinue)) {
 $SBL = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging"
 New-Item -Path $SBL -Force | Out-Null
 New-ItemProperty -Path $SBL -Name "EnableScriptBlockLogging" -Value 1 -PropertyType DWord -Force | Out-Null
-wevtutil sl Microsoft-Windows-PowerShell/Operational /ms:268435456   # noi kenh len 256MB de du cho dot soak + tan cong
+wevtutil sl Microsoft-Windows-PowerShell/Operational /ms:268435456   # nới kênh lên 256MB để đủ cho đợt soak + tấn công
 Write-Host "[+] Da bat PowerShell Script Block Logging (4104) tren WS01." -ForegroundColor Green
 
 Write-Host "[+] [WS01 - Stage 2] Hoàn tất. Giờ có thể chạy bộ sinh nhiễu trong business_noise_generators\." -ForegroundColor Green

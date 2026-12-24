@@ -135,7 +135,7 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\iac_goad_light
 .\04_SRV02_Stage2_SetupHIS_SQL_SMB.ps1                            # SMB + SQL Express + Audit + Sysmon
 ```
 
-### 4.3. Kiểm tra bắt buộc trên SRV02
+### 4.1. Kiểm tra bắt buộc trên SRV02
 ```powershell
 # (a) Default instance trên 1433: Inst phải = NULL. Ra SQLEXPRESS / lỗi "Could not open a connection [2]"
 #     -> SPN sai cổng: gỡ SQLEXPRESS rồi cài lại bằng file .ini (gói choco chỉ nhận /ConfigurationFile:, xem script 04)
@@ -203,15 +203,15 @@ Driver tất định nén ca sáng/chiều/đêm + 2 tuần + sự cố vào 1 �
 cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise_generators
 .\Invoke-ClinicNoiseSoak.ps1
 ```
-- Trên WS01 driver chạy phần đồng bộ HIS bằng `Start-Process -Credential CLINIC\SVC_HIS_Sync`; output ghi ở `C:\Users\Public\his_sync_*.log`. Log rỗng hoặc báo lỗi đăng nhập -> kiểm tra mật khẩu `SVC_HIS_Sync` và kiểm tra §4.3(f).
+- Trên WS01 driver chạy phần đồng bộ HIS bằng `Start-Process -Credential CLINIC\SVC_HIS_Sync`; output ghi ở `C:\Users\Public\his_sync_*.log`. Log rỗng hoặc báo lỗi đăng nhập -> kiểm tra mật khẩu `SVC_HIS_Sync` và kiểm tra §4.1(f).
 - Trên WS01 driver cũng chạy phần monitoring health-check bằng `Start-Process -Credential CLINIC\SVC_Monitoring` (xin vé cho 2 SQL instance mỗi chu kỳ); output ở `C:\Users\Public\sql_monitoring_healthcheck.log`. Đây là **nền hợp lệ đa-SPN** cho SC2-V3: nhờ có 1 client hợp lệ xin vé 2 SPN, ngưỡng `auto` của SC2-V3 ra 3 có căn cứ và FP là mẫu âm thật. Không ghi ground truth. `-SkipMonitoring` nếu chưa tạo `SVC_Monitoring`.
 - Kiểm tra ngay sau khi soak xong, trước khi tấn công: SRV02 phải có 33205 SELECT của HIS (§8.4). Bằng 0 -> truy vấn HIS lỗi, xem `his_sync_*.log`; thiếu phần này thì baseline của SC3 sai.
 - Kiểm phần reset mật khẩu: cuối `C:\Users\Public\it_admin_activity.log` phải ghi `Reset thanh cong 2/2`, và trên DC01 lệnh `(Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4724}).Count` phải từ 2 trở lên. 4724 là log nền, thiếu thì không ảnh hưởng số TP/FP.
-- **Thứ tự bắt buộc:** soak xong trên cả WS01 lẫn SRV02 → §6.5 → §7. Ngưỡng V3 chỉ tính trên sự kiện trước mốc `BASELINE,MARK` ghi ở §6.5, nên ghi mốc khi SRV02 chưa soak xong sẽ làm sai baseline SC3.
+- **Thứ tự bắt buộc:** soak xong trên cả WS01 lẫn SRV02 → §6.1 → §7. Ngưỡng V3 chỉ tính trên sự kiện trước mốc `BASELINE,MARK` ghi ở §6.1, nên ghi mốc khi SRV02 chưa soak xong sẽ làm sai baseline SC3.
 - Đổi bộ nhiễu: thêm `-Seed <số>`. Hai lần chạy phải chọn 2 seed cách xa nhau (ví dụ `20225135` và `20260002`), vì phần giao ca dùng `seed + số tuần` nên 2 seed liền nhau sẽ trùng một phần nhiễu.
 - `-SkipITAdmin` nếu tài khoản chưa có quyền reset mật khẩu; `-SkipBackup` nếu chưa tạo `C:\SQLBackup`.
 - Muốn nhiễu chạy nền liên tục thay cho driver: `.\Register-ClinicNoiseScheduledTasks.ps1` trên WS01 (3 task: giao ca dưới SYSTEM, sync dưới `SVC_HIS_Sync`, monitoring dưới `SVC_Monitoring`; cả `SVC_HIS_Sync` và `SVC_Monitoring` cần quyền *Log on as a batch job* trên WS01).
-### 6.5 Mốc kết thúc baseline và cụm báo cáo (WS01; sau §6, trước §7)
+### 6.1 Mốc kết thúc baseline và cụm báo cáo (WS01; sau §6, trước §7)
 Chạy trên **WS01** bằng `CLINIC\Administrator`, sau khi §6 đã xong trên cả hai máy và §8.4 đã đạt:
 ```powershell
 cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise_generators
@@ -229,7 +229,7 @@ Get-Content C:\ground_truth.csv                   # phải có 1 dòng ...,BASEL
 ### 7.0 Mở phiên của tài khoản đã chiếm (WS01)
 SC1 và SC2 chạy bằng user thường `BS_BacSi001`, không chạy bằng Administrator (Administrator cũng là danh tính của nhiễu IT admin). Trong PowerShell Administrator:
 ```powershell
-# §6.5 đã tạo file và ghi mốc BASELINE,MARK, nên chỉ tạo khi chưa có, không ghi đè:
+# §6.1 đã tạo file và ghi mốc BASELINE,MARK, nên chỉ tạo khi chưa có, không ghi đè:
 if (-not (Test-Path C:\ground_truth.csv)) { "timestamp,scenario,phase" | Set-Content C:\ground_truth.csv -Encoding UTF8 }
 icacls C:\ground_truth.csv /grant "CLINIC\Domain Users:(M)"
 runas /user:CLINIC\BS_BacSi001 "powershell -NoExit -ExecutionPolicy Bypass"   # mật khẩu: xem Import-ClinicADUsers.ps1
@@ -250,7 +250,8 @@ cd ...\scenario_02_kerberoast_opsec
 .\attack_rc4_downgrade_0x17.ps1      # 2A - .NET native, nhằm SVC_LIS_Lab (legacy chỉ RC4) → vé 0x17, V1 bắt
 Start-Sleep 660                      # tách 2B khỏi 2A > 10 phút để hai pha không chung cửa sổ của SC2-V3
 .\evasion_aes256_opsec_0x12.ps1      # 2B - .NET native
-.\variant_lowslow_single_ticket_0x12.ps1   # 2C (chỉ lần thu đánh giá): tự chờ 60 giây, xóa cache vé, xin đúng 1 vé
+Start-Sleep 60                       # tách 2C khỏi 2B (chỉ lần thu đánh giá). Chờ ở đây vì 4104 ghi lúc script khởi chạy
+.\variant_lowslow_single_ticket_0x12.ps1   # 2C: xóa cache vé, xin đúng 1 vé
 Start-Sleep 660                      # tách 2D khỏi pha trước > 10 phút: V3-SC2 gom theo cửa sổ 10 phút/1 client (TargetUserName).
                                      # Nếu chung cửa sổ, value_count sẽ trộn SPN của nhiều pha -> không tách được pha nào kích ngưỡng.
 .\attack_kerberoast_sweep_multi_spn.ps1 -Spns 'HTTP/pacs.clinic.local','MSSQLSvc/srv02.clinic.local:1433','MSSQLSvc/srv02.clinic.local:1434','MSSQLSvc/backup.clinic.local:1433'     # 2D - quét 4 SPN RC4+AES (PACS, HIS_Database, HIS_Report, Backup), né V1 (vé 0x12). Không gồm SVC_LIS_Lab (xem README scenario_02). Truyền tay -Spns để không quét LDAP (tránh 1644 lạc thành FP giả của SC1).
@@ -344,7 +345,7 @@ sqlcmd -S localhost -E -C -Q "ALTER SERVER ROLE sysadmin DROP MEMBER [CLINIC\SVC
 sqlcmd -S localhost -E -C -Q "EXEC sp_configure 'show advanced options',1; RECONFIGURE; EXEC sp_configure 'xp_cmdshell',0; RECONFIGURE; EXEC sp_configure 'show advanced options',0; RECONFIGURE;"
 sqlcmd -S localhost -E -C -i .\Init_HIS_EMR_Schema.sql            # nạp lại 150 bệnh án (CREATE USER có IF NOT EXISTS nên chạy lại không lỗi)
 sqlcmd -S localhost -E -C -i .\Configure_SQL_Server_Audit_33205.sql
-# -> chạy lại khối kiểm tra §4.3 (c) và (d): 3 audit = 1, đủ 150 bệnh án
+# -> chạy lại khối kiểm tra §4.1 (c) và (d): 3 audit = 1, đủ 150 bệnh án
 
 # DC01: mở khóa và trả mật khẩu các tài khoản mà bộ nhiễu đã khóa/reset
 Search-ADAccount -LockedOut | Unlock-ADAccount
@@ -401,7 +402,7 @@ $ev | ForEach-Object {
 } | Where-Object { $_.Service -like 'SVC_HIS_Database*' } | Format-Table -AutoSize
 ```
 Kết quả mong đợi: dòng `User = SVC_HIS_Sync@CLINIC.LOCAL`, `Enc = 0x12`, `Ip = ::ffff:172.31.10.30`.
-> Rỗng -> HIS client chưa nối được bằng Windows auth qua mạng: kiểm tra §4.3(f), log `C:\Users\Public\his_sync_*.log` trên WS01, và chắc chắn đồng bộ HIS chạy ở WS01 (không phải SRV02). Thiếu 4769 hợp lệ này thì SC2 không có traffic để đo FP của whitelist.
+> Rỗng -> HIS client chưa nối được bằng Windows auth qua mạng: kiểm tra §4.1(f), log `C:\Users\Public\his_sync_*.log` trên WS01, và chắc chắn đồng bộ HIS chạy ở WS01 (không phải SRV02). Thiếu 4769 hợp lệ này thì SC2 không có traffic để đo FP của whitelist.
 
 ### 8.3. Kiểm tra SC2-2C và SC1-1B có để lại log không (DC01, trước khi Stop máy)
 ```powershell

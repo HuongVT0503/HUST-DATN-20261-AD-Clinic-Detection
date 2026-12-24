@@ -17,7 +17,21 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $Inv = [Globalization.CultureInfo]::InvariantCulture
-$lines = @(Get-Content -Path $Path)
+# Đọc theo byte rồi tự nhận encoding, giống convert_sqlcmd_gt_log.py. Out-File/Tee-Object -Append của PowerShell 5.1
+# vào file 0 byte ra UTF-16LE không BOM, Get-Content trần sẽ đọc thành ký tự xen \x00 và regex không khớp.
+$raw = [IO.File]::ReadAllBytes($Path)
+if ($raw.Length -ge 3 -and $raw[0] -eq 0xEF -and $raw[1] -eq 0xBB -and $raw[2] -eq 0xBF) { $text = [Text.Encoding]::UTF8.GetString($raw, 3, $raw.Length - 3) }
+elseif ($raw.Length -ge 2 -and $raw[0] -eq 0xFF -and $raw[1] -eq 0xFE) { $text = [Text.Encoding]::Unicode.GetString($raw, 2, $raw.Length - 2) }
+elseif ($raw.Length -ge 2 -and $raw[0] -eq 0xFE -and $raw[1] -eq 0xFF) { $text = [Text.Encoding]::BigEndianUnicode.GetString($raw, 2, $raw.Length - 2) }
+else {
+    $n = [Math]::Min($raw.Length, 4000); $nulOdd = 0; $nulEven = 0
+    for ($k = 0; $k -lt $n; $k++) { if ($raw[$k] -eq 0) { if ($k % 2) { $nulOdd++ } else { $nulEven++ } } }
+    if (($nulOdd + $nulEven) -gt $n / 4) {
+        $enc = if ($nulOdd -ge $nulEven) { [Text.Encoding]::Unicode } else { [Text.Encoding]::BigEndianUnicode }
+        $text = $enc.GetString($raw)
+    } else { $text = [Text.Encoding]::UTF8.GetString($raw) }
+}
+$lines = @($text -split "`r?`n")
 $marks = @()
 $baselineMarks = @()
 

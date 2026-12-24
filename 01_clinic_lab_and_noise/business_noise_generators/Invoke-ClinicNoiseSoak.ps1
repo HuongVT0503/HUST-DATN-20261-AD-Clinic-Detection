@@ -37,9 +37,9 @@ if ($machine -eq "WS01") {
         }
     }
 
-    # 2. Dong bo HIS duoi danh tinh CLINIC\SVC_HIS_Sync (4769 mang TargetUserName = SVC_HIS_Sync@CLINIC.LOCAL)
+    # 2. Đồng bộ HIS dưới danh tính CLINIC\SVC_HIS_Sync (4769 mang TargetUserName = SVC_HIS_Sync@CLINIC.LOCAL)
     #    Start-Process -Credential = đăng nhập interactive; Domain Users mặc định được log on locally ở máy trạm
-    #    -WorkingDirectory: thu muc repo (SVC_HIS_Sync doc duoc), tranh loi "The directory name is invalid"
+    #    -WorkingDirectory: thư mục repo (SVC_HIS_Sync đọc được), tránh lỗi "The directory name is invalid"
     #    Output ghi ra C:\Users\Public để kiểm tra sau (cửa sổ ẩn, không thấy lỗi trên màn hình)
     $syncScript = Join-Path $root "Invoke-HISXmlSync_QD130_QD4750.ps1"
     $secPass = ConvertTo-SecureString "Password123!" -AsPlainText -Force
@@ -65,7 +65,7 @@ if ($machine -eq "WS01") {
     }
 
     # 2b. SVC_HIS_Report tra cứu lẻ, nhịp thường (thuộc baseline SC3). Cụm báo cáo chạy riêng sau soak bằng
-    #     Invoke-ReportBurstCluster.ps1 (guide 6.5). Không ghi ground truth.
+    #     Invoke-ReportBurstCluster.ps1 (guide 6.1). Không ghi ground truth.
     if (-not $SkipReport) {
         $reportScript = Join-Path $root "Invoke-HISReportLookup_33205.ps1"
         $secPassR = ConvertTo-SecureString "Password123!" -AsPlainText -Force
@@ -78,7 +78,7 @@ if ($machine -eq "WS01") {
                 -ArgumentList $argListR -RedirectStandardOutput $rLog -ErrorAction Stop
             Write-Host "    Xong. Log: $rLog" -ForegroundColor Gray
             Write-Host "    [!] Khi soak xong tren ca WS01 va SRV02, chay tiep:" -ForegroundColor Yellow
-            Write-Host "        Invoke-ReportBurstCluster.ps1   (ghi moc baseline + cum bao cao, guide 6.5)" -ForegroundColor Yellow
+            Write-Host "        Invoke-ReportBurstCluster.ps1   (ghi moc baseline + cum bao cao, guide 6.1)" -ForegroundColor Yellow
         } catch {
             Write-Warning "Khong chay duoc duoi SVC_HIS_Report: $($_.Exception.Message)"
             Write-Warning "Can: SVC_HIS_Report co quyen log on + login SQL (Init_HIS_EMR_Schema muc 1c/4c). Hoac bo qua: -SkipReport."

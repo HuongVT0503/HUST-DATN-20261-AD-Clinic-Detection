@@ -1,6 +1,6 @@
 # Precision, Recall, đơn vị đếm ở mức cảnh báo (Alert-Level Granularity)
 
-> Chốt cách định nghĩa và đếm TP/FP/FN xuyên suốt 4 phiên bản luật, giải thích vì sao đếm ở mức cảnh báo chứ không phải mức log thô. Các con số minh họa cụ thể: xem bảng ở Base_Rate_Fallacy_Axelsson1999.md (không chép lại số ở đây).
+> Chốt cách định nghĩa và đếm TP/FP/FN xuyên suốt 4 phiên bản luật, giải thích vì sao đếm ở mức cảnh báo chứ không phải mức log thô. Các con số minh họa cụ thể: xem bảng ở Base_Rate_Fallacy_Axelsson2000.md (không chép lại số ở đây).
 
 ## 1. Hai mức đếm: event-level và alert-level
 
@@ -24,6 +24,9 @@ Công thức:
     Giảm FP so với V2 (%) = (FP_V2 - FP_Vi) / FP_V2 * 100
 
 Không lấy số kịch bản làm TP trong Precision: tử số đếm kịch bản còn mẫu số đếm cảnh báo là trộn 2 đơn vị.
+
+Bổ sung khi chấm: trục X của biểu đồ là `phase_recall_lt_rate` (tỷ lệ pha lẩn tránh bắt được) thay cho DR mức kịch bản, và có thêm
+số event-level (`precision_event`) cho V1/V2/V4. Quy ước chi tiết, cách gom có dùng nhãn và giới hạn: `docs/METHODOLOGY.md` mục 1, 2, 8.
 
 TN được định nghĩa cho đủ 4 ô của ma trận nhầm lẫn, nhưng không đưa vào công thức Precision/Detection Rate. Lý do nằm ở nghịch lý Base-Rate (xem file Base_Rate_Fallacy): TN trong SOC là con số khổng lồ, nếu đưa vào các độ đo như Accuracy sẽ làm sai lệch hoàn toàn bức tranh, nên vận hành SOC chỉ dùng TP, FP, FN.
 
