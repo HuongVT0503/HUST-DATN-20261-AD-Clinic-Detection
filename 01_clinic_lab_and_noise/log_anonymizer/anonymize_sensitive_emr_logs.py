@@ -53,7 +53,7 @@ def pseudonymize(raw: str, prefix: str) -> str:
     return f"<{prefix}_ANON_{digest.upper()}>"
 
 
-def anonymize(content: str) -> str:
+def pseudonymize_content(content: str) -> str:
     content = REGEX_CCCD.sub(lambda m: pseudonymize(m.group(1), "CCCD"), content)
     content = REGEX_BHYT.sub(lambda m: pseudonymize(m.group(1), "BHYT"), content)
     content = REGEX_PATIENT_NAME.sub(lambda m: pseudonymize(m.group(0), "PATIENT"), content)
@@ -69,17 +69,17 @@ def main():
 
     if args.input and args.output:
         Path(args.output).write_text(
-            anonymize(Path(args.input).read_text(encoding="utf-8", errors="ignore")),
+            pseudonymize_content(Path(args.input).read_text(encoding="utf-8", errors="ignore")),
             encoding="utf-8",
         )
-        print(f"[+] Da an danh hoa -> {args.output}")
+        print(f"[+] Da gia danh hoa (pseudonymize) -> {args.output}")
     elif args.input or args.output:
         sys.exit("[!] Can ca -i va -o.")
     else:
         sample = ("statement=SELECT SoCCCD='001204100001', MaTheBHYT='DN4010120000001', "
                   "HoTen=N'Nguyễn Văn An (1)', ChanDoanICD10=N'I10 Tang huyet ap vo can' FROM dbo.HoSoBenhAn;")
         print("[*] Goc:   ", sample)
-        print("[*] An danh:", anonymize(sample))
+        print("[*] Gia danh hoa:", pseudonymize_content(sample))
 
 
 if __name__ == "__main__":

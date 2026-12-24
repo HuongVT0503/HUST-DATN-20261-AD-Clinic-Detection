@@ -7,8 +7,9 @@
     2. Reset mật khẩu cho nhân viên quên mật khẩu (-> Event 4724 trên DC).
 .DESCRIPTION
     1644 nhạy cảm từ IT_Admin KHỚP selection_sensitive của SC1-V4 nhưng KHÔNG khớp whitelist (chỉ neo
-    SVC_HIS_Sync + IP máy trạm HIS) -> FP CÓ CHỦ ĐÍCH (UC02): whitelist neo danh tính không nuốt mọi hoạt
-    động quản trị. Đánh đổi Precision-Recall có chủ đích. Lý lẽ đầy đủ: docs/METHODOLOGY.md §6, bảng ký hiệu README.
+    SVC_HIS_Sync + IP máy trạm HIS) -> FP CÓ CHỦ ĐÍCH: whitelist neo danh tính không nuốt mọi hoạt
+    động quản trị. Đánh đổi Precision-Recall có chủ đích (use-case tinh chỉnh whitelist - xem bảng ký hiệu
+    README). Lý lẽ đầy đủ: docs/METHODOLOGY.md §6.
 .NOTES
     Tham số tự quyết (tác giả chọn): số lần truy vấn, số lần reset, tài khoản IT.
     YÊU CẦU: chạy dưới 1 tài khoản có quyền reset mật khẩu (GRP_IT_Admin hoặc CLINIC\Administrator).

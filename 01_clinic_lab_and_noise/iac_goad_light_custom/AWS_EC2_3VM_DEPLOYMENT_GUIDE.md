@@ -198,10 +198,23 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise
 - Trên WS01 driver chạy phần đồng bộ HIS bằng `Start-Process -Credential CLINIC\SVC_HIS_Sync`; output ghi ở `C:\Users\Public\his_sync_*.log`. Log rỗng hoặc báo lỗi đăng nhập -> kiểm tra mật khẩu `SVC_HIS_Sync` và kiểm tra §4.3(f).
 - Trên WS01 driver cũng chạy phần monitoring health-check bằng `Start-Process -Credential CLINIC\SVC_Monitoring` (xin vé cho 2 SQL instance mỗi chu kỳ); output ở `C:\Users\Public\sql_monitoring_healthcheck.log`. Đây là **nền hợp lệ đa-SPN** cho SC2-V3: nhờ có 1 client hợp lệ xin vé 2 SPN, ngưỡng `auto` của SC2-V3 ra 3 có căn cứ và FP là mẫu âm thật. Không ghi ground truth. `-SkipMonitoring` nếu chưa tạo `SVC_Monitoring`.
 - Kiểm tra ngay sau khi soak xong, trước khi tấn công: SRV02 phải có 33205 SELECT của HIS (§8.4). Bằng 0 -> truy vấn HIS lỗi, xem `his_sync_*.log`; thiếu phần này thì baseline của SC3 sai.
-- **BẮT BUỘC — thứ tự: soak XONG trên CẢ WS01 LẪN SRV02 rồi mới bắt đầu BẤT KỲ pha tấn công nào ở §7.** Lý do: bước gán nhãn lấy mốc `t0 = thời điểm tấn công SỚM NHẤT trên HỢP toàn bộ ground truth (WS01 + SRV02)`, và chỉ sự kiện TRƯỚC `t0` mới được tính là baseline (nền) để `--threshold auto` tính ngưỡng V3. Nếu lỡ chạy tấn công SC1/SC2 trên WS01 rồi mới soak SRV02, toàn bộ nền 33205/backup của SRV02 sẽ nằm SAU `t0` → bị loại khỏi baseline → ngưỡng SC3-V3 và số FP nền của SRV02 sai. Không xen kẽ soak và tấn công giữa hai máy.
+- **BẮT BUỘC — thứ tự: soak XONG trên CẢ WS01 LẪN SRV02, rồi chạy §6.5 (mốc baseline + cụm báo cáo), rồi mới bắt đầu BẤT KỲ pha tấn công nào ở §7.** Lý do: bước gán nhãn lấy baseline là **sự kiện TRƯỚC mốc `BASELINE,MARK`** (do §6.5 ghi), chỉ phần này mới dùng cho `--threshold auto` tính ngưỡng V3. Mốc này phải nằm SAU toàn bộ nhiễu nền của CẢ hai máy; nếu lỡ chạy tấn công hoặc ghi mốc trước khi soak SRV02 xong, nền 33205/backup của SRV02 sẽ nằm SAU mốc → bị loại khỏi baseline → ngưỡng SC3-V3 và số FP nền sai. Không xen kẽ soak và tấn công giữa hai máy. Thiếu mốc thì `label_alerts_from_ground_truth.py` sẽ DỪNG báo lỗi (không tự quay về cách cũ).
 - Đổi bộ nhiễu: thêm `-Seed <số>`. Hai lần chạy phải chọn 2 seed cách xa nhau (ví dụ `20225135` và `20260002`), vì phần giao ca dùng `seed + số tuần` nên 2 seed liền nhau sẽ trùng một phần nhiễu.
 - `-SkipITAdmin` nếu tài khoản chưa có quyền reset mật khẩu; `-SkipBackup` nếu chưa tạo `C:\SQLBackup`.
 - Muốn nhiễu chạy nền liên tục thay cho driver: `.\Register-ClinicNoiseScheduledTasks.ps1` trên WS01 (3 task: giao ca dưới SYSTEM, sync dưới `SVC_HIS_Sync`, monitoring dưới `SVC_Monitoring`; cả `SVC_HIS_Sync` và `SVC_Monitoring` cần quyền *Log on as a batch job* trên WS01).
+- **Cụm báo cáo (burst) KHÔNG còn chạy trong soak.** `Invoke-ClinicNoiseSoak.ps1` chỉ chạy nhịp thường của `SVC_HIS_Report` (vào baseline). Cụm báo cáo được tách ra §6.5 (chạy SAU mốc baseline) — xem lý do ở §6.5.
+
+### 6.5 Mốc kết thúc baseline + cụm báo cáo (WS01; chạy SAU §6, TRƯỚC §7)
+Chạy trên **WS01** bằng `CLINIC\Administrator`, chỉ SAU khi §6 đã xong trên **cả WS01 lẫn SRV02** (đã kiểm §8.4), và TRƯỚC khi mở phiên tấn công §7.0:
+```powershell
+cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise_generators
+.\Invoke-ReportBurstCluster.ps1        # ghi mốc BASELINE,MARK -> chờ >1 phút -> cụm báo cáo (40 tra cứu lẻ) -> chờ >1 phút
+```
+- Script ghi dòng `<thời điểm>,BASELINE,MARK` vào `C:\ground_truth.csv`, chờ, rồi chạy **cụm** tra cứu lẻ hợp lệ của `SVC_HIS_Report` (`Start-Process -Credential CLINIC\SVC_HIS_Report`), rồi chờ tiếp.
+- **Vì sao tách khỏi soak:** ngưỡng V3 `auto` chỉ tính trên sự kiện TRƯỚC mốc. Nếu cụm nằm trong soak (trước mốc), N = max baseline + 1 sẽ tự cao hơn cụm → SC3-V3 **không bao giờ** báo FP ở cụm. Đặt cụm SAU mốc thì: nếu cụm vượt N → SC3-V3 báo FP (V4 miễn trừ theo danh tính → precision cao hơn); nếu không vượt → SC3-V3 vẫn 0 FP, ghi đúng như vậy.
+- **Cỡ cụm chốt trước khi chạy** (`-BurstLookups`, mặc định 40), KHÔNG chỉnh sau khi xem kết quả. `-WaitSeconds` mặc định 75 (>1 phút mỗi đầu).
+- **seed_2 (đánh giá):** phải truyền `-Seed 20260002` cho `Invoke-ReportBurstCluster.ps1` (mặc định là seed_1 `20225135`), để cụm báo cáo của lần đánh giá khác lần hiệu chỉnh — nhất quán với `-Seed` của `Invoke-ClinicNoiseSoak.ps1`: `.\Invoke-ReportBurstCluster.ps1 -Seed 20260002`.
+- `SVC_HIS_Report` cần quyền *Log on* + login SQL (Init_HIS_EMR_Schema mục 1c/4c), như `-SkipReport` ở §6.
 
 ---
 
@@ -220,7 +233,7 @@ Chạy §7.1 và §7.2 trong cửa sổ mới (gõ `whoami` phải ra `clinic\bs
 cd ...\scenario_01_adsi_slow_recon
 .\sharphound_setspn_default.ps1      # 1A (V1 bắt) - Sysmon 1 trên WS01
 .\evasion_adsi_low_and_slow_spn.ps1  # 1B (V1 bỏ lọt; V3 bỏ lọt vì low-and-slow) - 1644 trên DC01
-Start-Sleep 660                      # tách 1C khỏi 1B > cửa sổ 1 phút của V3 (để burst 1C đứng riêng, không bị gộp vào baseline/1B)
+Start-Sleep 90                       # tách 1C khỏi 1B > cửa sổ 1 phút của V3 (90s đủ cho cửa sổ 1 phút; KHÔNG cần 11 phút như pha 2D/10-phút)
 .\burst_adsi_fast_spn_enum.ps1       # 1C (V1 bỏ lọt; V3 BẮT theo tần suất) - cụm 1644 dày < 1 phút trên DC01
 ```
 ### 7.2 Kịch bản 2 (WS01)
@@ -262,7 +275,10 @@ Start-Sleep 15
 cd ...\scenario_03_his_db_tampering
 sqlcmd -S SRV02.clinic.local -E -C -i .\enable_xp_cmdshell_15457.sql       | Tee-Object C:\ground_truth_sql.log -Append
 Start-Sleep -Seconds 90   # tach cua so P4C khoi pha truoc (pad 5s + cua so 1 phut cua V3)
-sqlcmd -S SRV02.clinic.local -E -C -i .\variant_scripted_rowbyrow_exfil_P4C.sql | Tee-Object C:\ground_truth_sql.log -Append   # P4C (lan tranh): trich xuat LAP tung ho so - chay TRUOC abuse_svc de con du ho so
+# P4C chạy DƯỚI danh tính SVC_HIS_Report BỊ CHIẾM (dịch vụ báo cáo được SC3-V4 miễn trừ cho TRA CỨU LẺ). Mỗi câu là
+#   tra cứu lẻ (WHERE MaBenhAn='BA...') nên khớp ngoại lệ filter_lookup_single -> V4 MÙ; chỉ SC3-V3 (ngưỡng tần suất) bắt.
+#   MỞ PowerShell dưới SVC_HIS_Report trước rồi chạy dòng dưới TRONG phiên đó:  runas /user:CLINIC\SVC_HIS_Report powershell
+sqlcmd -S SRV02.clinic.local -E -C -i .\variant_scripted_rowbyrow_exfil_P4C.sql | Tee-Object C:\ground_truth_sql.log -Append   # P4C (lẩn tránh): trích xuất LẶP tung ho so DƯỚI SVC_HIS_Report - chay TRUOC abuse_svc de con du ho so
 Start-Sleep -Seconds 90   # tach P4C khoi P4 (abuse_svc) de cac nhan khong dinh nhau
 # KIEM: sau khi replay, dem trong Kibana so 33205 action_id=SL khop statement *MaBenhAn = 'BA* trong cua so P4C -> phai ~80. It hon nhieu nghia la vong WHILE chua sinh du event, khi do doi P4C sang 80 batch rieng (moi cau + GO).
 sqlcmd -S SRV02.clinic.local -E -C -i .\abuse_svc_his_read_delete_emr.sql  | Tee-Object C:\ground_truth_sql.log -Append
@@ -330,8 +346,16 @@ New-Item C:\evtx -ItemType Directory -Force | Out-Null
 wevtutil epl Security                              "C:\evtx\ws01_security.evtx"
 wevtutil epl Microsoft-Windows-Sysmon/Operational  "C:\evtx\ws01_sysmon_setspn.evtx"
 wevtutil epl Microsoft-Windows-PowerShell/Operational "C:\evtx\ws01_powershell_4104.evtx"   # lop 4104 (EP-PS) bo tro SC1/SC2
+
+# === DC01: XUAT BANG ANH XA SID -> SamAccountName (BAT BUOC, chay TRUOC khi Terminate DC01) ===
+# Event 4104 chi mang danh tinh o SID (header .evtx). Replay offline ngoai mien -> winlog.user.name TRONG -> filter
+# SVC_HIS_Sync/SVC_Monitoring cua EP-PS-4104 vo hieu. Da Terminate DC01 thi KHONG join mien lai duoc -> PHAI xuat
+# bang nay bay gio de enrich SID->ten luc replay (REPLAY_RUNBOOK muc 6.2, qua build_sid_enrich_pipeline.py).
+Get-ADUser -Filter * -Properties objectSid |
+  Select-Object @{N='SID';E={$_.SID.Value}}, SamAccountName |
+  Export-Csv "C:\evtx\sid_samaccountname_map.csv" -NoTypeInformation -Encoding UTF8
 ```
-Copy tất cả `.evtx` + 2 file ground truth về `04_evaluation_and_datasets/evtx_master_datasets/`.
+Copy tất cả `.evtx` + 2 file ground truth + `sid_samaccountname_map.csv` về `04_evaluation_and_datasets/evtx_master_datasets/` (bảng ánh xạ để cạnh, lúc replay copy vào `$SEED/` cho RUNBOOK 6.2).
 
 ### 8.1. Kiểm tra 1 lần: Event 1644 có trường danh tính không?
 ```powershell
@@ -383,7 +407,7 @@ Kỳ vọng: `SELECT -> SL`, `UPDATE -> UP`, `DELETE -> DL` (SL đã dùng ở S
 ---
 
 ## 9. Hủy hạ tầng
-Xác nhận đủ 9 `.evtx` (gồm `ws01_powershell_4104.evtx`) + 2 ground truth (`ground_truth.csv`, `ground_truth_sql.log`) đọc được. **LẦN THU ĐÁNH GIÁ (có biến thể SC3):** thêm tệp thứ 10 `srv02_application_variant_audit_first.evtx` + ground truth thứ 3 `ground_truth_variant.log` — PHẢI copy cả 2 cái này ra ngoài (và chạy `Test-GroundTruth.ps1 -Path C:\ground_truth_variant.log -Expected SC3-VAR-P2,SC3-VAR-AUDITOFF`) TRƯỚC khi Terminate, nếu không mất dữ liệu biến thể. Xong mới EC2 -> chọn 3 máy -> Instance state -> **Terminate**.
+Xác nhận đủ 9 `.evtx` (gồm `ws01_powershell_4104.evtx`) + 2 ground truth (`ground_truth.csv`, `ground_truth_sql.log`) + **`sid_samaccountname_map.csv`** (bắt buộc cho enrich 4104 lúc replay) đọc được. **LẦN THU ĐÁNH GIÁ (có biến thể SC3):** thêm tệp thứ 10 `srv02_application_variant_audit_first.evtx` + ground truth thứ 3 `ground_truth_variant.log` — PHẢI copy cả 2 cái này ra ngoài (và chạy `Test-GroundTruth.ps1 -Path C:\ground_truth_variant.log -Expected SC3-VAR-P2,SC3-VAR-AUDITOFF`) TRƯỚC khi Terminate, nếu không mất dữ liệu biến thể. Xong mới EC2 -> chọn 3 máy -> Instance state -> **Terminate**.
 
 ---
 

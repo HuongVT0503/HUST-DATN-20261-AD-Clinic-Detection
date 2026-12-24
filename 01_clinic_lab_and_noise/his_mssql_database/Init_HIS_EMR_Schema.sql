@@ -31,6 +31,14 @@ BEGIN
 END
 GO
 
+-- 1c. Windows Login cho SVC_HIS_Report (dịch vụ báo cáo/thống kê HIS). Chỉ ĐỌC, tra cứu LẺ từng hồ sơ hợp lệ
+--     (nguồn nhiễu tra cứu lẻ cho SC3-V4: ngoại lệ filter_lookup_single neo theo danh tính này + hình dạng tra cứu lẻ).
+IF NOT EXISTS (SELECT name FROM sys.server_principals WHERE name = N'CLINIC\SVC_HIS_Report')
+BEGIN
+    CREATE LOGIN [CLINIC\SVC_HIS_Report] FROM WINDOWS WITH DEFAULT_DATABASE = [HIS_ClinicDB];
+END
+GO
+
 USE [HIS_ClinicDB];
 GO
 
@@ -130,5 +138,12 @@ IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'CLINIC_SVC_H
 ALTER ROLE [db_datareader] ADD MEMBER [CLINIC_SVC_HIS_Sync];
 GO
 
-PRINT N'[+] Đã cấp quyền tối thiểu: SVC_HIS_Database (đọc/ghi, cấm xóa bệnh án đã ký), SVC_HIS_Sync (chỉ đọc).';
+-- 4c. SVC_HIS_Report (Windows login): chỉ đọc. Dịch vụ báo cáo tra cứu LẺ từng hồ sơ -> nguồn nhiễu hợp lệ cho SC3-V4
+--     (ngoại lệ filter_lookup_single). Đọc rộng của tài khoản này KHÔNG được miễn trừ (vẫn bị SC3-V4 bắt).
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'CLINIC_SVC_HIS_Report')
+    CREATE USER [CLINIC_SVC_HIS_Report] FOR LOGIN [CLINIC\SVC_HIS_Report];
+ALTER ROLE [db_datareader] ADD MEMBER [CLINIC_SVC_HIS_Report];
+GO
+
+PRINT N'[+] Đã cấp quyền tối thiểu: SVC_HIS_Database (đọc/ghi, cấm xóa bệnh án đã ký), SVC_HIS_Sync (chỉ đọc), SVC_HIS_Report (chỉ đọc, tra cứu lẻ).';
 GO

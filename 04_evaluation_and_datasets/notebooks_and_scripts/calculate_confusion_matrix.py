@@ -9,7 +9,8 @@ Tu cac file canh bao DA GAN NHAN (output cua label_alerts_from_ground_truth.py),
   - Muc canh bao (alert-level): TP, FP dem theo tung canh bao (sau gom 5min).  Precision = TP / (TP + FP).
   - Muc su kien (event-level): TP_events, FP_events = tong cot n_events; precision_event = TP_ev/(TP_ev+FP_ev).
       Bao SONG SONG de khong che bung no FP cua V2 (gom 5min nen nhieu HIS). Lap luan "FP V2 tang gap doi"
-      chi dung o event-level. V3 khong co n_events (da alert-level) -> event-level = alert-level cho V3.
+      chi dung o event-level. V3 la correlation (khong co n_events thuc) -> event-level = NaN, va hang to hop
+      lan V3 cung = NaN (KHONG ep V3 thanh 1 su kien roi cong tron don vi voi so su kien tho cua V4).
   - Muc kich ban : Detection Rate (DR) = so kich ban co >=1 canh bao TP / tong so kich ban.
       DR_T  = DR tinh rieng ban thuong        (pha SC1-1A, SC2-2A, SC3-P3)
       DR_LT = DR tinh rieng cac PHA LAN TRANH (vuot luat mac dinh V1; xem ghi chu BAN_LAN_TRANH ben duoi)
@@ -121,16 +122,17 @@ def main():
         tp_overlap_removed = 0
         # ĐO SONG SONG EVENT-LEVEL: tinh TRUOC khi khu trung, tren TOAN BO g (union). alert-level (tp/fp ben duoi)
         #   gom 5min CO THE CHE bung no FP cua V2 (nen HIS day su kien nhung gom lai con it canh bao). Muc su kien
-        #   la TONG VOLUME that su (analyst thay het su kien ca hai luat khop) nen KHONG khu trung. V3 khong co
-        #   n_events (da la correlation alert-level) -> moi dong tinh 1 su kien. "FP tang gap doi" chi dung o event-level.
-        if "n_events" in g.columns:
-            ne = pd.to_numeric(g["n_events"], errors="coerce").fillna(1)
-            tp_ev = int(ne[g["label"] == "TP"].sum())
-            fp_ev = int(ne[g["label"] == "FP"].sum())
+        #   la TONG VOLUME that su (analyst thay het su kien ca hai luat khop) nen KHONG khu trung.
+        # V3 la luat CORRELATION (alert-level san), KHONG co so su kien thuc (n_events): moi "canh bao" tom tat N su
+        #   kien nen KHONG the ep thanh 1 roi cong tron voi so su kien tho cua V4 (tron don vi -> vo nghia toan hoc,
+        #   trai nguyen tac Precision_Recall_Alert_Level_Granularity.md). -> alert-only version & to hop lan V3: event-level = NaN.
+        ne_raw = pd.to_numeric(g["n_events"], errors="coerce") if "n_events" in g.columns else None
+        if ne_raw is not None and not ne_raw.isna().any():
+            tp_ev = int(ne_raw[g["label"] == "TP"].sum())
+            fp_ev = int(ne_raw[g["label"] == "FP"].sum())
+            precision_event = tp_ev / (tp_ev + fp_ev) if (tp_ev + fp_ev) > 0 else float("nan")
         else:
-            tp_ev = int((g["label"] == "TP").sum())
-            fp_ev = int((g["label"] == "FP").sum())
-        precision_event = tp_ev / (tp_ev + fp_ev) if (tp_ev + fp_ev) > 0 else float("nan")
+            tp_ev = fp_ev = precision_event = float("nan")   # alert-only (V3) hoac to hop lan V3 -> khong dinh nghia
         if dedup_tp:
             g, tp_overlap_removed = dedup_tp_across_versions(g)   # dung CHUNG ham voi bang chi tiet theo kich ban
         tp = int((g["label"] == "TP").sum())

@@ -26,7 +26,7 @@
 
 Các phòng khám này có vấn đề bảo mật sau:
 * **Nhân sự CNTT quá ít:** Thường chỉ có 2–3 nhân viên IT kiêm nhiệm, làm việc theo giờ hành chính, không có đội ngũ trực giám sát an ninh mạng (SOC) 24/7.
-* **Không phát hiện tấn công lẩn tránh (Evasion):** Các bộ luật giám sát mặc định (Out-of-the-Box) thường chỉ phát hiện tấn công dựa trên các chữ ký công cụ tĩnh. Kẻ tấn công dễ lẩn tránh việc bị phát hiện bằng cách làm chậm tốc độ dò quét, hạ cấp/thay đổi thuật toán mã hóa khi tấn công, hoặc lạm dụng chính các công cụ quản trị hợp lệ để đọc/sửa/xóa bệnh án.
+* **Không phát hiện tấn công lẩn tránh (Evasion):** Các bộ luật giám sát mặc định (Out-of-the-Box) thường chỉ phát hiện tấn công dựa trên các chữ ký công cụ tĩnh. Kẻ tấn công dễ lẩn tránh việc bị phát hiện bằng cách làm chậm tốc độ dò quét, nhắm tài khoản dùng thuật toán mã hóa yếu (RC4), hoặc lạm dụng chính các công cụ quản trị hợp lệ để đọc/sửa/xóa bệnh án.
 * **Quá tải cảnh báo giả (Alert Fatigue):** Khi nhân sự IT nới lỏng điều kiện bắt của luật giám sát để phát hiện các hành vi lẩn tránh nói trên một cách thô sơ, hệ thống sẽ bắt nhầm các hoạt động nghiệp vụ y tế đặc thù (y bác sĩ đăng nhập đổi ca trên máy trạm dùng chung, phần mềm HIS tự động truy vấn CSDL và xuất tệp XML bảo hiểm y tế định kỳ...). Chính những nhân sự IT đó sẽ phải xử lí rất nhiều cảnh báo giả, làm giảm khả năng rà soát, có thể dẫn đến bỏ sót các cuộc tấn công thật sự.
 
 ### 2. Giải pháp của Đồ án
@@ -44,7 +44,7 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 +======================================================================================+
 |                                                                                      |
 |  [ Hạ tầng GOAD-Light tùy biến (3 nút) ]        [ Bộ script sinh nhiễu y tế (PowerShell) ]  |
-|  + DC01 : Quản lý 205 định danh nhân sự  <===>  + Giao ca (7h, 12h, 17h) -> ID 4624  |
+|  + DC01 : Quản lý 205 định danh nhân sự  <===>  + Giao ca (Sáng/Chiều/Đêm) -> ID 4624 |
 |  + SRV02: Máy chủ HIS (MSSQL + BenhAn$)         + Đồng bộ XML BHYT (QĐ 130/4750)     |
 |  + WS01 : Máy trạm phòng khám (Client)          + Bác sĩ tra cứu bệnh án lẻ (SMB/SQL)|
 |                                                                                      |
@@ -142,18 +142,20 @@ HUST-DATN-20261-AD-Clinic-Detection/
 - [x] tổng hợp văn bản căn cứ pháp lý (`Luật BVDLCN 91/2025/QH15`, `Nghị định 356/2025/NĐ-CP`, `Thông tư 13/2025/TT-BYT`, `QĐ 130 & 4750/QĐ-BYT`) vào thư mục `docs/legal_compliance_2025_2026/`.
 
 ### tạo danh mục 205 định danh y tế & lược đồ CSDL bệnh án (Phần 1A)
-- [x]  `clinic_200_staff_identities.csv` và  `Import-ClinicADUsers.ps1` (6 OU: BacSi, YTa, LeTan, IT_Admin, ServiceAccounts, ClinicComputers; 7 tài khoản dịch vụ gồm `SVC_HIS_Database`, `SVC_HIS_Sync`, `SVC_Monitoring`, `SVC_PACS_Imaging`, `SVC_LIS_Lab`, `SVC_HIS_Report`, `SVC_Backup_SQL`).
+- [x]  `Import-ClinicADUsers.ps1` sinh `clinic_200_staff_identities.csv` (6 OU: BacSi, YTa, LeTan, IT_Admin, ServiceAccounts, ClinicComputers; 7 tài khoản dịch vụ gồm `SVC_HIS_Database`, `SVC_HIS_Sync`, `SVC_Monitoring`, `SVC_PACS_Imaging`, `SVC_LIS_Lab`, `SVC_HIS_Report`, `SVC_Backup_SQL`). *CSV sinh cục bộ, nằm trong `.gitignore` — không commit.*
 - [x] `Init_HIS_EMR_Schema.sql` khởi tạo bảng hồ sơ bệnh án điện tử giả lập; `Configure_SQL_Server_Audit_33205.sql` để ghi vết các thao tác `SELECT`, `UPDATE`, `DELETE` vào Windows Application Log.
 
 ### tạo Bộ Script Sinh Nhiễu Nghiệp vụ Phòng khám (Phần 1B)
-- [x] `Invoke-DoctorShiftChange_4624_4625.ps1` mô phỏng y bác sĩ đăng nhập/đăng xuất vào giờ giao ca (7h, 12h, 17h) kèm tỷ lệ 5% gõ sai mật khẩu.
-- [x] `Invoke-HISXmlSync_QD130_QD4750.ps1` mô phỏng tài khoản dịch vụ truy vấn CSDL và trích xuất tệp XML BHYT 5 phút/lần qua SMB Share `\\SRV02\BenhAn$`.
+- [x] `Invoke-DoctorShiftChange_4624_4625.ps1` mô phỏng y bác sĩ đăng nhập/đăng xuất theo 3 ca giao ca (Sáng/Chiều/Đêm) kèm tỷ lệ 5% gõ sai mật khẩu.
+- [x] `Invoke-HISXmlSync_QD130_QD4750.ps1` mô phỏng tài khoản dịch vụ truy vấn CSDL (tra cứu lẻ liên tiếp cách nhau <2.5s + đồng bộ incremental cuối ngày) và trích xuất tệp XML BHYT qua SMB Share `\\SRV02\BenhAn$`.
+- [x] `Invoke-MonitoringHealthCheck_4769.ps1` (SVC_Monitoring), `Invoke-ITAdminActivity_1644_4724.ps1` (IT_Admin, FP có chủ đích cho SC1-V4), `Invoke-SRV02BackupNoise_33205.ps1` — nhiễu nền hợp lệ; điều phối bởi `Invoke-ClinicNoiseSoak.ps1`.
 - [x] `anonymize_sensitive_emr_logs.py` băm/giả danh hóa trường nhạy cảm trong file log/dataset dạng văn bản trước khi công khai. Thuộc **2 làn khử nhận dạng tách bạch** (đường nạp ELK vs script văn bản) — chi tiết và giới hạn: `docs/METHODOLOGY.md` §7, `REPLAY_RUNBOOK.md` §4.2.
 
 ### 3 kịch bản tấn công lẩn tránh & cấu hình Telemetry (Phần 2)
 - [x] Cấu hình `Enable-LDAP-1644-Diagnostics.reg` trên Domain Controller và `sysmon_clinic_config.xml` trên máy chủ HIS.
-- [x] Kịch bản 1 (Dò quét AD/SPN chậm qua ADSI) và Kịch bản 2 (Kerberoasting so sánh vé RC4 `0x17` từ tài khoản legacy chỉ-RC4 với OpSec AES256 `0x12`).
-- [x] Kịch bản 3 (Lạm dụng tài khoản dịch vụ HIS để đọc/xóa trái phép bảng bệnh án, bật `xp_cmdshell` sinh Event `15457` và tắt SQL Audit sinh Event `33205`).
+- [x] Kịch bản 1 (Dò quét AD/SPN qua ADSI): 1A (loud, V1 bắt), 1B (low-and-slow, dưới ngưỡng V3), **1C (burst ~80 truy vấn <1 phút, vượt ngưỡng V3)**.
+- [x] Kịch bản 2 (Kerberoasting): 2A (RC4 `0x17` tài khoản legacy chỉ-RC4), 2B (`0x12` AES tới SVC_HIS_Database), 2C (low-and-slow 1 vé), **2D (sweep nhiều SPN)**.
+- [x] Kịch bản 3 (Lạm dụng tài khoản dịch vụ HIS đọc/xóa trái phép bảng bệnh án, `xp_cmdshell` → Event `15457`, tắt SQL Audit → `33205`): gồm **P4C (trích xuất lặp ~80 hồ sơ, né V4 nhưng vượt ngưỡng SC3-V3)**.
 
 ### thiết lập SIEM Offline (WSL2 Docker) & viết bộ luật Sigma V1 – V4 (Phần 3A)
 - [x] Cấu hình `docker-compose.yml` cho Elastic Stack Single-node trên WSL2 với giới hạn bộ nhớ `ES_JAVA_OPTS="-Xms1536m -Xmx1536m"`  (laptop 8GB RAM.)
@@ -179,7 +181,10 @@ Quy trình thực nghiệm tách pha thu thập dữ liệu và pha phân tích:
    cd ~/HUST-DATN-20261-AD-Clinic-Detection
    python3 -m venv .venv && source .venv/bin/activate
    pip install pandas matplotlib
-   python3 04_evaluation_and_datasets/notebooks_and_scripts/plot_precision_recall_tradeoff.py
+   # Cần metrics_summary.csv từ pha phân tích (calculate_confusion_matrix.py) trước; trỏ --metrics tới đúng file:
+   python3 04_evaluation_and_datasets/notebooks_and_scripts/plot_precision_recall_tradeoff.py \
+     --metrics 04_evaluation_and_datasets/seed_1/metrics_summary.csv \
+     --outdir 04_evaluation_and_datasets/figures
    ```
 2. **Khi bật Elastic Stack (SIEM) trên WSL2 để nạp file `.evtx` và demo luật V1–V4:**
    ```bash
@@ -212,10 +217,8 @@ Bảng đối chiếu các ký hiệu/tham chiếu nội bộ của quyển đ�
 | Ký hiệu | Nghĩa |
 | --- | --- |
 | **PGNV** | Phiếu giao nhiệm vụ đồ án (bản mô tả yêu cầu đề tài). |
-| **UC01** | Use case: IT phòng khám rà soát cảnh báo đầu giờ sáng (Morning Review). |
-| **UC02** | Use case: xử lý/tinh chỉnh khi gặp cảnh báo CSDL bệnh án (gồm quy trình nhận diện FP hợp lệ rồi thêm danh tính vào whitelist). |
-| **UC03** | Use case: xử lý Kerberoast nhắm tài khoản dịch vụ. |
-| **UC04** | Use case: xử lý dò quét AD (recon). |
+| **UC01** | Use case 1: IT phòng khám rà soát & phân loại cảnh báo đầu giờ sáng (Morning Review). |
+| **UC02** | Use case 2: áp dụng bộ luật V4 cho một phòng khám mới, gồm quy trình nhận diện FP hợp lệ rồi bổ sung danh tính vào whitelist. |
 | **C3 §3.4** | Chương 3 mục 3.4 của quyển: định nghĩa "pha lẩn tránh" (vượt qua luật mặc định V1). |
 | **quyển §3.3** | Mục 3.3 quyển: nhiễu nền mô phỏng sự cố vận hành ngẫu nhiên. |
 | **quyển §6b / mục 6b** | Mục trong quyển khẳng định việc tách mốc role-change vs tắt-audit (biến thể SC3). |

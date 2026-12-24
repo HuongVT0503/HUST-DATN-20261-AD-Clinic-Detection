@@ -33,6 +33,7 @@ TRACKED = [
     f"{SIEM}/endpoint_powershell_4104",                 # lop EP-PS-4104 cung sinh canh bao -> doi giua 2 seed lam lech so
     f"{PY}/convert_sqlcmd_gt_log.py",                   # chuyen ground_truth_sql.log -> .csv (ten pha SC3-VAR-*): doi -> lech cham SC3
     f"{PY}/event_count_queries.csv",                    # truy van dem telemetry: doi -> bang so lieu mo ta khac nhau giua 2 seed
+    f"{PY}/build_sid_enrich_pipeline.py",               # tao pipeline enrich SID->ten cho 4104: doi -> danh tinh 4104 lech -> lech cham EP
 ]
 
 

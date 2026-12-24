@@ -172,8 +172,8 @@ cd 04_evaluation_and_datasets/notebooks_and_scripts
 export SEED=../seed_1               # đổi thành ../seed_2 khi chạy seed đánh giá (xem 6.5)
 # MỖI SEED có ground truth RIÊNG (mốc tấn công khác nhau) -> để trong $SEED/, KHÔNG dùng chung
 # ../evtx_master_datasets/ (nếu dùng chung, seed_2 sẽ bị chấm bằng mốc của seed_1 -> 0% TP / 100% FP).
-# ground_truth.csv (WS01) không header -> script tự nhận. ground_truth_sql.log (đầu ra sqlcmd,
-# encoding UTF-8/UTF-16 + BOM tùy Windows) -> convert bằng script, không sửa tay:
+# ground_truth.csv (WS01) CÓ header (timestamp,scenario,phase) -> label_alerts tự nhận (có fallback cho file cũ không header).
+# ground_truth_sql.log (đầu ra sqlcmd, encoding UTF-8/UTF-16, có/không BOM tùy Windows) -> convert bằng script, không sửa tay:
 python3 -I convert_sqlcmd_gt_log.py $SEED/ground_truth_sql.log $SEED/ground_truth_sql.csv
 GT="$SEED/ground_truth.csv $SEED/ground_truth_sql.csv"
 # --collapse-window: GOM event-level -> alert-level cho V1/V2/V4 (đồng nhất đơn vị đo với V3, và Precision
@@ -207,13 +207,25 @@ done; done
 #   nằm ở SID (Security.UserID) trong header .evtx. Nếu replay winlogbeat trên máy KHÔNG join miền clinic.local, SID
 #   miền không phân giải -> winlog.user.name TRỐNG -> filter SVC_HIS_Sync/SVC_Monitoring của EP-PS-4104 vô tác dụng
 #   (80 chu kỳ Invoke-HISXmlSync + health-check thành FP) và --collapse-group winlog.user.name không tách được người dùng.
-# Kiểm: tỉ lệ 4104 có winlog.user.name. Nếu > 0 nhiều -> phân giải OK; nếu ~0 -> PHẢI replay kênh PowerShell/Operational
-#   trên máy ĐÃ JOIN miền (hoặc thêm enrich SID->tên ở pipeline) rồi nạp lại, nếu không số EP vô nghĩa.
+# Kiểm: tỉ lệ 4104 có winlog.user.name. Nếu > 0 nhiều -> phân giải OK (đã replay trên máy join miền), sang bước chấm EP.
+#   Nếu ~0 (trường hợp thường gặp vì DC01 đã Terminate, không join miền lại được) -> enrich SID->tên bằng bảng ánh xạ
+#   sid_samaccountname_map.csv đã XUẤT TRƯỚC KHI Terminate (guide mục 8, từ Get-ADUser). KHÔNG cần replay lại.
 curl -s "localhost:9200/winlogbeat-clinic-replay-*/_search?size=0" -H 'Content-Type: application/json' -d '{
   "query": {"term": {"event.code": "4104"}},
   "aggs": {"co_ten": {"filter": {"exists": {"field": "winlog.user.name"}}}}}' \
   | python3 -I -c "import sys,json;r=json.load(sys.stdin);t=r['hits']['total']['value'];c=r['aggregations']['co_ten']['doc_count'];print(f'4104: {c}/{t} co winlog.user.name'); sys.exit(1 if t>0 and c==0 else 0)" \
-  || echo "[!] winlog.user.name TRONG tren 4104 -> SID chua phan giai. Dung lai, replay 4104 tren may join mien roi nap lai."
+  || {
+       echo "[*] winlog.user.name TRONG tren 4104 -> enrich SID->ten tu \$SEED/sid_samaccountname_map.csv"
+       python3 -I build_sid_enrich_pipeline.py "$SEED/sid_samaccountname_map.csv" \
+         | curl -s -X PUT "localhost:9200/_ingest/pipeline/clinic-sid-enrich" -H 'Content-Type: application/json' --data-binary @-
+       curl -s -X POST "localhost:9200/winlogbeat-clinic-replay-*/_update_by_query?pipeline=clinic-sid-enrich&conflicts=proceed&q=event.code:4104"; echo
+       # Kiểm lại: giờ winlog.user.name phải > 0 trên 4104 (service/admin/attacker đều có tên) -> filter EP-PS-4104 hoạt động.
+       curl -s "localhost:9200/winlogbeat-clinic-replay-*/_search?size=0" -H 'Content-Type: application/json' -d '{
+         "query": {"term": {"event.code": "4104"}},
+         "aggs": {"co_ten": {"filter": {"exists": {"field": "winlog.user.name"}}}}}' \
+         | python3 -I -c "import sys,json;r=json.load(sys.stdin);t=r['hits']['total']['value'];c=r['aggregations']['co_ten']['doc_count'];print(f'4104 sau enrich: {c}/{t} co winlog.user.name'); sys.exit(1 if t>0 and c==0 else 0)" \
+         || echo "[!] Van trong sau enrich -> kiem cot SID,SamAccountName trong map; SID trong map phải khớp winlog.user.identifier."
+     }
 # Lớp bổ trợ endpoint EP-PS-4104 (tệp thứ 13): bắt recon/kerberoast qua PowerShell ScriptBlock trên WS01
 # -> chấm với ground truth WS01 (SC1+SC2), KHÔNG --match-scenario vì lớp này phủ cả SC1 lẫn SC2.
 # File đặt tên KHÔNG có "_sc" nên không lọt vào ma trận V1-V4 ở 6.4; báo cáo riêng như lớp phụ trợ.
@@ -233,6 +245,8 @@ python3 -I calculate_confusion_matrix.py --labeled $SEED/ep_ps_4104_labeled.csv 
 
 ### 6.3. V3 (ngưỡng trượt trong script)
 Quy tắc chọn ngưỡng (áp cho cả SC1/SC2/SC3): **N = max baseline + 1** (nhỏ nhất mà nền KHÔNG sinh cảnh báo). `--threshold auto` tự tính N này ở **seed hiệu chỉnh (seed_1)**. Nếu N làm mất kịch bản (`phat_hien_kich_ban = '-'`) thì đó là kết quả thật, ghi nhận — không hạ N cho đẹp số.
+
+> **BẮT BUỘC — mốc kết thúc baseline (`BASELINE,MARK`):** baseline để tính N **chỉ lấy trên sự kiện TRƯỚC mốc** `BASELINE,MARK` trong ground truth (không còn cắt ở pha tấn công đầu tiên). Mốc này do `Invoke-ReportBurstCluster.ps1` ghi SAU khi soak xong và TRƯỚC cụm báo cáo + tấn công — thứ tự: **soak → mốc → chờ >1 phút → cụm báo cáo → chờ >1 phút → tấn công** (xem AWS guide §6/§7). Nhờ tách cụm báo cáo ra ngoài baseline: nếu cụm vượt N thì SC3-V3 báo FP thật (V4 miễn trừ theo danh tính → precision cao hơn); nếu không vượt thì SC3-V3 vẫn 0 FP — ghi đúng như vậy. **Thiếu mốc** → `label_alerts_from_ground_truth.py` **DỪNG và báo lỗi** (không âm thầm quay về cách cũ). **seed_2** (đánh giá) KHÔNG tính lại `auto`: truyền thẳng N của seed_1 (`--threshold <N>`). Cỡ cụm báo cáo phải **chốt trước khi chạy** (tham số `-BurstLookups`, mặc định 40), không chỉnh sau khi xem kết quả.
 ```bash
 # Bước 1 — khảo sát ngưỡng (chỉ in bảng baseline + N, không ghi file):
 python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/alerts_v3_sc1.csv \

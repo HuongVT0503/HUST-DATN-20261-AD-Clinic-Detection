@@ -33,6 +33,11 @@ Vi du:
       --ground-truth ground_truth.csv ground_truth_sql.csv --out v3_sc1_labeled.csv
 
   Chon nguong V3: them --sweep 1-30 (thay --threshold/--out khong dung) -> in baseline + bang N.
+
+LUU Y (V3 --threshold auto / --sweep): baseline chi tinh tren su kien TRUOC moc ket thuc baseline, la dong
+  (scenario=BASELINE, phase=MARK) trong ground truth do Invoke-ReportBurstCluster.ps1 ghi SAU soak va TRUOC
+  cum bao cao + tan cong. Cum bao cao (nhieu hop le dồn) chay SAU moc nen KHONG lot vao baseline: neu cum vuot
+  nguong thi V3 bao FP that, khong vuot thi V3 van 0 FP. Thieu moc -> script DUNG, khong tu quay ve first_attack_start.
 """
 import argparse
 import sys
@@ -46,7 +51,8 @@ def build_intervals(gt_files, pad="0s"):
         df = pd.read_csv(f)
         need = {"timestamp", "scenario", "phase"}
         if not need.issubset(df.columns) and len(df.columns) == 3:
-            # Script kich ban ghi C:\ground_truth.csv KHONG co dong header -> doc lai voi ten cot
+            # Script kich ban hien ghi C:\ground_truth.csv CO dong header (timestamp,scenario,phase) ->
+            # nhanh tren da nhan dung cot. Fallback nay chi cho file CU khong header: doc lai voi ten cot.
             df = pd.read_csv(f, header=None, names=["timestamp", "scenario", "phase"])
         if not need.issubset(df.columns):
             sys.exit(f"[!] {f} thieu cot {need - set(df.columns)} (can: timestamp,scenario,phase)")
@@ -57,6 +63,9 @@ def build_intervals(gt_files, pad="0s"):
     intervals = []
     # Ghep START -> END theo tung scenario, theo thu tu thoi gian
     for scen, g in gt.sort_values("timestamp").groupby("scenario"):
+        if scenario_family(scen) == "BASELINE":
+            # Moc ket thuc baseline (BASELINE,MARK) - KHONG phai pha tan cong, bo qua khi dung khoang.
+            continue
         starts = g[g["phase"].str.upper() == "START"]["timestamp"].tolist()
         ends = g[g["phase"].str.upper() == "END"]["timestamp"].tolist()
         for i, st in enumerate(starts):
@@ -175,8 +184,34 @@ def collapse_to_alerts(alerts, time_col, group_col, window, quiet=False):
 
 
 def first_attack_start(intervals):
-    """Moc bat dau pha tan cong SOM NHAT -> baseline chi lay tren cua so soak TRUOC moc nay (tranh data leakage)."""
+    """Moc bat dau pha tan cong SOM NHAT (chi de tham chieu/kiem tra thu tu)."""
     return min(st for _, st, _ in intervals)
+
+
+def baseline_cut(gt_files):
+    """Moc KET THUC baseline: dong (scenario=BASELINE, phase=MARK) do buoc Invoke-ReportBurstCluster.ps1 ghi
+    SAU khi nhieu nen (soak) xong va TRUOC khi chay cum bao cao + tan cong.
+    Nguong V3 (auto/sweep) chi tinh tren su kien TRUOC moc nay, nen CUM BAO CAO (chay sau moc) khong lot vao
+    baseline: neu cum vuot nguong thi SC3-V3 bao FP (that), con khong vuot thi V3 van 0 FP - bao dung nhu vay.
+    Thieu moc -> DUNG han, KHONG am tham quay ve first_attack_start (se tinh nguong lan vao cum bao cao)."""
+    cuts = []
+    for f in gt_files:
+        df = pd.read_csv(f)
+        if not {"scenario", "phase", "timestamp"}.issubset(df.columns) and len(df.columns) == 3:
+            df = pd.read_csv(f, header=None, names=["timestamp", "scenario", "phase"])
+        if not {"scenario", "phase", "timestamp"}.issubset(df.columns):
+            continue
+        m = df[(df["scenario"].astype(str).str.upper().str.startswith("BASELINE"))
+               & (df["phase"].astype(str).str.upper() == "MARK")]
+        for t in m["timestamp"].tolist():
+            cuts.append(pd.to_datetime(t, utc=True, errors="coerce", format="ISO8601"))
+    cuts = [t for t in cuts if pd.notna(t)]
+    if not cuts:
+        sys.exit("[!] Khong thay moc ket thuc baseline (dong BASELINE,MARK) trong ground truth.\n"
+                 "    Chay Invoke-ReportBurstCluster.ps1 (ghi moc BASELINE,MARK roi moi chay cum bao cao) "
+                 "SAU khi soak xong va TRUOC khi tan cong.\n"
+                 "    Script DUNG tai day, KHONG tu quay ve first_attack_start de tranh tinh nguong lan vao cum bao cao.")
+    return min(cuts)
 
 
 def label_rows(alerts, intervals, time_col, match_scenario, attack_ip=None):
@@ -230,16 +265,16 @@ def sweep(alerts, intervals, args):
     if args.group_col and args.group_col not in alerts.columns:
         sys.exit(f"[!] Khong co cot '{args.group_col}'. Cac cot dang co: {list(alerts.columns)}")
     base = label_rows(alerts, intervals, args.time_col, args.match_scenario, args.attack_ip)
-    # BASELINE lay tren cua so SOAK THUAN TRUOC pha tan cong dau tien (khong dung nhan ground truth xuyen suot
-    # ca tap -> tranh bi quy data leakage). Chi tinh nguong N tren phan nen sach nay.
-    t0 = first_attack_start(intervals)
+    # BASELINE lay tren su kien TRUOC moc ket thuc baseline (BASELINE,MARK) - khong lan vao cum bao cao chay sau moc,
+    # va khong dung nhan ground truth xuyen suot ca tap (tranh data leakage). Chi tinh nguong N tren phan nen sach nay.
+    t0 = baseline_cut(args.ground_truth)
     benign = alerts[alerts[args.time_col] < t0]
     attack = base[base["label"] == "TP"]
     dc = getattr(args, "distinct_col", None)
     b_max = max_count_in_window(benign, args.time_col, args.group_col, args.window, dc)
     a_max = max_count_in_window(attack, args.time_col, args.group_col, args.window, dc)
     unit = f"{dc} rieng biet" if dc else "su kien"
-    print(f"[+] Su kien: {len(base)} (trong khoang tan cong: {len(attack)}, baseline SOAK truoc tan cong [< {t0}]: {len(benign)})")
+    print(f"[+] Su kien: {len(base)} (trong khoang tan cong: {len(attack)}, baseline [truoc moc ket thuc baseline < {t0}]: {len(benign)})")
     print(f"[+] Cua so {args.window}, nhom theo {args.group_col or 'tat ca'} (dem {unit}):")
     print(f"    max BASELINE / 1 cua so / 1 nhom = {b_max}")
     print(f"    max TAN CONG / 1 cua so / 1 nhom = {a_max}")
@@ -323,12 +358,13 @@ def main():
 
     if args.threshold:
         if str(args.threshold).lower() == "auto":
-            # Baseline = cua so soak THUAN TRUOC pha tan cong dau tien (khong dung nhan ground truth xuyen suot
-            # ca tap -> tranh data leakage). N = max baseline + 1.
-            t0 = first_attack_start(intervals)
+            # Baseline = su kien TRUOC moc ket thuc baseline (BASELINE,MARK) - khong lan vao cum bao cao chay sau moc,
+            # khong dung nhan ground truth xuyen suot ca tap (tranh data leakage). N = max baseline + 1.
+            # seed_2: KHONG tinh lai auto, truyen thang N cua seed_1 (--threshold <N>) de danh gia cung nguong.
+            t0 = baseline_cut(args.ground_truth)
             benign = alerts[alerts[args.time_col] < t0]
             n = max_count_in_window(benign, args.time_col, args.group_col, args.window, args.distinct_col) + 1
-            print(f"[+] V3 nguong auto = max baseline (soak truoc tan cong, < {t0}) + 1 = {n}")
+            print(f"[+] V3 nguong auto = max baseline (truoc moc ket thuc baseline < {t0}) + 1 = {n}")
         else:
             n = int(args.threshold)
         alerts = apply_threshold(alerts, args.time_col, args.group_col, n, args.window, distinct_col=args.distinct_col)

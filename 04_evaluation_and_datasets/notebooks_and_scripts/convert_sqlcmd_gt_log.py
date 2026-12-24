@@ -34,8 +34,17 @@ def load_text(path):
     elif raw.startswith(b'\xef\xbb\xbf'):
         text = raw.decode("utf-8-sig", errors="replace")
     else:
-        text = raw.decode("latin-1", errors="replace")
-    return text.lstrip("﻿")  # decode() khong tu xoa BOM char cho utf-16-le/-be, phai strip tay
+        # Khong co BOM. PowerShell 5.1 Out-File/Tee-Object -Append vao file 0 byte da ton tai
+        # thuong ra UTF-16LE KHONG BOM -> neu decode latin-1 se de lai byte \x00 xen giua moi ky tu,
+        # regex khong khop dong nao va xuat ra 0 dong. Phat hien UTF-16 khong BOM qua ty le byte NUL.
+        sample = raw[:4096]
+        if sample and sample.count(0) > len(sample) * 0.25:
+            nul_odd = sum(1 for i in range(1, len(sample), 2) if sample[i] == 0)   # UTF-16LE: NUL o byte le
+            nul_even = sum(1 for i in range(0, len(sample), 2) if sample[i] == 0)  # UTF-16BE: NUL o byte chan
+            text = raw.decode("utf-16-le" if nul_odd >= nul_even else "utf-16-be", errors="replace")
+        else:
+            text = raw.decode("latin-1", errors="replace")  # ASCII/UTF-8 khong BOM
+    return text.lstrip("\ufeff")  # decode() khong tu xoa BOM char cho utf-16, phai strip tay
 
 
 def parse(path, variant):
@@ -80,7 +89,7 @@ if __name__ == "__main__":
     ap.add_argument("infile")
     ap.add_argument("outfile")
     ap.add_argument("--variant", action="store_true",
-                     help="Ep scenario thanh SC3-VAR-AUDITFIRST (bien the SC3 tat audit truoc)")
+                     help="Bien the SC3 'tat audit truoc': tach 2 pha con VARIANT_P2->SC3-VAR-P2, VARIANT_AUDITOFF->SC3-VAR-AUDITOFF (nhan VARIANT tron cu -> SC3-VAR-AUDITFIRST)")
     args = ap.parse_args()
     rows = parse(args.infile, args.variant)
     with open(args.outfile, "w", newline="") as f:

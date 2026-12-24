@@ -19,10 +19,13 @@ MITRE ATT&CK (chuỗi xuyên tầng): T1558.003 (P1) -> T1078/T1098 (P2) -> T105
 | P2 | OS -> DB | Từ quyền local admin trên SRV02, leo lên SQL `sysadmin` | 33205 role-change |
 | P3 | DB | Bật `xp_cmdshell` qua `sp_configure` | 15457 + Sysmon 1 (sqlservr.exe -> cmd) |
 | P4 | DB | Đọc hàng loạt + xóa bệnh án đã ký số (vượt DENY DELETE) | 33205 SELECT/DELETE |
+| P4C | DB | (Biến thể lẩn tránh) Trích xuất LẶP ~80 tra cứu lẻ dưới `SVC_HIS_Report` **bị chiếm** | 33205 SL cụm (SC3-V3 bắt; SC3-V4 miễn trừ theo danh tính → mù) |
 | P5 | DB | Tắt SQL Server Audit để xóa dấu vết | 33205 STATE=OFF |
 
 Thứ tự: P2 -> P3 -> **P4 (đọc/xóa) -> P5 (tắt audit CUỐI)**.
-Nếu tắt audit trước P4 thì DELETE không còn sinh 33205, mất ground truth. 
+Nếu tắt audit trước P4 thì DELETE không còn sinh 33205, mất ground truth.
+
+**Hai danh tính bị chiếm (có chủ đích):** chuỗi phá hoại P1–P5 dùng `SVC_HIS_Database` (local admin → sysadmin); riêng **P4C** dùng `SVC_HIS_Report` (dịch vụ báo cáo, chỉ `db_datareader`) — tài khoản được SC3-V4 miễn trừ cho *tra cứu lẻ*. P4C minh họa điểm mù của whitelist: V4 miễn trừ nên mù, chỉ SC3-V3 (ngưỡng) bắt. Ngược lại, tra cứu lẻ **hợp lệ** của `SVC_HIS_Report` (bộ nhiễu `Invoke-HISReportLookup_33205.ps1`) khi bùng cụm làm V3 báo FP còn V4 không → V4 ăn precision. Xem `docs/METHODOLOGY.md` §9, `PROVENANCE` §2.
 
 ## 3. Pha P2 (leo thang)
 Vấn đề cốt lõi: `SVC_HIS_Database` chỉ có `db_datareader/writer` + DENY DELETE, KHÔNG phải sysadmin. Mà tắt audit / bật xp_cmdshell / vượt DENY DELETE đều cần sysadmin. Đồ án leo thang bằng một kỹ thuật dùng công cụ sẵn có của Windows/SQL:

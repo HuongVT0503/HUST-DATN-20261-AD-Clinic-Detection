@@ -32,7 +32,8 @@ detection:
     IpAddress: '172.31.10.30'     # WS01 - ghim IP tinh, xem AWS_EC2_3VM_DEPLOYMENT_GUIDE.md muc 1.2
   condition: selection_1644 and selection_sensitive and not filter_his_identity_source
 # Tang Precision so voi V2 = bo loc thuoc tinh nhay cam; whitelist neo danh tinh SVC_HIS_Sync@WS01.
-# Ca kiem thu whitelist, lap luan Kerckhoffs, FP chu dich cua IT_Admin (UC02): docs/METHODOLOGY.md §6.
+# Ca kiem thu whitelist + FP chu dich cua IT_Admin (use-case tinh chinh whitelist, xem bang ky hieu README): docs/METHODOLOGY.md §6.
+# Lap luan Kerckhoffs: docs/PROVENANCE_detection_rules.md muc 5.
 level: high
 tags:
   - attack.discovery

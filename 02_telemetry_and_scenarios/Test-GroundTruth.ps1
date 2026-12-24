@@ -19,10 +19,14 @@ $ErrorActionPreference = "Stop"
 $Inv = [Globalization.CultureInfo]::InvariantCulture
 $lines = @(Get-Content -Path $Path)
 $marks = @()
+$baselineMarks = @()
 
 for ($i = 0; $i -lt $lines.Count; $i++) {
     $l = $lines[$i].Trim()
-    if ($l -match '^"?(\d{4}-\d\d-\d\dT[^",]+)"?,"?([^",]+)"?,"?(START|END)"?$') {
+    if ($l -match '^"?(\d{4}-\d\d-\d\dT[^",]+)"?,"?BASELINE"?,"?MARK"?$') {
+        # Moc ket thuc baseline (KHONG phai pha tan cong) do Invoke-ReportBurstCluster.ps1 ghi.
+        $baselineMarks += [DateTimeOffset]::Parse($Matches[1], $Inv)
+    } elseif ($l -match '^"?(\d{4}-\d\d-\d\dT[^",]+)"?,"?([^",]+)"?,"?(START|END)"?$') {
         # ground_truth.csv
         $marks += [pscustomobject]@{ Phase = $Matches[2]; Kind = $Matches[3]; Time = [DateTimeOffset]::Parse($Matches[1], $Inv) }
     } elseif ($l -match '^(\w+)_(BatDau|KetThuc)$') {
@@ -102,6 +106,22 @@ if ($b1c.Count -and $b1b.Count) {
     if ($gap1c -lt 60) {
         $errors += "SC1-1C cách SC1-1B chỉ $([Math]::Round($gap1c)) giây (cần >= 60 để không chung cửa sổ 1 phút của SC1-V3)."
     }
+}
+
+# Moc ket thuc baseline (BASELINE,MARK): V3 (--threshold auto/--sweep) tinh nguong chi tren su kien TRUOC moc nay.
+# File WS01 (co pha SC1/SC2) phai co moc, va moc phai nam TRUOC pha tan cong dau tien (baseline -> cum bao cao -> tan cong).
+$hasWs01Phase = @($marks.Phase | Where-Object { $_ -like 'SC1-*' -or $_ -like 'SC2-*' }).Count -gt 0
+if ($baselineMarks.Count) {
+    $firstStart = if ($spans.Count) { $spans[0].Start } else { $null }
+    foreach ($bm in $baselineMarks) {
+        if ($firstStart -and $bm -ge $firstStart) {
+            $errors += "Moc BASELINE,MARK ($($bm.ToString('HH:mm:ss'))) KHONG nam truoc pha tan cong dau tien ($($firstStart.ToString('HH:mm:ss'))) -> baseline V3 se lan vao pha tan cong. Chay lai dung thu tu: soak -> moc -> cum bao cao -> tan cong."
+        }
+    }
+    if ($baselineMarks.Count -gt 1) { $warnings += "Co $($baselineMarks.Count) moc BASELINE,MARK; label_alerts lay moc SOM NHAT." }
+    Write-Host "[i] Moc ket thuc baseline: $(($baselineMarks | Sort-Object | ForEach-Object { $_.ToString('HH:mm:ss') }) -join ', ')" -ForegroundColor Cyan
+} elseif ($hasWs01Phase) {
+    $warnings += "Khong thay moc BASELINE,MARK trong file nay. V3 (--threshold auto/--sweep) se DUNG khi gan nhan. Chay Invoke-ReportBurstCluster.ps1 (ghi moc + cum bao cao) SAU soak, TRUOC tan cong."
 }
 
 $spans | Format-Table Phase, @{n = 'Start'; e = { $_.Start.ToString('HH:mm:ss.fff') } }, @{n = 'End'; e = { $_.End.ToString('HH:mm:ss.fff') } }, Seconds -AutoSize | Out-String -Width 160 | Write-Host

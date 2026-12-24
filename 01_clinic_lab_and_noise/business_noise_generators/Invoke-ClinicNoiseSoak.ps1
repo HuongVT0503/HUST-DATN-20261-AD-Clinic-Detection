@@ -17,7 +17,8 @@ param(
     [int]$Seed = 20225135,
     [switch]$SkipITAdmin,     # bo qua IT admin neu tai khoan chua co quyen reset
     [switch]$SkipBackup,
-    [switch]$SkipMonitoring   # bo qua health-check monitoring neu chua co tai khoan SVC_Monitoring
+    [switch]$SkipMonitoring,  # bo qua health-check monitoring neu chua co tai khoan SVC_Monitoring
+    [switch]$SkipReport       # bo qua tra cuu le hop le cua SVC_HIS_Report (nhieu nen cho SC3-V4)
 )
 
 $ErrorActionPreference = "Continue"
@@ -60,6 +61,29 @@ if ($machine -eq "WS01") {
         } catch {
             Write-Warning "Khong chay duoc duoi SVC_HIS_Sync: $($_.Exception.Message)"
             Write-Warning "Cach khac: Register-ClinicNoiseScheduledTasks.ps1 tren WS01 (task chay dung danh tinh)."
+        }
+    }
+
+    # 2b. Tra cuu LE hop le cua dich vu bao cao SVC_HIS_Report (33205 SL) - nhieu NEN cho SC3-V3/V4.
+    #     CHI chay NHIP THUONG o day (vao baseline). CUM BAO CAO (burst) da TACH RA ngoai baseline:
+    #     chay bang Invoke-ReportBurstCluster.ps1 SAU khi soak xong (script do ghi moc BASELINE,MARK truoc, roi
+    #     chay cum, roi cho; cum nam SAU moc nen khong lan vao nguong V3). KHONG ghi ground truth (hop le).
+    if (-not $SkipReport) {
+        $reportScript = Join-Path $root "Invoke-HISReportLookup_33205.ps1"
+        $secPassR = ConvertTo-SecureString "Password123!" -AsPlainText -Force
+        $credR    = New-Object System.Management.Automation.PSCredential("CLINIC\SVC_HIS_Report", $secPassR)
+        $rLog = "C:\Users\Public\his_report_normal.log"
+        Write-Host "`n--- Tra cuu le SVC_HIS_Report (nhip thuong -> baseline), WS01 -> SRV02 ---" -ForegroundColor White
+        try {
+            $argListR = @("-NoProfile","-ExecutionPolicy","Bypass","-File","`"$reportScript`"","-LookupCount","12","-Seed","$Seed")
+            Start-Process powershell.exe -Credential $credR -WorkingDirectory $root -WindowStyle Hidden -Wait `
+                -ArgumentList $argListR -RedirectStandardOutput $rLog -ErrorAction Stop
+            Write-Host "    Xong. Log: $rLog" -ForegroundColor Gray
+            Write-Host "    [!] CUM BAO CAO (burst) KHONG chay o day. Sau khi soak xong, chay:" -ForegroundColor Yellow
+            Write-Host "        Invoke-ReportBurstCluster.ps1   (ghi moc BASELINE,MARK -> cho -> cum bao cao -> cho -> moi tan cong)" -ForegroundColor Yellow
+        } catch {
+            Write-Warning "Khong chay duoc duoi SVC_HIS_Report: $($_.Exception.Message)"
+            Write-Warning "Can: SVC_HIS_Report co quyen log on + login SQL (Init_HIS_EMR_Schema muc 1c/4c). Hoac bo qua: -SkipReport."
         }
     }
 

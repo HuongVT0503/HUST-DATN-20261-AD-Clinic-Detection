@@ -5,10 +5,10 @@ license: "DRL-1.1"   # ke thua tu SigmaHQ (Detection Rule License 1.1) - ghi nga
 description: >
   V1 (out-of-the-box), ke thua tu SigmaHQ proc_creation_win_hktl_bloodhound_sharphound.yml.
   Bat Sysmon Event ID 1 khi CommandLine co chu ky SharpHound/BloodHound hoac setspn -Q */*.
-author: "Florian Roth (Nextron Systems) - nhanh BloodHound/SharpHound; SigmaHQ community - nhanh setspn (rule 'Potential SPN Enumeration Via Setspn.EXE', id b2b8de0a-...); gop va tuy bien cho lab phong kham boi Vu Thuy Huong (20225135 - HUST)"
+author: "Florian Roth (Nextron Systems) - nhanh BloodHound/SharpHound; SigmaHQ community - nhanh setspn (rule 'Potential SPN Enumeration Via Setspn.EXE', id b2b8de0a-a0b5-4a59-8070-6b0a95f18da8); gop va tuy bien cho lab phong kham boi Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_creation/proc_creation_win_hktl_bloodhound_sharphound.yml
-  - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_creation/proc_creation_win_setspn_spn_enumeration.yml   # id b2b8de0a-...: nhanh setspn -Q
+  - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_creation/proc_creation_win_setspn_spn_enumeration.yml   # id b2b8de0a-a0b5-4a59-8070-6b0a95f18da8: nhanh setspn -Q
   - https://github.com/SpecterOps/BloodHound
 date: 2026/11/15
 logsource:
