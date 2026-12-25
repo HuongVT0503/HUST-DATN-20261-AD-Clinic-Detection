@@ -59,7 +59,7 @@ detection:
   condition: dml_delete_hoso or dml_update_hoso or ddl_drop_hoso or role_add_member or audit_change or sel_xpcmd or (sel_read_hoso and not filter_report_identity and not filter_lookup_single)
 falsepositives:
   - "Bao tri CSDL co phe duyet (doi chieu lich bao tri). Moi truong hop khac deu phai dieu tra."
-  - "Tai khoan bao cao hop le khac (vi du cong cu bi da duyet) -> them danh tinh vao filter sau khi phe duyet."
+  - "Tai khoan bao cao hop le khac (vi du cong cu BI da duyet) -> them danh tinh vao filter sau khi phe duyet."
   - "Bat lai hoac chinh cau hinh SQL Audit co phe duyet cung khop audit_change."
   - "Neu HIS sua ho so nhap ngay tren HoSoBenhAn thi nhanh UPDATE bao moi lan sua (docs/METHODOLOGY.md muc 9). Cac nhanh chua duoc kiem thu: muc 10."
 level: critical

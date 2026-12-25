@@ -33,6 +33,7 @@ Vi du:
       --ground-truth ground_truth.csv ground_truth_sql.csv --out v3_sc1_labeled.csv
 
   Chon nguong V3: them --sweep 1-30 (thay --threshold/--out khong dung) -> in baseline + bang N.
+  Kiem V3 co bo lot mot pha khi nen chay cung luc: --overlay SC1-1B (docs/METHODOLOGY.md muc 8).
 
 Luu y (V3 --threshold auto / --sweep): baseline la cac su kien truoc dong BASELINE,MARK trong ground truth (do
   Invoke-ReportBurstCluster.ps1 ghi). Thieu moc thi script dung. Ly do: docs/METHODOLOGY.md muc 4.
@@ -41,6 +42,7 @@ import argparse
 import ipaddress
 import os
 import sys
+import numpy as np
 import pandas as pd
 
 
@@ -79,8 +81,8 @@ def build_intervals(gt_files, pad="0s"):
     intervals = []
     # Ghep START -> END theo tung scenario, theo thu tu thoi gian
     for scen, g in gt.sort_values("timestamp").groupby("scenario"):
-        if scenario_family(scen) == "BASELINE":
-            # Moc ket thuc baseline (BASELINE,MARK) khong phai pha tan cong, bo qua khi dung khoang.
+        if scenario_family(scen) in ("BASELINE", "DRIFT"):
+            # Moc ket thuc baseline va cum bao cao hop le cua dot bien the (RUNBOOK muc 6c) khong phai pha tan cong, bo qua khi dung khoang.
             continue
         starts = g[g["phase"].str.upper() == "START"]["timestamp"].tolist()
         ends = g[g["phase"].str.upper() == "END"]["timestamp"].tolist()
@@ -322,6 +324,47 @@ def sweep(alerts, intervals, args):
         print(f"{n:>3} | {len(lab):>6} | {tp:>6} | {fp:>2} | {','.join(fams) or '-'}")
 
 
+def overlay(alerts, intervals, args, step="5s"):
+    """Dat cac su kien cua mot pha tan cong len moi vi tri trong baseline (buoc 5 giay) roi hoi V3 co bao khong.
+    N = max baseline + 1 nen baseline mot minh khong bao; vi tri nao vuot N la nho cong them su kien tan cong.
+    Tan cong chay sau khi nen dung, nen phep nay cho biet ket luan 'V3 bo lot' phu thuoc nen toi muc nao."""
+    name = args.overlay.strip().upper()
+    iv = [x for x in intervals if str(x[0]).strip().upper() == name]
+    if not iv:
+        sys.exit(f"[!] --overlay: ground truth khong co pha {name}.")
+    if not args.group_col or args.distinct_col:
+        sys.exit("[!] --overlay can --group-col va chi dung cho luat dem su kien (khong dung voi --distinct-col).")
+    lab = label_rows(alerts, iv, args.time_col, args.match_scenario, args.attack_ip)
+    atk = lab[lab["label"] == "TP"]
+    if atk.empty:
+        sys.exit(f"[!] --overlay: khong co su kien nao trong pha {name}.")
+    groups = atk[args.group_col].unique()
+    if len(groups) != 1:
+        sys.exit(f"[!] --overlay: su kien cua {name} thuoc nhieu nhom {list(groups)}, can --attack-ip de loc.")
+    benign, t0 = baseline_events(alerts, args.ground_truth, args.time_col)
+    if not args.threshold:
+        sys.exit("[!] --overlay can --threshold (auto o seed_1, <N> cua seed_1 o seed_2).")
+    n = (max_count_in_window(benign, args.time_col, args.group_col, args.window) + 1
+         if str(args.threshold).lower() == "auto" else int(args.threshold))
+    ns = lambda s: np.sort(s.dropna().map(lambda t: t.value).to_numpy(dtype="int64"))
+    base, a = ns(benign.loc[benign[args.group_col] == groups[0], args.time_col]), ns(atk[args.time_col])
+    if not len(base):
+        sys.exit(f"[!] --overlay: baseline khong co su kien nao cua nhom {groups[0]}.")
+    w = pd.Timedelta(args.window).value
+    last = base[-1] - (a[-1] - a[0])
+    if last < base[0]:
+        sys.exit(f"[!] --overlay: pha {name} dai hon baseline cua nhom {groups[0]}, khong dat vua.")
+    peaks = []
+    for start in range(int(base[0]), int(last) + 1, pd.Timedelta(step).value):
+        t = np.sort(np.concatenate([base, a - a[0] + start]))
+        peaks.append(int((np.searchsorted(t, t + w, side="right") - np.arange(len(t))).max()))
+    hit = sum(p >= n for p in peaks)
+    alone = int((np.searchsorted(a, a + w, side="right") - np.arange(len(a))).max())
+    print(f"[+] Chong pha {name} ({len(a)} su kien, max {alone}/{args.window}) len baseline cua {groups[0]} ({len(base)} su kien), N = {n}")
+    print(f"    So vi tri thu (buoc {step}): {len(peaks)}")
+    print(f"    So vi tri V3 bao: {hit} ({hit / len(peaks):.1%}), max su kien/cua so qua cac vi tri: {min(peaks)}..{max(peaks)}")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Gan nhan TP/FP cho canh bao SIEM theo ground truth.")
     ap.add_argument("--alerts", required=True, help="CSV canh bao xuat tu Kibana")
@@ -352,6 +395,9 @@ def main():
                     help="V3 value_count: dem so gia tri rieng biet cua cot nay trong cua so thay vi dem su kien (vd winlog.event_data.ServiceName cho kerberoast sweep SC2).")
     ap.add_argument("--sweep", default=None,
                     help="V3: thu nguong trong khoang (vd 1-30), in bang + baseline roi thoat, khong ghi --out.")
+    ap.add_argument("--overlay", default=None,
+                    help="V3: chong su kien cua mot pha (vd SC1-1B) len moi vi tri cua baseline, in ti le vi tri vuot nguong roi thoat. "
+                         "Can --threshold, --group-col, --window.")
     ap.add_argument("--collapse-window", default=None,
                     help="V1/V2/V4 (alert-level): gom su kien trong 1 cua so (vd 5min) cung (nhan,pha,nhom) thanh 1 canh bao "
                          "-> dong nhat don vi do voi V3, Precision khong bi so vong lap thao tung. Khong dung voi --threshold "
@@ -365,8 +411,8 @@ def main():
                     help="CSV de ghi noi them 1 dong TP/FP theo hai cach gom (co nhan / khong nhan) cua file nay. Dung voi --collapse-window.")
     args = ap.parse_args()
 
-    if not args.sweep and not args.out:
-        sys.exit("[!] Can --out (tru khi dung --sweep).")
+    if not args.sweep and not args.overlay and not args.out:
+        sys.exit("[!] Can --out (tru khi dung --sweep hoac --overlay).")
     intervals = build_intervals(args.ground_truth, args.pad)
 
     alerts = pd.read_csv(args.alerts)
@@ -393,6 +439,10 @@ def main():
 
     if args.sweep:
         sweep(alerts, intervals, args)
+        return
+
+    if args.overlay:
+        overlay(alerts, intervals, args)
         return
 
     if args.threshold:

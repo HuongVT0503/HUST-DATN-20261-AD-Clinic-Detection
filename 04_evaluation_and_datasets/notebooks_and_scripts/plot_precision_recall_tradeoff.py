@@ -64,9 +64,9 @@ def main():
         ax.plot(x, y, "s" if has_v3 else "o", ms=9, mec="#2563eb", mfc="white" if empty else "#2563eb", zorder=3)
         name = ", ".join(g["rule_version"].astype(str))   # cac phien ban trung toa do -> gop nhan
         label = f"{name} (0 cảnh báo)" if empty else f"{name} ({frac(g, x)}; {y:.4g})"
-        left = 0.7 < x < 1   # nhan ve ben trai de khong de len diem o x = 1
+        left = x > 0.6   # nua phai: nhan ve ben trai diem; x = 1 dat cao hon, con lai dat thap hon de hai nhan canh nhau khong de len nhau
         ax.annotate(label, (x, y), textcoords="offset points", ha="right" if left else "left",
-                    xytext=(10, -14) if empty else (-10, -4) if left else (10, -4) if x >= 1 else (10, 8),
+                    xytext=(10, -14) if empty else (-8, 8 if x >= 1 else -16) if left else (10, 8),
                     color="#111827", zorder=4)
     def mk(marker, face, text):
         return Line2D([], [], ls="", marker=marker, ms=8, mec="#2563eb", mfc=face, label=text)
@@ -77,8 +77,8 @@ def main():
     ax.set_xlabel("Tỉ lệ phát hiện pha ngoài phạm vi bắt của V1 (số pha bắt được / tổng số pha)")
     ax.set_ylabel("Precision")
     ax.set_title("Precision và tỉ lệ phát hiện pha ngoài phạm vi bắt của V1")
-    ax.set_xlim(-0.04, 1.28); ax.set_ylim(-0.08, 1.12)
-    ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])   # chua le phai cho nhan trung toa do
+    ax.set_xlim(-0.05, 1.08); ax.set_ylim(-0.08, 1.12)
+    ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax.grid(True, alpha=0.3)
     p1 = os.path.join(args.outdir, "precision_recall_tradeoff.png")
     fig.tight_layout()

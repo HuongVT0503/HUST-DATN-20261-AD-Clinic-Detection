@@ -5,7 +5,7 @@
 .DESCRIPTION
     Mỗi câu SELECT ... WHERE MaBenhAn = '...' sinh 1 Event 33205 (action_id = SL). Không ghi ground truth.
     - Mặc định: tra cứu rải rác, thuộc baseline (Invoke-ClinicNoiseSoak.ps1 gọi).
-    - -BurstMode: dồn một cụm tra cứu, chạy sau mốc baseline, chỉ ở seed_2 (Invoke-ReportBurstCluster.ps1 -Drift gọi).
+    - -BurstMode: dồn một cụm tra cứu, chỉ ở đợt biến thể của seed_2 (Invoke-ReportBurstCluster.ps1 -Drift gọi).
     Vai trò với SC3-V3/V4: docs/METHODOLOGY.md mục 9.
 
 .NOTES

@@ -84,6 +84,12 @@ def main():
             print("[!] Hai so lech nhau: co document khong thuoc nguon nao trong danh sach.")
             problems += 1
 
+    # N = mau so base-rate, chi gom cac su kien co luat doc (docs/METHODOLOGY.md muc 1)
+    read = [r["so_su_kien"] for r in out if r["bang"] == "co_luat_doc"]
+    if read and all(isinstance(c, int) for c in read):
+        print(f"[+] N (su kien co luat doc) = {sum(read)}")
+        out.append({"bang": "tong", "muc": "N", "so_su_kien": sum(read), "ghi_chu": "", "giai_thich": "tổng các dòng co_luat_doc", "query": ""})
+
     with open(args.out, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(out[0]))
         w.writeheader()

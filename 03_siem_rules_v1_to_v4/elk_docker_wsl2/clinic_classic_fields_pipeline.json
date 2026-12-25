@@ -3,13 +3,15 @@
   "_comment_cach_dung": [
     "Do an tu viet. Chay sau khi nap .evtx (REPLAY_RUNBOOK muc 4.1): PUT pipeline (bo khoa _comment_*), roi _update_by_query?pipeline=clinic-classic-fields cho event.code 1644/33205.",
     "Ly do: param1..param17 khong co ten; 33205 param1 dai >1024 ky tu nen khong index duoc (ignore_above) -> luat KQL phai dung cac truong tach ra o day.",
-    "single_record_lookup = true khi ca cau lenh dung mau: SELECT <cot> FROM HoSoBenhAn WHERE MaBenhAn = '<1 ma ho so>'. SC3-V4 dung co nay de nhan ra tra cuu le; them >=, OR, LIKE, UNION deu lam co = false."
+    "single_record_lookup = true khi ca cau lenh dung mau: SELECT <cot> FROM HoSoBenhAn WHERE MaBenhAn = '<1 ma ho so>'. SC3-V4 dung co nay de nhan ra tra cuu le; them >=, OR, LIKE, UNION deu lam co = false.",
+    "33205 param1: chi doc key:value truoc dong statement:, khoa gap truoc duoc giu. Cau SQL co chen dong gia nhu action_id:SL cung khong ghi de duoc truong that (docs/METHODOLOGY.md muc 9).",
+    "Script loi thi on_failure ghi error.classic_fields va xoa param1. Su kien do thieu truong nen luat khong thay: phai kiem so nay = 0 (REPLAY_RUNBOOK muc 4.1)."
   ],
   "processors": [
     {
       "script": {
         "lang": "painless",
-        "source": "def ed = ctx.winlog?.event_data;\nif (ed == null) { return; }\nString code = ctx.event?.code;\nif (code == '1644') {\n  if (ed.param2 != null) { ed.SearchFilter = ed.param2.trim(); }\n  if (ed.param17 != null) {\n    String u = ed.param17; int k = u.lastIndexOf('\\\\');\n    ed.SubjectUserName = k >= 0 ? u.substring(k + 1) : u;\n  }\n  if (ed.param5 != null) {\n    String c = ed.param5; String ip = c;\n    if (c.startsWith('[')) { int e = c.indexOf(']'); if (e > 0) { ip = c.substring(1, e); } }\n    else { int e = c.lastIndexOf(':'); if (e > 0 && c.indexOf(':') == e) { ip = c.substring(0, e); } }\n    ed.IpAddress = ip;\n  }\n} else if (code == '33205' && ed.param1 != null) {\n  String nl = String.valueOf((char) 10); String key = null; StringBuilder sb = new StringBuilder();\n  for (String line : ed.param1.splitOnToken(nl)) {\n    int c = line.indexOf(':'); boolean isKey = c > 0;\n    if (isKey) {\n      for (int i = 0; i < c; i++) {\n        char ch = line.charAt(i);\n        if (!(Character.isLowerCase(ch) || ch == (char)'_')) { isKey = false; break; }\n      }\n    }\n    if (isKey) {\n      if (key != null) { ed[key] = sb.toString().trim(); }\n      key = line.substring(0, c); sb = new StringBuilder(line.substring(c + 1));\n    } else if (key != null) { sb.append(nl).append(line); }\n  }\n  if (key != null) { ed[key] = sb.toString().trim(); }\n  if (ed.statement != null) { ed.single_record_lookup = ed.statement.trim().toLowerCase() ==~ /^(set nocount on;\\s*)?select\\s+\\w+(\\s*,\\s*\\w+)*\\s+from\\s+(his_clinicdb\\.)?(dbo\\.)?hosobenhan\\s+where\\s+mabenhan\\s*=\\s*'ba\\d{4}_\\d{4}'\\s*;?$/; }\n  ed.remove('param1');  // xoa blob param1 tho (co the chua PII) sau khi da tach statement/action_id... - khong de ban chua an danh trong _source\n}",
+        "source": "def ed = ctx.winlog?.event_data;\nif (ed == null) { return; }\nString code = ctx.event?.code;\nif (code == '1644') {\n  if (ed.param2 != null) { ed.SearchFilter = ed.param2.trim(); }\n  if (ed.param17 != null) {\n    String u = ed.param17; int k = u.lastIndexOf('\\\\');\n    ed.SubjectUserName = k >= 0 ? u.substring(k + 1) : u;\n  }\n  if (ed.param5 != null) {\n    String c = ed.param5; String ip = c;\n    if (c.startsWith('[')) { int e = c.indexOf(']'); if (e > 0) { ip = c.substring(1, e); } }\n    else { int e = c.lastIndexOf(':'); if (e > 0 && c.indexOf(':') == e) { ip = c.substring(0, e); } }\n    ed.IpAddress = ip;\n  }\n} else if (code == '33205' && ed.param1 != null) {\n  // Chi doc key:value o phan dau, toi dong statement:. Moi thu sau do la cau SQL do nguoi dung go nen khong duoc sinh hay ghi de truong nao.\n  String nl = String.valueOf((char) 10); String raw = ed.param1; ed.remove('param1');\n  String head = raw; String stmt = null; String tail = null;\n  int s = raw.startsWith('statement:') ? 0 : raw.indexOf(nl + 'statement:');\n  if (s >= 0) {\n    head = raw.substring(0, s);\n    stmt = raw.substring(raw.indexOf(':', s) + 1);\n    int a = stmt.lastIndexOf(nl + 'additional_information:');   // lan cuoi: cau SQL chua chuoi nay khong cat ngan duoc statement\n    if (a >= 0) { tail = stmt.substring(a + 1); stmt = stmt.substring(0, a); }\n  }\n  Set tailKeys = new HashSet(['additional_information', 'user_defined_information', 'application_name', 'connection_id', 'data_sensitivity_information', 'host_name']);\n  Map kv = new HashMap();\n  for (int part = 0; part < 2; part++) {\n    String block = part == 0 ? head : tail;\n    if (block == null) { continue; }\n    String key = null; StringBuilder sb = new StringBuilder();\n    for (String line : block.splitOnToken(nl)) {\n      int c = line.indexOf(':'); boolean isKey = c > 0;\n      for (int i = 0; isKey && i < c; i++) {\n        char ch = line.charAt(i);\n        if (!((ch >= (char)'a' && ch <= (char)'z') || ch == (char)'_')) { isKey = false; }\n      }\n      if (isKey && part == 1 && !tailKeys.contains(line.substring(0, c))) { isKey = false; }\n      if (isKey) {\n        if (key != null) { kv.putIfAbsent(key, sb.toString().trim()); }\n        key = line.substring(0, c); sb = new StringBuilder(line.substring(c + 1));\n      } else if (key != null) { sb.append(nl).append(line); }\n    }\n    if (key != null) { kv.putIfAbsent(key, sb.toString().trim()); }\n  }\n  ed.putAll(kv);\n  ed.single_record_lookup = false;\n  if (stmt != null) {\n    ed.statement = stmt.trim();\n    String q = ed.statement.toLowerCase();\n    if (q.length() <= 400) { ed.single_record_lookup = q ==~ /^(set nocount on;\\s*)?select\\s+\\w+(\\s*,\\s*\\w+)*\\s+from\\s+(his_clinicdb\\.)?(dbo\\.)?hosobenhan\\s+where\\s+mabenhan\\s*=\\s*'ba\\d{4}_\\d{4}'\\s*;?$/; }\n  }\n}",
         "description": "Doi param -> ten truong theo Sigma (SearchFilter, SubjectUserName, IpAddress, statement)"
       }
     },
@@ -21,6 +23,22 @@
         "ignore_missing": true,
         "ignore_failure": true,
         "if": "ctx.event?.code == '1644'"
+      }
+    }
+  ],
+  "on_failure": [
+    {
+      "set": {
+        "field": "error.classic_fields",
+        "value": "{{ _ingest.on_failure_message }}"
+      }
+    },
+    {
+      "remove": {
+        "field": "winlog.event_data.param1",
+        "ignore_missing": true,
+        "if": "ctx.event?.code == '33205'",
+        "description": "Khong de cau lenh chua an danh nam lai trong _source"
       }
     }
   ]

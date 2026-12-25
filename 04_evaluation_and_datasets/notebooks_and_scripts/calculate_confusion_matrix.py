@@ -27,7 +27,7 @@ def fam(x):
 # NGOAI_V1 = cac pha ngoai pham vi bat cua V1: ne chu ky, hoac V1 thieu log SQL. Trong nhom thieu log SQL, P4C tach rieng
 # vi dung de thu whitelist cua V4 (docs/METHODOLOGY.md muc 3).
 BAN_THUONG = {"SC1-1A", "SC2-2A", "SC3-P3"}
-NE_CHU_KY = {"SC1-1B", "SC1-1C", "SC2-2B", "SC2-2C", "SC2-2D"}      # ne chu ky cua V1
+NE_CHU_KY = {"SC1-1B", "SC1-1C", "SC2-2B", "SC2-2D"}      # ne chu ky cua V1. SC2-2C cham rieng (REPLAY_RUNBOOK muc 6c)
 THIEU_NGUON_LOG = {"SC3-P2", "SC3-P4", "SC3-P5"}                    # V1 thieu log SQL 33205
 NE_WHITELIST_V4 = {"SC3-P4C"}                                       # cung thieu log SQL, nham vao ngoai le single_record_lookup cua SC3-V4
 NGOAI_V1 = NE_CHU_KY | THIEU_NGUON_LOG | NE_WHITELIST_V4
@@ -68,7 +68,7 @@ def main():
     ap.add_argument("--by-phase-out", default="metrics_by_phase.csv",
                     help="Ma tran phat hien theo tung pha: version x pha -> yes/no (bo sung canh bang tong hop).")
     ap.add_argument("--skip-phases", nargs="*", default=None,
-                    help="Pha khong chay trong lan thu nay (vd seed_1 khong chay SC2-2C) -> loai khoi mau so "
+                    help="Pha khong chay trong lan thu nay -> loai khoi mau so "
                          "phase_recall de khong bi tinh la 'bo lot'.")
     ap.add_argument("--combine", nargs="*", default=None,
                     help="Danh gia to hop cac phien ban chay song song (vd --combine V3 V4): them 1 hang. "
@@ -118,7 +118,7 @@ def main():
         hit = pd.Series(False, index=g.index)
         for c in ACC_COLS:
             if c in g.columns:
-                hit |= g[c].astype(str).str.split("\\").str[-1].str.split("@").str[0].str.lower().isin(known)
+                hit |= g[c].astype(object).fillna("").astype(str).str.split("\\").str[-1].str.split("@").str[0].str.lower().isin(known)
         return int((hit & (g["label"] == "FP")).sum())
 
     def metrics_row(ver, g, dedup_tp=False):

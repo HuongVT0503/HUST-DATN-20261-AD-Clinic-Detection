@@ -13,8 +13,8 @@
 # Bản chuẩn: bộ script PowerShell trong aws_powershell_bootstrap/ (01..06) là đường triển khai đã kiểm thử và là
 #        nguồn tham chiếu chính. File Ansible này mirror ý đồ đó; nếu có khác biệt, lấy theo bộ PowerShell.
 # IP: luật V3/V4 và RUNBOOK ghi 172.31.10.30/.10; chạy bằng Vagrant (192.168.56.x) thì phải đổi theo, xem guide mục 0b.
-# Cảnh báo (prod): các ngưỡng LDAP =1 ở PLAY 2 là cấu hình lab (bắt recon low-and-slow); trên DC thật sẽ nghẽn log,
-#        chỉ bật trong cửa sổ ngắn rồi nâng ngưỡng (xem Enable-LDAP-1644-Diagnostics.reg).
+# Cảnh báo (prod): các ngưỡng LDAP =1 ở PLAY 2 là cấu hình lab, không dùng cho DC thật
+#        (xem Enable-LDAP-1644-Diagnostics.reg).
 # ==============================================================================
 
 # ==============================================================================

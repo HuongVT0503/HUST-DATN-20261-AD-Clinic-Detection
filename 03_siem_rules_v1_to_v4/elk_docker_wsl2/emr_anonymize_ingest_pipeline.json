@@ -17,7 +17,7 @@
         "pattern": "(?<![0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-)\\b0\\d{11}\\b",
         "replacement": "<CCCD_REDACTED>",
         "ignore_missing": true,
-        "if": "ctx.event?.code == '33205'",
+        "if": "ctx.event?.code == '33205' || ctx.event?.code == '1644'",
         "description": "CCCD 12 so; bo qua nhom cuoi cua GUID"
       }
     },
@@ -27,7 +27,7 @@
         "pattern": "\\b[A-Z]{2}\\d{13}\\b",
         "replacement": "<BHYT_REDACTED>",
         "ignore_missing": true,
-        "if": "ctx.event?.code == '33205'",
+        "if": "ctx.event?.code == '33205' || ctx.event?.code == '1644'",
         "description": "Ma the BHYT"
       }
     },
@@ -37,8 +37,27 @@
         "pattern": "(?iu)(?:(?:Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh)(?:\\s*\\(\\d+\\)|\\s+\\d+)|(?:NGUYEN VAN BENH NHAN|NGUOI BENH)\\s*\\d+)",
         "replacement": "<PATIENT_REDACTED>",
         "ignore_missing": true,
-        "if": "ctx.event?.code == '33205'",
+        "if": "ctx.event?.code == '33205' || ctx.event?.code == '1644'",
         "description": "Ho ten benh nhan mau"
+      }
+    },
+    {
+      "gsub": {
+        "field": "message",
+        "pattern": "(?i)\\b(ChanDoanICD10|PhacDoDieuTri)\\s*=\\s*N?'[^']*(?:''[^']*)*'",
+        "replacement": "$1='<CLINICAL_REDACTED>'",
+        "ignore_missing": true,
+        "if": "ctx.event?.code == '33205'",
+        "description": "Gia tri lam sang dang Cot = 'gia tri' (UPDATE, WHERE); khong phu INSERT ... VALUES"
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.statement",
+        "pattern": "(?i)\\b(ChanDoanICD10|PhacDoDieuTri)\\s*=\\s*N?'[^']*(?:''[^']*)*'",
+        "replacement": "$1='<CLINICAL_REDACTED>'",
+        "ignore_missing": true,
+        "description": "Gia tri lam sang dang Cot = 'gia tri' (UPDATE, WHERE); khong phu INSERT ... VALUES"
       }
     },
     {

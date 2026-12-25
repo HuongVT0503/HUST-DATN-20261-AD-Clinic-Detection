@@ -14,9 +14,12 @@ Các file trong thư mục này thuộc về tác giả/nguồn gốc dưới đ
 - id: 496a0e47-0a33-4dca-b009-9e6ca3591f39
 - License: DRL 1.1
 
-## Nhánh setspn trong sc1_v1 (ngoài rule BloodHound gốc)
-- Nhánh `setspn -Q` trong sc1_v1 không thuộc rule BloodHound gốc ở trên; tham chiếu rule SigmaHQ
-  "Potential SPN Enumeration Via Setspn.EXE" (id b2b8de0a-a0b5-4a59-8070-6b0a95f18da8, DRL 1.1).
+## proc_creation_win_setspn_spn_enumeration.yml
+- Dự án: SigmaHQ
+- Tác giả: Markus Neis, keepwatch, 2018-11-14 (modified 2023-10-23)
+- id: 1eeed653-dbc8-4187-ad0c-eeebb20e6599
+- License: DRL 1.1
+- Dùng cho nhánh `setspn -Q` của sc1_v1, là rule riêng, không thuộc rule BloodHound ở trên.
   https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_creation/proc_creation_win_setspn_spn_enumeration.yml
 
 ## windows_sqlservr_spawning_shell.yml

@@ -46,18 +46,18 @@ Số thật sẽ đếm từ `04_evaluation_and_datasets/seed_1/` và `seed_2/` 
 Ký hiệu khớp với cột của `calculate_confusion_matrix.py` (không tự chế số):
 - N: tổng số sự kiện của các kênh có luật đọc (mẫu số base-rate, `docs/METHODOLOGY.md` mục 1).
 - TP, FP: số cảnh báo đúng / nhầm ở mức alert-level; `TP_events`, `FP_events`: mức sự kiện (chỉ V1/V2/V4).
-- precision = TP / (TP + FP).
+- precision = TP / (TP + FP). `FP_known`, `precision_excl_known`: FP của `SVC_Monitoring` và Precision sau khi bỏ nó, báo song song (`docs/METHODOLOGY.md` mục 5).
 - `DR_T`, `DR_NGOAI_V1`: Detection Rate theo kịch bản cho pha thường / pha ngoài V1 (`docs/METHODOLOGY.md` mục 3).
 - `phase_recall_ngoai_v1_rate`: số pha ngoài V1 bắt được / tổng pha ngoài V1 có chạy (trục X của biểu đồ).
 - GiamFP = (FP_V2 - FP_Vi) / FP_V2 * 100%: phần trăm FP giảm so với V2.
 
-| Phiên bản | TP | FP | FP_events | precision | DR_T / DR_NGOAI_V1 | phase_recall_ngoai_v1_rate | Kỳ vọng định tính |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| V1 mặc định | | | | | | | Bắt bản thường, bỏ lọt pha ngoài V1 |
-| V2 nới lỏng | | | | | | | DR cao, FP cao nhất (nhiều cảnh báo nhất) |
-| V3 ngưỡng   | | | (không có) | | | | FP giảm nhờ ngưỡng / cửa sổ trượt |
-| V4 ngữ cảnh | | | | | | | FP thấp nhờ whitelist, mẫu số nhỏ |
-| V3+V4       | | | (không có) | | | | Ước lượng, xem METHODOLOGY mục 1 |
+| Phiên bản | TP | FP | FP_events | precision | FP_known | precision_excl_known | DR_T / DR_NGOAI_V1 | phase_recall_ngoai_v1 | Kỳ vọng định tính |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| V1 mặc định | | | | | | | | | Bắt bản thường, bỏ lọt pha ngoài V1 |
+| V2 nới lỏng | | | | | | | | | DR cao, FP cao nhất (nhiều cảnh báo nhất) |
+| V3 ngưỡng   | | | (không có) | | | | | | FP giảm nhờ ngưỡng / cửa sổ trượt |
+| V4 ngữ cảnh | | | | | | | | | FP thấp nhờ whitelist, mẫu số nhỏ |
+| V3+V4       | | | (không có) | | | | | | Ước lượng, xem METHODOLOGY mục 1 |
 
 Giả thuyết cần kiểm chứng bằng số thật: nới luật để tăng Detection Rate (V2) thì Precision tụt mạnh do FP tăng (base-rate); V3, V4 kéo FP xuống để Precision tăng mà Detection Rate giữ gần nguyên.
 

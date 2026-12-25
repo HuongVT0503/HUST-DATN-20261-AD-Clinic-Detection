@@ -13,7 +13,7 @@ Căn cứ pháp lý và đặc tả kỹ thuật cho nhánh bảo vệ toàn v�
 | Người ký | Thứ trưởng Nguyễn Tri Thức |
 | Hiệu lực | 21/07/2025 |
 | Căn cứ | Luật Khám bệnh, chữa bệnh năm 2023 |
-| Thay thế | Thông tư 46/2018/TT-BYT, Mục VIII Phụ lục I và các tiêu chí về bệnh án điện tử của Thông tư 54/2017/TT-BYT, hết hiệu lực từ ngày ban hành 06/06/2025 (Điều 4 khoản 3) |
+| Thay thế | Thông tư 46/2018/TT-BYT, Mục VIII Phụ lục I và các tiêu chí về bệnh án điện tử của Thông tư 54/2017/TT-BYT, hết hiệu lực từ ngày ban hành 06/06/2025, không phải từ ngày Thông tư có hiệu lực (Điều 4 khoản 3: "Các văn bản và quy định sau đây hết hiệu lực kể từ ngày Thông tư này được ban hành") |
 
 Lộ trình triển khai (Điều 4 khoản 2) chia làm hai nhóm:
 
@@ -82,7 +82,6 @@ Lưu ý: tỷ lệ giảm cảnh báo giả ở hàng whitelist sẽ điền sau
 [4] Bộ Y tế, "Thông tư ban hành bộ tiêu chí ứng dụng công nghệ thông tin tại các cơ sở khám bệnh, chữa bệnh," Thông tư số 54/2017/TT-BYT, Hà Nội, Việt Nam, ngày 29/12/2017.
 [5] Chính phủ, "Nghị định về bảo đảm an toàn hệ thống thông tin theo cấp độ," Nghị định số 85/2016/NĐ-CP, Hà Nội, Việt Nam, ngày 01/07/2016.
 [6] Bộ Thông tin và Truyền thông, "Thông tư hướng dẫn Nghị định 85/2016/NĐ-CP về bảo đảm an toàn hệ thống thông tin theo cấp độ," Thông tư số 12/2022/TT-BTTTT, Hà Nội, Việt Nam, ngày 12/08/2022.
-[7] Bộ Y tế, "Thông tư quy định về thời hạn bảo quản hồ sơ, tài liệu chuyên môn nghiệp vụ ngành y tế," Thông tư số 53/2017/TT-BYT, Hà Nội, Việt Nam, ngày 29/12/2017, hiệu lực 15/02/2018 (hết hiệu lực từ 01/07/2025).
-[8] Bộ Y tế, "Thông tư quy định thời hạn lưu trữ hồ sơ, tài liệu ngành y tế," Thông tư số 33/2025/TT-BYT, Hà Nội, Việt Nam, ngày 01/07/2025, hiệu lực 01/07/2025.
-[9] Microsoft, "SQL Server Audit Records (Event ID 33205)," Microsoft Learn. [Online]. Available: https://learn.microsoft.com/en-us/sql/relational-databases/security/auditing/sql-server-audit-records
+[7] Bộ Y tế, "Thông tư quy định thời hạn lưu trữ hồ sơ, tài liệu ngành y tế," Thông tư số 33/2025/TT-BYT, Hà Nội, Việt Nam, ngày 01/07/2025, hiệu lực 01/07/2025.
+[8] Microsoft, "SQL Server Audit Records (Event ID 33205)," Microsoft Learn. [Online]. Available: https://learn.microsoft.com/en-us/sql/relational-databases/security/auditing/sql-server-audit-records
 ```

@@ -14,7 +14,7 @@
 
 param(
     [int]$Seed = 20225135,
-    [switch]$SkipITAdmin,     # bỏ qua IT admin nếu tài khoản chưa có quyền reset
+    [switch]$SkipITAdmin,     # bỏ qua phần rà soát AD và reset mật khẩu của IT_Admin01 (1644 nhạy cảm, 4724)
     [switch]$SkipBackup,
     [switch]$SkipMonitoring,  # bỏ qua health-check monitoring nếu chưa có tài khoản SVC_Monitoring
     [switch]$SkipReport       # bỏ qua tra cứu lẻ hợp lệ của SVC_HIS_Report (nhiễu nền cho SC3-V4)
@@ -65,8 +65,8 @@ if ($machine -eq "WS01") {
         }
     }
 
-    # 2b. SVC_HIS_Report tra cứu lẻ, nhịp thường (thuộc baseline SC3). Cụm báo cáo chạy riêng sau soak bằng
-    #     Invoke-ReportBurstCluster.ps1 (guide 6.1). Không ghi ground truth.
+    # 2b. SVC_HIS_Report tra cứu lẻ, nhịp thường (thuộc baseline SC3). Cụm báo cáo chạy riêng ở đợt biến thể của seed_2
+    #     bằng Invoke-ReportBurstCluster.ps1 -Drift (guide 8.6a). Không ghi ground truth.
     if (-not $SkipReport) {
         $reportScript = Join-Path $root "Invoke-HISReportLookup_33205.ps1"
         $secPassR = ConvertTo-SecureString "Password123!" -AsPlainText -Force
@@ -82,7 +82,7 @@ if ($machine -eq "WS01") {
             }
             Write-Host "    Xong. Log: $rLog" -ForegroundColor Gray
             Write-Host "    [!] Khi soak xong tren ca WS01 va SRV02, chay tiep:" -ForegroundColor Yellow
-            Write-Host "        Invoke-ReportBurstCluster.ps1   (ghi moc baseline; seed_2 them -Drift, guide 6.1)" -ForegroundColor Yellow
+            Write-Host "        Invoke-ReportBurstCluster.ps1   (ghi moc baseline, guide 6.1)" -ForegroundColor Yellow
         } catch {
             $failed += "SVC_HIS_Report"
             Write-Warning "Khong chay duoc duoi SVC_HIS_Report: $($_.Exception.Message)"

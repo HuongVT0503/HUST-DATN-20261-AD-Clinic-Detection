@@ -37,6 +37,7 @@ Các phòng khám này có vấn đề bảo mật sau:
 - Kiểm thử tất định (Deterministic Log Replay) trên tập nhật ký tĩnh `.evtx`.
 - So sánh 4 mô hình luật, mỗi mô hình đo riêng: **V1** (mặc định), **V2** (nới lỏng), **V3** (ngưỡng tần suất), **V4** (ngữ cảnh).
 - Giám sát cả Active Directory và SQL Server. Mỗi tầng có luật riêng, việc đối chiếu hai tầng làm thủ công theo Playbook.
+- Đóng góp chính là khung đo định lượng đánh đổi Precision và tỉ lệ pha bắt được giữa bốn cách viết luật trên cùng một tập log, kèm bộ luật ngữ cảnh V4 và danh sách điểm mù của nó, ở mức proof-of-concept.
 - Mục tiêu vận hành: nhân sự IT phòng khám rà soát hết cảnh báo trong khoảng 30 phút đầu giờ.
 
 **Giới hạn**
@@ -69,7 +70,7 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 +======================================================================================+
                                            |
                                            | (Soak lưu lượng nền -> ghi mốc BASELINE; baseline V3 chỉ tính trước mốc này)
-                                           | (Chỉ seed_2: sau mốc mới chạy cụm báo cáo 40 câu -> rồi tấn công)
+                                           | (Chỉ seed_2: thu xong thì chạy thêm hai đợt biến thể, log riêng)
                                            v
 +======================================================================================+
 |      PHẦN 2: KỊCH BẢN TẤN CÔNG & THU THẬP LOG (02_telemetry_and_scenarios)           |
@@ -137,7 +138,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 │   ├── v3_threshold_sliding_window/          # Luật V3: Tinh chỉnh ngưỡng thời gian (Sliding Window) & tần suất
 │   ├── v4_contextual_clinic_tuned/           # Luật V4: Tối ưu ngữ cảnh y tế & ràng buộc bảo vệ bệnh án
 │   ├── endpoint_powershell_4104/             # Lớp endpoint bổ trợ: luật 4104 (PowerShell Script Block) cho recon/kerberoast in-process
-│   ├── _upstream_reference/                  # Bản gốc 3 luật kế thừa (SigmaHQ/Splunk) + NOTICE, phục vụ đối chiếu & attribution
+│   ├── _upstream_reference/                  # Bản gốc 4 luật kế thừa (SigmaHQ/Splunk) + NOTICE, phục vụ đối chiếu & attribution
 │   ├── kql_queries/                          # Các saved query KQL đóng gói sẵn (.ndjson) để import vào Kibana
 │   └── tuning_playbook/                      # Hướng dẫn vận hành & kiểm tra cảnh báo 30 phút đầu giờ cho IT phòng khám
 │
@@ -145,7 +146,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 │   ├── evtx_master_datasets/                 # Các tệp log mẫu (.evtx) đã gán nhãn thời gian và khử nhận dạng (phân phối qua GitHub Release, xem README_DATASET_MANIFEST.md)
 │   ├── seed_1/, seed_2/                      # Dữ liệu từng lần thu: ground truth, alerts_exported_csv/, metrics (tạo khi replay)
 │   ├── notebooks_and_scripts/                # Script Python tính Confusion Matrix & vẽ đồ thị Precision–Recall mức pha
-│   └── figures/                              # Ảnh chọn đưa vào quyển, chép từ $SEED/figures (tạo khi replay)
+│   └── figures/                              # Ảnh chọn từ $SEED/figures (tạo khi replay)
 │
 └── docs/                                     # Tài liệu căn cứ pháp lý (2025-2026), trích dẫn học thuật & Playbook
     ├── legal_compliance_2025_2026/           # Tóm tắt yêu cầu kỹ thuật từ luật BVDLCN 2025, NĐ 356, TT 13/2025/TT-BYT
@@ -204,23 +205,24 @@ Quy trình thực nghiệm tách pha thu thập dữ liệu và pha phân tích:
 1. **Quốc hội (2025)**, *Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15*, thông qua ngày 26/06/2025, có hiệu lực từ ngày 01/01/2026.
 2. **Chính phủ (2025)**, *Nghị định số 356/2025/NĐ-CP quy định chi tiết một số điều và biện pháp thi hành Luật Bảo vệ dữ liệu cá nhân*, ban hành ngày 31/12/2025.
 3. **Bộ Y tế (2025)**, *Thông tư số 13/2025/TT-BYT hướng dẫn triển khai hồ sơ bệnh án điện tử*, ban hành ngày 06/06/2025 (Quy định lộ trình hoàn thành triển khai bệnh án điện tử chậm nhất ngày 31/12/2026).
-4. **Bộ Y tế (2023)**, *Quyết định số 130/QĐ-BYT và Quyết định số 4750/QĐ-BYT quy định chuẩn và định dạng dữ liệu đầu ra (XML) phục vụ quản lý, giám định và thanh toán chi phí khám chữa bệnh BHYT*.
-5. **Bộ Y tế (2024, 2026)**, *Quyết định số 3176/QĐ-BYT* ngày 29/10/2024 (sửa đổi Quyết định 4750) và *Quyết định số 1931/QĐ-BYT* ngày 29/06/2026 (sửa đổi Quyết định 3176).
-6. **Bộ Y tế (2025)**, *Thông tư số 33/2025/TT-BYT quy định thời hạn lưu trữ hồ sơ, tài liệu ngành y tế*, ban hành và có hiệu lực ngày 01/07/2025.
-7. **Chính phủ (2026)**, *Nghị định số 330/2026/NĐ-CP quy định xử phạt vi phạm hành chính trong lĩnh vực an ninh mạng và bảo vệ dữ liệu cá nhân*, ngày 19/08/2026.
-8. **Axelsson, S. (2000)**, *"The Base-Rate Fallacy and the Difficulty of Intrusion Detection"*, ACM Transactions on Information and System Security (TISSEC), vol. 3, no. 3, pp. 186–205, 2000 (bản hội nghị: ACM CCS 1999).
-9. **SigmaHQ**, *Sigma Specification*. https://github.com/SigmaHQ/sigma-specification
-10. **Orange Cyberdefense**, *Game of Active Directory (GOAD)*. https://github.com/Orange-Cyberdefense/GOAD
-11. **Updyke, D. et al. (2018)**, *"GHOSTS in the Machine: A Framework for Cyber-Warfare Exercise NPC Simulation"*, Technical Report CMU/SEI-2018-TR-005, Software Engineering Institute, Carnegie Mellon University. DOI 10.1184/R1/12363029.v1 (cơ sở phương pháp luận cho bộ sinh nhiễu).
-12. **Riddle, A., Westfall, K., Bates, A. (2024)**, *"ATLASv2: ATLAS Attack Engagements, Version 2"*, arXiv:2401.01341 (dataset benign + attack gán nhãn theo thời gian).
-13. **Ferriyan, A. et al. (2021)**, *"Generating Network Intrusion Detection Dataset Based on Real and Encrypted Synthetic Attack Traffic"*, Applied Sciences, 11(17), 7868. DOI 10.3390/app11177868.
-14. **CISA (2020)**, *#StopRansomware: Healthcare and Public Health (HPH) Sector* (Advisory AA20-302A). https://www.cisa.gov/stopransomware/healthcare-and-public-health-sector
-15. **Davis, J., Goadrich, M. (2006)**, *"The Relationship Between Precision-Recall and ROC Curves"*, ICML 2006, pp. 233–240. DOI 10.1145/1143844.1143874.
-16. **Saito, T., Rehmsmeier, M. (2015)**, *"The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets"*, PLOS ONE 10(3): e0118432. DOI 10.1371/journal.pone.0118432.
-17. **Sommer, R., Paxson, V. (2010)**, *"Outside the Closed World: On Using Machine Learning for Network Intrusion Detection"*, IEEE Symposium on Security and Privacy. DOI 10.1109/SP.2010.25.
-18. **Hassan, W. U. et al. (2019)**, *"NoDoze: Combatting Threat Alert Fatigue with Automated Provenance Triage"*, NDSS 2019.
-19. **Atkinson, J. (2019)**, *"Introducing the Funnel of Fidelity"*, SpecterOps Blog, 20/11/2019. https://specterops.io/blog/2019/11/20/introducing-the-funnel-of-fidelity/
-20. **Chuvakin, A. (2020)**, *"Can We Have 'Detection as Code'?"*, 21/09/2020. https://securityboulevard.com/2020/09/can-we-have-detection-as-code/
+4. **Quốc hội (2023)**, *Luật Khám bệnh, chữa bệnh số 15/2023/QH15*, thông qua ngày 09/01/2023, có hiệu lực từ ngày 01/01/2024.
+5. **Bộ Y tế (2023)**, *Quyết định số 130/QĐ-BYT và Quyết định số 4750/QĐ-BYT quy định chuẩn và định dạng dữ liệu đầu ra (XML) phục vụ quản lý, giám định và thanh toán chi phí khám chữa bệnh BHYT*.
+6. **Bộ Y tế (2024, 2026)**, *Quyết định số 3176/QĐ-BYT* ngày 29/10/2024 (sửa đổi Quyết định 4750) và *Quyết định số 1931/QĐ-BYT* ngày 29/06/2026 (sửa đổi Quyết định 3176).
+7. **Bộ Y tế (2025)**, *Thông tư số 33/2025/TT-BYT quy định thời hạn lưu trữ hồ sơ, tài liệu ngành y tế*, ban hành và có hiệu lực ngày 01/07/2025.
+8. **Chính phủ (2026)**, *Nghị định số 330/2026/NĐ-CP quy định xử phạt vi phạm hành chính trong lĩnh vực an ninh mạng và bảo vệ dữ liệu cá nhân*, ngày 19/08/2026.
+9. **Axelsson, S. (2000)**, *"The Base-Rate Fallacy and the Difficulty of Intrusion Detection"*, ACM Transactions on Information and System Security (TISSEC), vol. 3, no. 3, pp. 186–205, 2000 (bản hội nghị: ACM CCS 1999).
+10. **SigmaHQ**, *Sigma Specification*. https://github.com/SigmaHQ/sigma-specification
+11. **Orange Cyberdefense**, *Game of Active Directory (GOAD)*. https://github.com/Orange-Cyberdefense/GOAD
+12. **Updyke, D. et al. (2018)**, *"GHOSTS in the Machine: A Framework for Cyber-Warfare Exercise NPC Simulation"*, Technical Report CMU/SEI-2018-TR-005, Software Engineering Institute, Carnegie Mellon University. DOI 10.1184/R1/12363029.v1 (cơ sở phương pháp luận cho bộ sinh nhiễu).
+13. **Riddle, A., Westfall, K., Bates, A. (2024)**, *"ATLASv2: ATLAS Attack Engagements, Version 2"*, arXiv:2401.01341 (dataset benign + attack gán nhãn theo thời gian).
+14. **Ferriyan, A. et al. (2021)**, *"Generating Network Intrusion Detection Dataset Based on Real and Encrypted Synthetic Attack Traffic"*, Applied Sciences, 11(17), 7868. DOI 10.3390/app11177868.
+15. **CISA (2020)**, *#StopRansomware: Healthcare and Public Health (HPH) Sector* (Advisory AA20-302A). https://www.cisa.gov/stopransomware/healthcare-and-public-health-sector
+16. **Davis, J., Goadrich, M. (2006)**, *"The Relationship Between Precision-Recall and ROC Curves"*, ICML 2006, pp. 233–240. DOI 10.1145/1143844.1143874.
+17. **Saito, T., Rehmsmeier, M. (2015)**, *"The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets"*, PLOS ONE 10(3): e0118432. DOI 10.1371/journal.pone.0118432.
+18. **Sommer, R., Paxson, V. (2010)**, *"Outside the Closed World: On Using Machine Learning for Network Intrusion Detection"*, IEEE Symposium on Security and Privacy. DOI 10.1109/SP.2010.25.
+19. **Hassan, W. U. et al. (2019)**, *"NoDoze: Combatting Threat Alert Fatigue with Automated Provenance Triage"*, NDSS 2019.
+20. **Atkinson, J. (2019)**, *"Introducing the Funnel of Fidelity"*, SpecterOps Blog, 20/11/2019. https://specterops.io/blog/2019/11/20/introducing-the-funnel-of-fidelity/
+21. **Chuvakin, A. (2020)**, *"Can We Have 'Detection as Code'?"*, 21/09/2020. https://securityboulevard.com/2020/09/can-we-have-detection-as-code/
 
 ## Thuật ngữ viết tắt nội bộ
 
@@ -234,7 +236,7 @@ Bảng đối chiếu các ký hiệu dùng trong repo.
 | **OOTB** | Out-of-the-Box: luật có sẵn, chưa tinh chỉnh. |
 | **EP-PS-4104** | Lớp endpoint bổ trợ, luật trên PowerShell Script Block Logging (Event 4104). |
 | **1A / 1B / 1C** | Dò SPN: `setspn` mặc định / ADSI chậm dưới ngưỡng V3 / ADSI dồn dập khoảng 80 truy vấn. |
-| **2A / 2B / 2C / 2D** | Kerberoast: RC4 `0x17` tới tài khoản legacy / AES `0x12` / một vé AES (chỉ seed_2) / quét nhiều SPN. |
+| **2A / 2B / 2C / 2D** | Kerberoast: RC4 `0x17` tới tài khoản legacy / AES `0x12` / một vé AES (chỉ ở đợt biến thể, chấm riêng) / quét nhiều SPN. |
 | **P2 / P3 / P4C / P4 / P5** | SQL: leo quyền sysadmin / `xp_cmdshell` / đọc lặp từng hồ sơ dưới `SVC_HIS_Report` / đọc và xóa bệnh án / tắt audit. |
 | **pha ngoài V1** | Pha nằm ngoài phạm vi bắt của V1, vì né chữ ký của V1 hoặc vì V1 thiếu log SQL; trong nhóm sau, P4C tách riêng để thử whitelist của V4 (`docs/METHODOLOGY.md` mục 3; cột `phase_recall_ngoai_v1_rate`). |
 | **EMR / HIS** | Bệnh án điện tử / phần mềm quản lý phòng khám dùng CSDL bệnh án. |

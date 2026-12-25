@@ -3,13 +3,15 @@
     Test-GroundTruth.ps1
     Kiểm mốc ground truth ngay sau khi tấn công, trước khi Stop máy. Chỉ đọc file, không sửa gì.
 .DESCRIPTION
-    Lỗi (phải thu lại pha đó): thiếu pha, START/END không thành cặp, END <= START,
-      khoảng cách tới pha sau < 1 giây hoặc 2 pha chồng nhau.
+    Lỗi (phải thu lại): thiếu pha, START/END không thành cặp, END <= START, khoảng cách tới pha sau < 1 giây hoặc 2 pha chồng nhau,
+      2B/2D cách pha SC2 trước < 600 giây, 1C cách 1B < 60 giây, thiếu mốc BASELINE,MARK hoặc mốc nằm sai chỗ,
+      mốc cụm báo cáo (DRIFT) không đủ một cặp hoặc nằm chung file với tập chính.
     Cảnh báo (xem lại): khoảng cách < 10 giây (bước gán nhãn nới mỗi đầu 5 giây nên 2 pha sẽ chạm nhau),
-      pha chạy 2 lần, pha quá ngắn (< 50 ms) hoặc quá dài.
+      P3 -> P4C, P4C -> P4 cách nhau < 60 giây, pha chạy 2 lần, pha quá ngắn (< 50 ms) hoặc quá dài.
 .EXAMPLE
     .\Test-GroundTruth.ps1 -Path C:\ground_truth.csv            # WS01
     .\Test-GroundTruth.ps1 -Path C:\ground_truth_sql.log        # SRV02
+    .\Test-GroundTruth.ps1 -Path C:\ground_truth_drift.csv      # WS01, đợt biến thể của seed_2 (guide §8.6a)
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Path,
@@ -34,12 +36,16 @@ else {
 $lines = @($text -split "`r?`n")
 $marks = @()
 $baselineMarks = @()
+$driftMarks = @()
 
 for ($i = 0; $i -lt $lines.Count; $i++) {
     $l = $lines[$i].Trim()
     if ($l -match '^"?(\d{4}-\d\d-\d\dT[^",]+)"?,"?BASELINE"?,"?MARK"?$') {
         # Mốc kết thúc baseline (không phải pha tấn công) do Invoke-ReportBurstCluster.ps1 ghi.
         $baselineMarks += [DateTimeOffset]::Parse($Matches[1], $Inv)
+    } elseif ($l -match '^"?(\d{4}-\d\d-\d\dT[^",]+)"?,"?DRIFT"?,"?(START|END)"?$') {
+        # Cụm báo cáo hợp lệ ở đợt biến thể của seed_2, không phải pha tấn công.
+        $driftMarks += [pscustomobject]@{ Kind = $Matches[2]; Time = [DateTimeOffset]::Parse($Matches[1], $Inv) }
     } elseif ($l -match '^"?(\d{4}-\d\d-\d\dT[^",]+)"?,"?([^",]+)"?,"?(START|END)"?$') {
         # ground_truth.csv
         $marks += [pscustomobject]@{ Phase = $Matches[2]; Kind = $Matches[3]; Time = [DateTimeOffset]::Parse($Matches[1], $Inv) }
@@ -66,9 +72,9 @@ for ($i = 0; $i -lt $lines.Count; $i++) {
 }
 if (-not $Expected) {
     $variantPhases = @($marks.Phase | Where-Object { $_ -like 'SC3-VAR-*' } | Select-Object -Unique)
-    if ($variantPhases.Count) { $Expected = $variantPhases }   # biến thể SC3 "tắt audit trước": SC3-VAR-P2 + SC3-VAR-AUDITOFF
+    if ($driftMarks.Count -or ($marks.Phase -contains 'SC2-2C')) { $Expected = @('SC2-2C') }   # đợt biến thể: cụm báo cáo + 2C
+    elseif ($variantPhases.Count) { $Expected = $variantPhases }   # biến thể SC3 "tắt audit trước": SC3-VAR-P2 + SC3-VAR-AUDITOFF
     elseif ($marks.Phase -like 'SC3-*') { $Expected = 'SC3-P2', 'SC3-P3', 'SC3-P4', 'SC3-P4C', 'SC3-P5' }
-    # SC2-2C chỉ chạy ở seed_2 nên không bắt buộc mặc định. Seed_2: truyền -Expected SC1-1A,SC1-1B,SC1-1C,SC2-2A,SC2-2B,SC2-2C,SC2-2D để kiểm cả 2C (dùng dấu phẩy cho mảng).
     else { $Expected = 'SC1-1A', 'SC1-1B', 'SC1-1C', 'SC2-2A', 'SC2-2B', 'SC2-2D' }
 }
 
@@ -128,20 +134,42 @@ if ($b1c.Count -and $b1b.Count) {
     }
 }
 
+# P4C được guide §7.3 tách khỏi P3 và P4 bằng 90 giây chờ. Chờ thiếu không làm V3 đếm chung (P4C chạy tài khoản khác) nên chỉ cảnh báo.
+foreach ($pair in @('SC3-P3', 'SC3-P4C'), @('SC3-P4C', 'SC3-P4')) {
+    $x = @($spans | Where-Object Phase -eq $pair[0]); $y = @($spans | Where-Object Phase -eq $pair[1])
+    if ($x.Count -and $y.Count) {
+        $gapP = ($y[0].Start - $x[-1].End).TotalSeconds
+        if ($gapP -ge 10 -and $gapP -lt 60) { $warnings += "$($pair[0]) -> $($pair[1]): cach nhau $([Math]::Round($gapP)) giay (guide 7.3 cho it nhat 90 giay)." }
+    }
+}
+
 # Mốc kết thúc baseline (BASELINE,MARK): V3 (--threshold auto/--sweep) tính ngưỡng chỉ trên sự kiện trước mốc này.
-# File WS01 (có pha SC1/SC2) phải có mốc, và mốc phải nằm trước pha tấn công đầu tiên (baseline -> cụm báo cáo nếu là seed_2 -> tấn công).
-$hasWs01Phase = @($marks.Phase | Where-Object { $_ -like 'SC1-*' -or $_ -like 'SC2-*' }).Count -gt 0
+# File WS01 (có pha SC1/SC2) phải có mốc, và mốc phải nằm trước pha tấn công đầu tiên (soak -> mốc -> tấn công).
+$hasWs01Phase = @($marks.Phase | Where-Object { $_ -like 'SC1-*' -or ($_ -like 'SC2-*' -and $_ -ne 'SC2-2C') }).Count -gt 0
 if ($baselineMarks.Count) {
     $firstStart = if ($spans.Count) { $spans[0].Start } else { $null }
     foreach ($bm in $baselineMarks) {
         if ($firstStart -and $bm -ge $firstStart) {
-            $errors += "Moc BASELINE,MARK ($($bm.ToString('HH:mm:ss'))) khong nam truoc pha tan cong dau tien ($($firstStart.ToString('HH:mm:ss'))) -> baseline V3 se lan vao pha tan cong. Chay lai dung thu tu: soak -> moc -> cum bao cao -> tan cong."
+            $errors += "Moc BASELINE,MARK ($($bm.ToString('HH:mm:ss'))) khong nam truoc pha tan cong dau tien ($($firstStart.ToString('HH:mm:ss'))) -> baseline V3 se lan vao pha tan cong. Chay lai dung thu tu: soak -> moc -> tan cong."
         }
     }
     if ($baselineMarks.Count -gt 1) { $warnings += "Co $($baselineMarks.Count) moc BASELINE,MARK; label_alerts lay moc som nhat." }
     Write-Host "[i] Moc ket thuc baseline: $(($baselineMarks | Sort-Object | ForEach-Object { $_.ToString('HH:mm:ss') }) -join ', ')" -ForegroundColor Cyan
 } elseif ($hasWs01Phase) {
-    $warnings += "Khong thay moc BASELINE,MARK trong file nay. V3 (--threshold auto/--sweep) se dung khi gan nhan. Chay Invoke-ReportBurstCluster.ps1 (ghi moc; seed_2 them -Drift) sau soak, truoc tan cong."
+    $errors += "Khong thay moc BASELINE,MARK trong file nay, khong tinh duoc nguong V3. Chay Invoke-ReportBurstCluster.ps1 sau soak, truoc tan cong."
+}
+
+# Đợt biến thể (guide §8.6a): đúng một cặp DRIFT, ở file riêng, cụm nằm gọn trong 1 phút (cửa sổ của SC3-V3).
+if ($driftMarks.Count -or ($marks.Phase -contains 'SC2-2C')) {
+    $ds = @($driftMarks | Where-Object Kind -eq 'START'); $de = @($driftMarks | Where-Object Kind -eq 'END')
+    if ($baselineMarks.Count -or $hasWs01Phase) { $errors += "Cum bao cao hoac 2C nam chung file voi tap chinh. Dot bien the phai ghi vao ground_truth_drift.csv (guide 8.6a)." }
+    if ($ds.Count -ne 1 -or $de.Count -ne 1) { $errors += "DRIFT: $($ds.Count) START va $($de.Count) END (can dung 1 cap)." }
+    elseif ($de[0].Time -le $ds[0].Time) { $errors += "DRIFT: END <= START." }
+    else {
+        $sec = ($de[0].Time - $ds[0].Time).TotalSeconds
+        Write-Host "[i] Cum bao cao (DRIFT): $($ds[0].Time.ToString('HH:mm:ss')) -> $($de[0].Time.ToString('HH:mm:ss')), $([Math]::Round($sec)) giay" -ForegroundColor Cyan
+        if ($sec -gt 60) { $warnings += "Cum bao cao dai hon 60 giay, co the khong cham nguong SC3-V3." }
+    }
 }
 
 $spans | Format-Table Phase, @{n = 'Start'; e = { $_.Start.ToString('HH:mm:ss.fff') } }, @{n = 'End'; e = { $_.End.ToString('HH:mm:ss.fff') } }, Seconds -AutoSize | Out-String -Width 160 | Write-Host

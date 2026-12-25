@@ -15,7 +15,7 @@ elastic.co). Chỗ luật của đồ án khác luật gốc được ghi ở d�
   (`selection_cli_1..3`). `sc1_v1` không giữ `selection_img`, chỉ khớp `CommandLine` với 4 chuỗi: `SharpHound`, `--CollectionMethods`,
   `-c All`, `Invoke-BloodHound`. Bản này rộng hơn gốc ở phần tham số và mất khả năng nhận ra file đã đổi tên qua metadata.
   Lab chạy `setspn`, không chạy SharpHound, nên khác biệt này không ảnh hưởng số đo.
-- Nhánh `setspn -Q` trong `sc1_v1` kế thừa rule SigmaHQ "Potential SPN Enumeration Via Setspn.EXE" (id b2b8de0a-a0b5-4a59-8070-6b0a95f18da8, DRL-1.1), đồ án chỉ gộp hai rule vào một file; đã ghi trong `_upstream_reference/NOTICE.md`.
+- Nhánh `setspn -Q` trong `sc1_v1` kế thừa rule SigmaHQ "Potential SPN Enumeration Via Setspn.EXE", Markus Neis và keepwatch (id 1eeed653-dbc8-4187-ad0c-eeebb20e6599, DRL-1.1), đồ án chỉ gộp hai rule vào một file; đã ghi trong `_upstream_reference/NOTICE.md`.
 
 ### SC2-V1 (Kerberoasting RC4 0x17)
 - Nguồn: SigmaHQ `win_security_susp_rc4_kerberos.yml`, Florian Roth, 2017-02-06 (modified 2022-06-19).

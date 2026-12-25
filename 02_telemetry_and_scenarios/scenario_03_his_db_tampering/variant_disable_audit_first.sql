@@ -8,7 +8,7 @@
 --   Sau khi audit OFF,
 --   cac buoc DELETE/doc khong con sinh 33205 (dung nhu ke tan cong muon) - nhung da bi phat hien o buoc tat.
 --
--- Chi chay o lan thu danh gia, khong dung luc tune. Cach chay: guide §8.6.
+-- Chi chay o lan thu danh gia, khong dung luc tune. Cach chay: guide §8.6b.
 -- Tien de: §7.4 da DROP sysadmin nen phai chay trong phien single-user (net start MSSQLSERVER /mSQLCMD) duoi chinh
 --   SVC_HIS_Database (local admin = sysadmin tam thoi); file tu them minh vao sysadmin vinh vien o buoc P2 duoi.
 -- Thu tu: P2 len sysadmin -> tat audit -> doc/xoa (doc/xoa khong con 33205). Hai moc VARIANT_P2 va VARIANT_AUDITOFF

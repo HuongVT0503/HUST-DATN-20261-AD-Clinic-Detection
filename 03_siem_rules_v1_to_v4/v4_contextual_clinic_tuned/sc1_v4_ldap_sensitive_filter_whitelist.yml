@@ -27,6 +27,7 @@ detection:
       - 'description=*Pass'
   filter_his_identity_source:
     # whitelist: chi bo qua khi ca hai dung (tai khoan HIS va tu may tram HIS).
+    # Khi trien khai chi giu filter nay neu baseline cho thay HIS co truy van LDAP nhay cam (METHODOLOGY muc 6).
     # Danh tinh la dieu kien tach chinh (IT/attacker cung o WS01); IP chi thu hep pham vi whitelist.
     SubjectUserName: 'SVC_HIS_Sync'
     IpAddress: '172.31.10.30'     # WS01 - ghim IP tinh, xem AWS_EC2_3VM_DEPLOYMENT_GUIDE.md muc 1.2

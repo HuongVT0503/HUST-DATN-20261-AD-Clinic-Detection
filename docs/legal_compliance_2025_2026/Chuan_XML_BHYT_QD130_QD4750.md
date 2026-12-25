@@ -53,6 +53,7 @@ Lưu ý: các con số tỷ lệ giảm cảnh báo sẽ điền sau khi replay.
 
 - Quyết định 130/QĐ-BYT (TVPL): https://thuvienphapluat.vn/van-ban/the-thao-y-te/Quyet-dinh-130-QD-BYT-2023-chuan-dinh-dang-du-lieu-dau-ra-phuc-vu-quan-ly-chi-phi-kham-chua-benh-553072.aspx
 - Quyết định 130 bản PDF (LuatVietnam): https://luatvietnam.vn/y-te/quyet-dinh-130-qd-byt-241607-d1.html
+- Quyết định 4750/QĐ-BYT (sửa đổi 130, LuatVietnam): https://luatvietnam.vn/y-te/quyet-dinh-4750-qd-byt-2023-sua-doi-bo-sung-quyet-dinh-130-qd-byt-286670-d1.html
 - Quyết định 3176/QĐ-BYT (sửa đổi 4750, LuatVietnam): https://luatvietnam.vn/y-te/quyet-dinh-3176-qd-byt-2024-sua-doi-quyet-dinh-4750-qd-byt-sua-doi-quy-dinh-chuan-du-lieu-dau-ra-370146-d1.html
 - Quyết định 1931/QĐ-BYT (sửa đổi 3176, LuatVietnam): https://luatvietnam.vn/y-te/quyet-dinh-1931-qd-byt-2026-sua-doi-bo-sung-quy-dinh-chuan-du-lieu-kham-chua-benh-452619-d1.html
 

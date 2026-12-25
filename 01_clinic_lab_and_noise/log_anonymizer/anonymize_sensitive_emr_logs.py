@@ -43,7 +43,7 @@ REGEX_PATIENT_NAME = re.compile(
     re.IGNORECASE,
 )
 # Gia danh hoa gia tri chan doan tu do / phac do dieu tri (PHI nhay cam) -> giu ten cot, chi che gia tri trong dau nhay.
-REGEX_CLINICAL = re.compile(r"(ChanDoanICD10|PhacDoDieuTri)\s*=\s*N?'([^']*)'", re.IGNORECASE)
+REGEX_CLINICAL = re.compile(r"(ChanDoanICD10|PhacDoDieuTri)\s*=\s*N?'((?:[^']|'')*)'", re.IGNORECASE)
 
 
 def pseudonymize(raw: str, prefix: str) -> str:

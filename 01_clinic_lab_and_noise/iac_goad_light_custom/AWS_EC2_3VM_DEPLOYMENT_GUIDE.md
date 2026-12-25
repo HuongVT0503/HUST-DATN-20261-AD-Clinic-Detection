@@ -221,19 +221,16 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise
 - Kiểm phần reset mật khẩu: cuối `C:\Users\Public\it_admin_activity.log` phải ghi `Reset thanh cong 2/2`, và trên DC01 lệnh `(Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4724}).Count` phải từ 2 trở lên. 4724 là log nền, thiếu thì không ảnh hưởng số TP/FP.
 - **Thứ tự bắt buộc:** soak xong trên cả WS01 lẫn SRV02 → §6.1 → §7. Ngưỡng V3 chỉ tính trên sự kiện trước mốc `BASELINE,MARK` ghi ở §6.1, nên ghi mốc khi SRV02 chưa soak xong sẽ làm sai baseline SC3.
 - Đổi bộ nhiễu: thêm `-Seed <số>`. Hai lần chạy phải chọn 2 seed cách xa nhau (ví dụ `20225135` và `20260002`), vì phần giao ca dùng `seed + số tuần` nên 2 seed liền nhau sẽ trùng một phần nhiễu.
-- `-SkipITAdmin` nếu tài khoản chưa có quyền reset mật khẩu; `-SkipBackup` nếu chưa tạo `C:\SQLBackup`.
+- `-SkipITAdmin` bỏ phần rà soát AD và reset mật khẩu của `IT_Admin01` (mất luôn FP có chủ đích của SC1-V4, chỉ dùng khi chạy thử); `-SkipBackup` nếu chưa tạo `C:\SQLBackup`.
 - Muốn nhiễu chạy nền liên tục thay cho driver: `.\Register-ClinicNoiseScheduledTasks.ps1` trên WS01 (3 task: giao ca dưới SYSTEM, sync dưới `SVC_HIS_Sync`, monitoring dưới `SVC_Monitoring`; cả `SVC_HIS_Sync` và `SVC_Monitoring` cần quyền *Log on as a batch job* trên WS01).
-### 6.1 Mốc kết thúc baseline, và cụm báo cáo ở seed_2 (WS01; sau §6, trước §7)
-Chạy trên **WS01** bằng `CLINIC\Administrator`, sau khi §6 đã xong trên cả hai máy và §8.4 đã đạt:
+### 6.1 Mốc kết thúc baseline (WS01; sau §6, trước §7)
+Chạy trên **WS01** bằng `CLINIC\Administrator`, sau khi §6 đã xong trên cả hai máy và §8.4 đã đạt. Hai seed làm giống nhau:
 ```powershell
 cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise_generators
-.\Invoke-ReportBurstCluster.ps1                          # seed_1: chỉ ghi mốc
-# .\Invoke-ReportBurstCluster.ps1 -Seed 20260002 -Drift   # seed_2: ghi mốc + cụm báo cáo, cùng seed với Invoke-ClinicNoiseSoak.ps1
+.\Invoke-ReportBurstCluster.ps1
 Get-Content C:\ground_truth.csv                   # phải có 1 dòng ...,BASELINE,MARK
 ```
-- Script ghi mốc `BASELINE,MARK` vào `C:\ground_truth.csv` rồi chờ 75 giây. Với `-Drift` (chỉ seed_2) script chạy thêm 40 tra cứu lẻ hợp lệ dưới `SVC_HIS_Report` rồi chờ 75 giây nữa.
-- Cụm chỉ có ở seed_2, giữ cỡ 40. Lý do: `docs/METHODOLOGY.md` mục 4 và 9.
-- Log của cụm: `C:\Users\Public\his_report_burst.log`; dòng cuối phải là `Xong 40/40 ... trong <số> giay` và số giây phải dưới 60 (cửa sổ của SC3-V3 là 1 phút). `SVC_HIS_Report` cần đăng nhập được WS01 và có login SQL (`Init_HIS_EMR_Schema.sql` mục 1c/4c).
+Script ghi mốc `BASELINE,MARK` vào `C:\ground_truth.csv` rồi chờ 75 giây. Cụm báo cáo 40 câu (`-Drift`) không chạy ở đây mà ở §8.6a.
 
 ---
 
@@ -262,13 +259,10 @@ cd ...\scenario_02_kerberoast_opsec
 .\attack_rc4_downgrade_0x17.ps1      # 2A - .NET native, nhằm SVC_LIS_Lab (legacy chỉ RC4) → vé 0x17, V1 bắt
 Start-Sleep 660                      # tách 2B khỏi 2A > 10 phút để hai pha không chung cửa sổ của SC2-V3
 .\evasion_aes256_opsec_0x12.ps1      # 2B - .NET native
-Start-Sleep 60                       # tách 2C khỏi 2B (chỉ lần thu đánh giá). Chờ ở đây vì 4104 ghi lúc script khởi chạy
-.\variant_lowslow_single_ticket_0x12.ps1   # 2C: xóa cache vé, xin đúng 1 vé
-Start-Sleep 660                      # tách 2D khỏi pha trước > 10 phút (cửa sổ của SC2-V3)
+Start-Sleep 660                      # tách 2D khỏi 2B > 10 phút (cửa sổ của SC2-V3)
 .\attack_kerberoast_sweep_multi_spn.ps1 -Spns 'HTTP/pacs.clinic.local','MSSQLSvc/srv02.clinic.local:1433','MSSQLSvc/srv02.clinic.local:1434','MSSQLSvc/backup.clinic.local:1433'     # 2D - giữ nguyên -Spns: bỏ đi thì script tự quét LDAP, sinh 1644 lạc vào SC1
 ```
-> 2B và 2C cùng xin vé `SVC_HIS_Database` nên chung cửa sổ vẫn chỉ tính 1 SPN, không cần tách thêm.
-> Biến thể 2C chỉ chạy ở lần thu dùng để đánh giá, không dùng lúc tune ngưỡng V3 (giữ tính độc lập tune/test).
+> Pha 2C không chạy ở đây mà ở §8.6a (chỉ seed_2).
 > Pha 2D (sweep) cần các SPN đã được tạo ở Phần AD (`Import-ClinicADUsers.ps1` tự tạo 4 tài khoản dịch vụ có SPN); không cần bước thủ công.
 
 ### 7.3 Kịch bản 3 (SRV02: P2 leo quyền, rồi P3->P4C->P4->P5)
@@ -327,16 +321,15 @@ Kiểm P4C đã ghi đủ audit (cửa sổ `CLINIC\Administrator`):
 (Get-WinEvent -FilterHashtable @{LogName='Application'; Id=33205} | Where-Object { $_.Message -match 'SVC_HIS_Report' -and $_.Message -match "MaBenhAn = 'BA" -and $_.Message -match 'SoCCCD' }).Count   # khoảng 80
 ```
 
-Ground truth: `C:\ground_truth.csv` (WS01, SC1/SC2) + `C:\ground_truth_sql.log` (SRV02, SC3) + `C:\ground_truth_variant.log` (SRV02, biến thể SC3, chạy ở §8.6 sau khi đã xuất log chính).
+Ground truth: `C:\ground_truth.csv` (WS01, SC1/SC2) + `C:\ground_truth_sql.log` (SRV02, SC3) + `C:\ground_truth_variant.log` (SRV02, biến thể SC3, chạy ở §8.6b sau khi đã xuất log chính).
 
 Kiểm mốc ngay sau khi tấn công xong, trước khi xuất log (script chỉ đọc file):
 ```powershell
 cd ...\02_telemetry_and_scenarios
-.\Test-GroundTruth.ps1 -Path C:\ground_truth.csv        # WS01, seed_1 (không có 2C)
-.\Test-GroundTruth.ps1 -Path C:\ground_truth.csv -Expected SC1-1A,SC1-1B,SC1-1C,SC2-2A,SC2-2B,SC2-2C,SC2-2D   # WS01, seed_2: thiếu -Expected thì mất mốc 2C vẫn ra [OK]
+.\Test-GroundTruth.ps1 -Path C:\ground_truth.csv        # WS01
 .\Test-GroundTruth.ps1 -Path C:\ground_truth_sql.log    # SRV02
 ```
-Ra `[LOI]` (thiếu pha, END <= START, 2 pha cách nhau < 1 giây) thì chưa Stop máy: làm §7.4 rồi thu lại. `[CANH BAO]` thì xem lại, không bắt buộc thu lại (pha P5 thường chỉ dài vài ms).
+Ra `[LOI]` (thiếu pha, END <= START, 2 pha cách nhau < 1 giây, 2B/2D cách pha SC2 trước < 600 giây, 1C cách 1B < 60 giây, thiếu mốc `BASELINE,MARK`) thì chưa Stop máy: làm §7.4 rồi thu lại. `[CANH BAO]` thì xem lại, không bắt buộc thu lại (pha P5 thường chỉ dài vài ms).
 
 ### 7.4 Đưa lab về trạng thái sạch trước khi chạy lại
 Sau một lần tấn công, bệnh án đã bị xóa, audit đã tắt, `SVC_HIS_Database` vẫn là sysadmin. Phải trả lại trước mỗi lần thu mới. **Copy `C:\evtx` và ground truth cũ ra khỏi máy trước, vì các lệnh dưới xóa log.**
@@ -406,15 +399,8 @@ $ev | ForEach-Object {
 Kết quả mong đợi: dòng `User = SVC_HIS_Sync@CLINIC.LOCAL`, `Enc = 0x12`, `Ip = ::ffff:172.31.10.30`.
 > Rỗng -> HIS client chưa nối được bằng Windows auth qua mạng: kiểm tra §4.1(f) và (g), log `C:\Users\Public\his_sync_*.log` trên WS01, và chắc chắn đồng bộ HIS chạy ở WS01 (không phải SRV02). Thiếu 4769 hợp lệ này thì SC2 không có traffic để đo FP của whitelist.
 
-### 8.3. Kiểm tra SC2-2C và SC1-1B có để lại log không (DC01, trước khi Stop máy)
+### 8.3. Kiểm tra SC1-1B có để lại log không (DC01, trước khi Stop máy)
 ```powershell
-# Điền START/END của SC2-2C trong C:\ground_truth.csv (WS01). Nới 5 giây mỗi đầu.
-$s = [datetime]'<START SC2-2C>' ; $e = [datetime]'<END SC2-2C>'
-Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4769; StartTime=$s.AddSeconds(-5); EndTime=$e.AddSeconds(5)} | ForEach-Object {
-    $d = @{}; ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }
-    [pscustomobject]@{ Time=$_.TimeCreated; User=$d.TargetUserName; Service=$d.ServiceName; Enc=$d.TicketEncryptionType }
-} | Where-Object Service -eq 'SVC_HIS_Database'          # phải ra đúng 1 dòng
-
 # SC1-1B: truy vấn LDAP nhạy cảm từ WS01. Phải thấy bộ lọc servicePrincipalName / adminCount=1 / description trong khoảng SC1-1B.
 Get-WinEvent -FilterHashtable @{LogName='Directory Service'; Id=1644} |
     Where-Object { $_.Properties[4].Value -like '172.31.10.30*' -and $_.Properties[1].Value -match 'servicePrincipalName|adminCount=1|description=' } |
@@ -447,11 +433,53 @@ sqlcmd -S localhost -E -C -W -Q "SELECT DISTINCT RTRIM(action_id) AS action_id, 
 
 Bảng trên đã đối chiếu trên SQL Server 2022 Express (16.0.4335.5). Mã khác thì sửa `sc3_v4_...yml`, saved query và `event_count_queries.csv`, commit rồi mới thu seed_1.
 
-### 8.6. Biến thể SC3: tắt audit trước (chỉ lần thu đánh giá, SRV02)
-Chỉ làm sau khi đã xuất 9 `.evtx` chính ở §8 và đã copy `C:\evtx` cùng ground truth ra khỏi máy, vì bước này xóa log Application. Biến thể đổi thứ tự (tắt audit trước rồi mới đọc/xóa) để chứng minh lệnh tắt audit tự sinh 33205 CRITICAL, nên ghi ra tệp `.evtx` riêng. Trước khi chạy: làm phần SQL của §7.4 trên SRV02 (DROP sysadmin, tắt xp_cmdshell, nạp lại bệnh án, bật lại audit), không làm phần xóa log và `C:\evtx` của §7.4. **Lưu ý quyền:** §7.4 đã DROP `SVC_HIS_Database` khỏi sysadmin, nên biến thể phải leo thang lại qua single-user mode (như P2 §7.3), chạy dưới chính `CLINIC\SVC_HIS_Database` — nếu chạy bằng Administrator thì sai thủ phạm, còn chạy bằng `SVC_HIS_Database` ở chế độ thường thì bị từ chối `ALTER SERVER ROLE/AUDIT`.
+### 8.6. Hai đợt biến thể (chỉ seed_2, không cần soak lại)
+Hai đợt này kiểm riêng từng cơ chế, ghi ra `.evtx` và ground truth riêng, không cộng vào Precision và tỉ lệ pha của tập chính (`docs/METHODOLOGY.md` mục 11).
+
+**Chuẩn bị chung:** đã xuất 9 `.evtx` chính ở §8 và đã copy `C:\evtx` cùng ground truth ra khỏi máy. Sau đó làm phần SQL của §7.4 trên SRV02 (DROP sysadmin, tắt `xp_cmdshell`, nạp lại bệnh án, bật lại audit), không làm phần xóa log và `C:\evtx`. Bỏ bước này thì audit vẫn tắt từ P5 và bảng bệnh án vẫn trống, đợt 8.6a không có 33205. Làm một lần cho cả hai đợt; chạy 8.6a trước vì 8.6b tắt audit.
+
+#### 8.6a. Cụm báo cáo 40 câu và pha 2C (WS01, khoảng 10 phút)
+```powershell
+# 1. Xóa log cũ (CLINIC\Administrator, từng máy)
+wevtutil cl Security                                    # DC01
+wevtutil cl Application                                 # SRV02
+wevtutil cl Microsoft-Windows-PowerShell/Operational    # WS01
+
+# 2. WS01, CLINIC\Administrator: cụm báo cáo, rồi mở quyền ghi mốc cho phiên BS_BacSi001
+cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise_generators
+.\Invoke-ReportBurstCluster.ps1 -Seed 20260002 -Drift
+icacls C:\ground_truth_drift.csv /grant "CLINIC\Domain Users:(M)"
+
+# 3. WS01, phiên BS_BacSi001 (mở như §7.0): pha 2C
+cd ...\scenario_02_kerberoast_opsec
+.\variant_lowslow_single_ticket_0x12.ps1
+
+# 4. Kiểm mốc (WS01), rồi xuất log
+cd ...\02_telemetry_and_scenarios
+.\Test-GroundTruth.ps1 -Path C:\ground_truth_drift.csv
+wevtutil epl Security                                 "C:\evtx\dc01_security_variant_drift.evtx"            # DC01
+wevtutil epl Application                              "C:\evtx\srv02_application_variant_drift.evtx"        # SRV02
+wevtutil epl Microsoft-Windows-PowerShell/Operational "C:\evtx\ws01_powershell_4104_variant_drift.evtx"     # WS01
+```
+Kiểm trước khi chuyển sang 8.6b:
+- `C:\Users\Public\his_report_burst.log`: dòng cuối là `Xong 40/40 ... trong <số> giay`, số giây dưới 60 (cửa sổ của SC3-V3 là 1 phút).
+- SRV02: đủ 40 sự kiện của cụm.
+```powershell
+(Get-WinEvent -FilterHashtable @{LogName='Application'; Id=33205} | Where-Object { $_.Message -match 'server_principal_name:CLINIC\\SVC_HIS_Report' -and $_.Message -match "MaBenhAn = 'BA" }).Count   # 40
+```
+- DC01: đúng 1 vé của 2C.
+```powershell
+Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4769} | ForEach-Object {
+    $d = @{}; ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }
+    [pscustomobject]@{ Time=$_.TimeCreated; User=$d.TargetUserName; Service=$d.ServiceName; Enc=$d.TicketEncryptionType }
+} | Where-Object { $_.Service -eq 'SVC_HIS_Database' -and $_.User -like 'BS_BacSi001*' }   # đúng 1 dòng, Enc = 0x12
+```
+
+#### 8.6b. Tắt audit trước (SRV02)
+Làm sau phần chuẩn bị chung ở trên và sau khi đã xuất log của 8.6a. Biến thể đổi thứ tự (tắt audit trước rồi mới đọc/xóa) để chứng minh lệnh tắt audit tự sinh 33205 CRITICAL, nên ghi ra tệp `.evtx` riêng. **Lưu ý quyền:** §7.4 đã DROP `SVC_HIS_Database` khỏi sysadmin, nên biến thể phải leo thang lại qua single-user mode (như P2 §7.3), chạy dưới chính `CLINIC\SVC_HIS_Database` — nếu chạy bằng Administrator thì sai thủ phạm, còn chạy bằng `SVC_HIS_Database` ở chế độ thường thì bị từ chối `ALTER SERVER ROLE/AUDIT`.
 ```powershell
 # Trong cửa sổ PowerShell của SVC_HIS_Database đã nâng quyền (như §7.3 B1->B3; whoami ra clinic\svc_his_database, High integrity):
-wevtutil cl Application      # đã xuất file chính ở §8 rồi mới xóa; không xóa thì sự kiện bị đếm 2 lần
+wevtutil cl Application      # đã xuất file của 8.6a rồi mới xóa; không xóa thì sự kiện bị đếm 2 lần
 net stop MSSQLSERVER ; net start MSSQLSERVER /mSQLCMD    # single-user (chỉ sqlcmd): local admin = sysadmin tạm thời (file tự thêm mình vào sysadmin vĩnh viễn)
 sqlcmd -S localhost -E -C -i .\variant_disable_audit_first.sql | Tee-Object C:\ground_truth_variant.log -Append
 net stop MSSQLSERVER ; net start MSSQLSERVER       # trở lại multi-user
@@ -462,7 +490,7 @@ wevtutil epl Application "C:\evtx\srv02_application_variant_audit_first.evtx"
 ---
 
 ## 9. Hủy hạ tầng
-Xác nhận đủ 9 `.evtx` (gồm `ws01_powershell_4104.evtx`) + 2 ground truth (`ground_truth.csv`, `ground_truth_sql.log`) + **`sid_samaccountname_map.csv`** (bắt buộc cho enrich 4104 lúc replay) đọc được. **Lần thu đánh giá (có biến thể SC3):** thêm tệp thứ 10 `srv02_application_variant_audit_first.evtx` + ground truth thứ 3 `ground_truth_variant.log` — phải copy cả 2 cái này ra ngoài (và chạy `Test-GroundTruth.ps1 -Path C:\ground_truth_variant.log -Expected SC3-VAR-P2,SC3-VAR-AUDITOFF`) trước khi Terminate, nếu không mất dữ liệu biến thể. Xong mới EC2 -> chọn 3 máy -> Instance state -> **Terminate**.
+Xác nhận đủ 9 `.evtx` (gồm `ws01_powershell_4104.evtx`) + 2 ground truth (`ground_truth.csv`, `ground_truth_sql.log`) + **`sid_samaccountname_map.csv`** (bắt buộc cho enrich 4104 lúc replay) đọc được. **seed_2 (có hai đợt biến thể §8.6):** thêm 3 tệp `*_variant_drift.evtx` + `ground_truth_drift.csv` của 8.6a, và `srv02_application_variant_audit_first.evtx` + `ground_truth_variant.log` của 8.6b — phải copy hết ra ngoài (và chạy `Test-GroundTruth.ps1 -Path C:\ground_truth_variant.log -Expected SC3-VAR-P2,SC3-VAR-AUDITOFF`) trước khi Terminate, nếu không mất dữ liệu biến thể. Xong mới EC2 -> chọn 3 máy -> Instance state -> **Terminate**.
 
 ---
 
@@ -482,7 +510,7 @@ Xem `04_evaluation_and_datasets/REPLAY_RUNBOOK.md` (bật ELK, nạp `.evtx`, ch
 | 4769 | Security | DC01 | SC2 2A–2D + nền từ WS01: `SVC_HIS_Sync` và `SVC_HIS_Report` (tới `SVC_HIS_Database`), `SVC_Monitoring` (tới 2 SQL instance) |
 | 5140/5145 | Security | SRV02 | Nhiễu nền: truy cập SMB BenhAn$ (không luật nào dùng) |
 | 15457 | Application | SRV02 | SC3-P3 (xp_cmdshell) |
-| 33205 | Application | SRV02 | SC3-P2, P4C, P4, P5 + nền: tra cứu lẻ và đọc cuối ngày của HIS, backup, cụm báo cáo 40 câu (seed_2) |
+| 33205 | Application | SRV02 | SC3-P2, P4C, P4, P5 + nền: tra cứu lẻ và đọc cuối ngày của HIS, backup |
 | 4104 | Microsoft-Windows-PowerShell/Operational | WS01 | EP-PS-4104 (recon/kerberoast qua PowerShell ScriptBlock, bổ trợ SC1/SC2) -> tệp `ws01_powershell_4104.evtx` |
 
 Dòng nào không có `.evtx` tương ứng ở §8 -> xuất thiếu.

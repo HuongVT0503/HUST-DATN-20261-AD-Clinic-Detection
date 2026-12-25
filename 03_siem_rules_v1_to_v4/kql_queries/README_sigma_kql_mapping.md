@@ -6,7 +6,7 @@ thủ công từ file Sigma tương ứng cho lược đồ Winlogbeat 8.12.2 c�
 
 | Saved query (title) | Dịch từ file Sigma | Ghi chú |
 | --- | --- | --- |
-| `SC1_V1_Default_SharpHound_CLI` | `v1_default_ootb/sc1_v1_bloodhound_sharphound.yml` | Sysmon 1; cả hai nhánh kế thừa SigmaHQ (setspn: `b2b8de0a-a0b5-4a59-8070-6b0a95f18da8`, DRL-1.1) |
+| `SC1_V1_Default_SharpHound_CLI` | `v1_default_ootb/sc1_v1_bloodhound_sharphound.yml` | Sysmon 1; cả hai nhánh kế thừa SigmaHQ (setspn: `1eeed653-dbc8-4187-ad0c-eeebb20e6599`, DRL-1.1) |
 | `SC1_V2_Widened_All_1644` | `v2_widened_evasion/sc1_v2_ldap_1644_all_queries.yml` | bắt hết 1644 |
 | `SC1_V3_Threshold_1644_PerSource` | `v3_threshold_sliding_window/sc1_v3_ldap_1644_threshold_50_per_min.yml` | xem mục ngưỡng ở dưới |
 | `SC1_V4_Tuned_LDAP_1644_Clinic` | `v4_contextual_clinic_tuned/sc1_v4_ldap_sensitive_filter_whitelist.yml` | whitelist danh tính+IP |
@@ -27,7 +27,7 @@ Saved query của Kibana (bộ lọc Discover) **không tự đếm theo cửa s
 1. **Elastic Threshold rule** (Security -> Rules -> Create -> Threshold): dùng chính KQL base làm query, đặt `Group by = source.ip` (hoặc `TargetUserName`), `Threshold = N`, `Window = T` -> cách "chạy thật" tương đương Sigma Correlation.
 2. **Trong script đánh giá** (`04_evaluation_and_datasets/notebooks_and_scripts/`): đếm số sự kiện/cửa sổ khi gán nhãn -> cho việc lập bảng TP/FP.
 
-Ngưỡng `N`, `T` trong file V3 là **placeholder** — phải tune từ baseline 7 ngày (xem `Clinic_IT_Morning_Review_Playbook.md`); ghi rõ số được chọn và lý do vào quyển.
+Ngưỡng `N`, `T` trong file V3 là **placeholder** — phải tune từ baseline 7 ngày (xem `Clinic_IT_Morning_Review_Playbook.md`). Trong đồ án N = max baseline + 1 của seed_1 (`docs/METHODOLOGY.md` mục 4).
 
 ## Lưu ý trường (field) có thể lệch khi Winlogbeat phân tích
 - `winlog.event_data.SubjectUserName` / `TargetUserName` / `ServiceName` / `TicketEncryptionType`: kiểm tra Discover một document mẫu để chắc tên field đúng (một số sự kiện đẩy nội dung vào `message`).
@@ -52,8 +52,8 @@ Ngưỡng `N`, `T` trong file V3 là **placeholder** — phải tune từ baseli
 - Hoa thường: Sigma không phân biệt, còn wildcard KQL trên trường `keyword`/`wildcard` thì có.
   - Nội dung do người dùng gõ (bộ lọc LDAP, script) có thể viết hoa thường tùy ý, nên KQL dùng bản chữ thường
     `SearchFilter_lc`, `ScriptBlockText_lc` (tạo ở REPLAY_RUNBOOK mục 4.2).
-  - Tên tài khoản, tên bảng (`SVC_HIS_Sync`, `HoSoBenhAn`) và tham số `-Q` được so nguyên dạng. Tên tài khoản, tên bảng do AD/SQL Server ghi theo
-    tên đã khai báo; khi áp cho hệ thống khác phải kiểm lại cách viết trong log. Riêng `-Q` ở SC1_V1 thì `setspn -q` sẽ không khớp bản KQL.
+  - Tên tài khoản, tên bảng (`SVC_HIS_Sync`, `HoSoBenhAn`) và các chuỗi dòng lệnh của SC1_V1 được so nguyên dạng. Tên tài khoản, tên bảng do AD/SQL Server ghi theo
+    tên đã khai báo; khi áp cho hệ thống khác phải kiểm lại cách viết trong log. Với SC1_V1, `setspn -q`, `sharphound`, `--collectionmethods` hay `invoke-bloodhound` viết khác hoa thường sẽ không khớp bản KQL (`-Q`, `*SharpHound*`, `*--CollectionMethods*`, `*Invoke-BloodHound*`), trong khi Sigma vẫn khớp. Đây là điểm yếu sẵn có của luật chữ ký V1, lab chạy `setspn -Q` nên không ảnh hưởng số đo.
 
 ## Trường thật sau khi replay (kiểm 10/12/2026)
 - 1644 và 33205 không có `message` khi replay trên máy không phải DC/SQL. Chạy pipeline `clinic-classic-fields` (REPLAY_RUNBOOK mục 4.1) để có `SearchFilter`/`SubjectUserName`/`source.ip` (1644) và `statement`/`action_id`/`object_name` (33205).
