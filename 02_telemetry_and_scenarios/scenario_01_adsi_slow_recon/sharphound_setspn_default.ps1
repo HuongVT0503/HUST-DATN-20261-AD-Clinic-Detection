@@ -5,7 +5,7 @@
     de luat V1 (SC1-V1) bat trung. Day la "giai phap hien co" de so sanh.
 .DESCRIPTION
     Cach 1 (mac dinh): setspn.exe -Q */* (native RSAT, khong tool ngoai) -> SC1-V1 bat chuoi nay.
-    Cach 2 (tuy chon): SharpHound.exe - binary ngoai (GhostPack), khong co trong repo, tu dat vao C:\Tools.
+    Cach 2 (tuy chon): SharpHound.exe - binary ngoai (SpecterOps), khong co trong repo, tu dat vao C:\Tools.
 .NOTES
     Lab co lap. MITRE: T1087.002, T1069.002, T1018.
     Provenance SC1-V1 va cach lay SharpHound: xem docs/PROVENANCE_detection_rules.md.

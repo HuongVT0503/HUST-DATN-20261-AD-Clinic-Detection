@@ -9,8 +9,10 @@
     - klist purge: vé của 2B còn trong cache thì Windows trả vé từ cache, không gửi TGS-REQ -> không có 4769.
     - END = START + Stopwatch: Get-Date trên Windows PowerShell chỉ mịn cỡ vài ms đến ~15 ms, thao tác
       nhanh hơn 1 nhịp đồng hồ sẽ cho START = END.
-    - Không chờ trong script: 4104 ghi toàn bộ script lúc khởi chạy, chờ trước mốc START sẽ đẩy 4104 ra ngoài
-      khoảng gán nhãn. Khoảng cách 60 giây với pha 2B nằm ở guide §7.2.
+    - Mốc START lấy ở dòng lệnh đầu tiên: 4104 ghi toàn bộ script lúc khởi chạy, nếu Add-Type hay klist chạy chậm
+      trước mốc START thì 4104 rơi ra ngoài khoảng gán nhãn (chỉ nới 5 giây) và bị tính FP.
+    - Không chờ trong script. Khoảng cách 60 giây với pha 2B nằm ở guide §7.2.
+    - Chỉ ghi ground truth khi xin được vé.
     Không dùng lần chạy này để tune ngưỡng V3.
 #>
 
@@ -18,24 +20,23 @@ param(
     [string]$Spn = "MSSQLSvc/SRV02.clinic.local:1433"
 )
 
+$start = Get-Date        # lấy mốc trước mọi việc khác (xem NOTES)
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
 $ErrorActionPreference = "Stop"
 
 $GtFile = "C:\ground_truth.csv"
 if (-not (Test-Path $GtFile)) { "timestamp,scenario,phase" | Set-Content -Path $GtFile -Encoding UTF8 }
-Add-Type -AssemblyName System.IdentityModel     # nạp trước để không tính vào thời gian xin vé
+Add-Type -AssemblyName System.IdentityModel
 
 Write-Host "[*] [SC2-2C] Xin dung 1 ve TGS cho $Spn..." -ForegroundColor Cyan
 
 # Purge ngay trước khi xin vé để vé của 2B không còn trong cache
 klist purge | Out-Null
-
-$start = Get-Date
-$sw = [System.Diagnostics.Stopwatch]::StartNew()
 try {
     $token = New-Object System.IdentityModel.Tokens.KerberosRequestorSecurityToken -ArgumentList $Spn
 }
 catch {
-    throw "Khong xin duoc ve, khong ghi ground truth. Kiem tra SPN: setspn -Q $Spn. Loi: $($_.Exception.Message)"
+    throw "Khong xin duoc ve, khong ghi ground truth. Kiem tra SPN $Spn da gan chua (guide muc 5). Loi: $($_.Exception.Message)"
 }
 $sw.Stop()
 $end = $start.AddTicks($sw.Elapsed.Ticks)

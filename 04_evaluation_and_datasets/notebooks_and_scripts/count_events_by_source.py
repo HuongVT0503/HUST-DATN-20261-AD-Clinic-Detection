@@ -50,7 +50,12 @@ def main():
 
     base = f"{args.es.rstrip('/')}/{urllib.parse.quote(args.index, safe='*,-')}"
     with open(args.config, encoding="utf-8-sig", newline="") as f:
-        rows = list(csv.DictReader(f, delimiter=";", quoting=csv.QUOTE_NONE))
+        reader = csv.DictReader(f, delimiter=";", quoting=csv.QUOTE_NONE)
+        rows = []
+        for r in reader:
+            if None in r or None in r.values():   # thua hoac thieu dau ';' -> cot query bi lech
+                sys.exit(f"[!] {args.config} dong {reader.line_num}: phai co dung {len(reader.fieldnames)} cot, khong dung ';' trong giai_thich.")
+            rows.append(r)
 
     total = call(f"{base}/_count")["count"]
     if total == 0:

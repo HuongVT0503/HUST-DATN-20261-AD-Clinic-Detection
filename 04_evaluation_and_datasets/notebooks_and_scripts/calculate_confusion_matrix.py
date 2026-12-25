@@ -24,17 +24,19 @@ def fam(x):
     return str(x).split("-")[0].strip().upper()
 
 
-# NGOAI_V1 = cac pha ngoai pham vi bat cua V1, gom 3 co che (docs/METHODOLOGY.md muc 3).
+# NGOAI_V1 = cac pha ngoai pham vi bat cua V1: ne chu ky, hoac V1 thieu log SQL. Trong nhom thieu log SQL, P4C tach rieng
+# vi dung de thu whitelist cua V4 (docs/METHODOLOGY.md muc 3).
 BAN_THUONG = {"SC1-1A", "SC2-2A", "SC3-P3"}
-NE_CHU_KY = {"SC1-1B", "SC1-1C", "SC2-2B", "SC2-2C", "SC2-2D"}      # lan tranh chu ky cua V1
-THIEU_NGUON_LOG = {"SC3-P2", "SC3-P4", "SC3-P5"}                    # V1 khong doc log SQL 33205
-NE_WHITELIST_V4 = {"SC3-P4C"}                                       # lan tranh ngoai le single_record_lookup cua SC3-V4
+NE_CHU_KY = {"SC1-1B", "SC1-1C", "SC2-2B", "SC2-2C", "SC2-2D"}      # ne chu ky cua V1
+THIEU_NGUON_LOG = {"SC3-P2", "SC3-P4", "SC3-P5"}                    # V1 thieu log SQL 33205
+NE_WHITELIST_V4 = {"SC3-P4C"}                                       # cung thieu log SQL, nham vao ngoai le single_record_lookup cua SC3-V4
 NGOAI_V1 = NE_CHU_KY | THIEU_NGUON_LOG | NE_WHITELIST_V4
 
 
 def dedup_tp_across_versions(g, quiet=False):
     """Hang to hop (vd V3+V4): pha bi nhieu phien ban bat chi giu TP cua phien ban co IT dong TP nhat o pha do (bao thu),
-    FP giu hop (union). In ra cac pha ma idxmin khac idxmax de doi chieu. Tra ve (df, so_dong_TP_bi_loai)."""
+    FP giu hop (union): mot pha la mot su co, con moi canh bao gia van phai xu ly rieng (docs/METHODOLOGY.md muc 1).
+    In ra cac pha ma idxmin khac idxmax de doi chieu. Tra ve (df, so_dong_TP_bi_loai)."""
     tp_mask = g["label"] == "TP"
     tp_rows = g[tp_mask]
     keep_idx = []

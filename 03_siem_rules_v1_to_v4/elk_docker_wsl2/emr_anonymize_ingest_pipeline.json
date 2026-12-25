@@ -8,7 +8,7 @@
     {
       "pipeline": {
         "name": "clinic-classic-fields",
-        "description": "Tach param thanh statement/SearchFilter/action_id"
+        "description": "Tach param thanh statement/SearchFilter/action_id; voi 33205 xoa luon param1, nen o duoi khong can che param1"
       }
     },
     {
@@ -34,36 +34,6 @@
     {
       "gsub": {
         "field": "message",
-        "pattern": "(?iu)(?:(?:Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh)(?:\\s*\\(\\d+\\)|\\s+\\d+)|(?:NGUYEN VAN BENH NHAN|NGUOI BENH)\\s*\\d+)",
-        "replacement": "<PATIENT_REDACTED>",
-        "ignore_missing": true,
-        "if": "ctx.event?.code == '33205'",
-        "description": "Ho ten benh nhan mau"
-      }
-    },
-    {
-      "gsub": {
-        "field": "winlog.event_data.param1",
-        "pattern": "(?<![0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-)\\b0\\d{11}\\b",
-        "replacement": "<CCCD_REDACTED>",
-        "ignore_missing": true,
-        "if": "ctx.event?.code == '33205'",
-        "description": "CCCD 12 so; bo qua nhom cuoi cua GUID"
-      }
-    },
-    {
-      "gsub": {
-        "field": "winlog.event_data.param1",
-        "pattern": "\\b[A-Z]{2}\\d{13}\\b",
-        "replacement": "<BHYT_REDACTED>",
-        "ignore_missing": true,
-        "if": "ctx.event?.code == '33205'",
-        "description": "Ma the BHYT"
-      }
-    },
-    {
-      "gsub": {
-        "field": "winlog.event_data.param1",
         "pattern": "(?iu)(?:(?:Nguyễn Văn An|Trần Thị Bình|Lê Hoàng Cường|Phạm Minh Dũng|Hoàng Thu Hà|Vũ Quốc Khánh|Đặng Ngọc Lan|Bùi Xuân Mạnh)(?:\\s*\\(\\d+\\)|\\s+\\d+)|(?:NGUYEN VAN BENH NHAN|NGUOI BENH)\\s*\\d+)",
         "replacement": "<PATIENT_REDACTED>",
         "ignore_missing": true,
@@ -120,7 +90,7 @@
         "field": "winlog.event_data.ScriptBlockText",
         "target_field": "winlog.event_data.ScriptBlockText_lc",
         "ignore_missing": true,
-        "description": "Ban chu thuong cho EP-PS-4104"
+        "description": "Ban chu thuong cho EP-PS-4104. Doc ScriptBlockText vi buoc nay chay truoc routing (routing doi ten truong thanh powershell.file.script_block_text)"
       }
     },
     {

@@ -10,16 +10,16 @@
     SVC_HIS_Database) lam dich sweep. Sweep tao ra nhieu SPN rieng biet do cung 1 client xin trong cua so -> la
     tin hieu ma SC2-V3 (value_count theo ServiceName, group-by TargetUserName) bat duoc, con HIS hop le chi xin 1 SPN.
     Khong gom SVC_LIS_Lab (ly do: README.md cung thu muc).
-    Ky thuat: .NET KerberosRequestorSecurityToken xin ve TGS cho tung SPN (native, khong can Rubeus).
+    Ky thuat: xin ve TGS cho tung SPN bang .NET native, khong can cong cu ngoai.
     Moi SPN sinh 1 Event 4769 tren DC01 (ServiceName = tai khoan dich vu, TargetUserName = client dang xin).
     Chi tiet: xem docs/PROVENANCE_detection_rules.md.
 #>
 
 param(
-    # Nen truyen tay trong lab. Neu khong truyen, script tu quet SPN qua LDAP (adsisearcher):
-    #   - Truy van (servicePrincipalName=*) sinh 1644 tren DC, co the khop SC1-V4 nhung nam ngoai cua so SC1
+    # Nen truyen tay trong lab. Neu khong truyen, script tu quet SPN qua LDAP (ADSI):
+    #   - Truy van tim SPN sinh 1644 tren DC, co the khop SC1-V4 nhung nam ngoai cua so SC1
     #     -> thanh FP gia cua SC1 (vi --match-scenario gan nham). Truyen -Spns thi khong quet LDAP, het van de nay.
-    #   - Quet (objectCategory=user)(servicePrincipalName=*) con tra ve krbtgt (kadmin/changepw); V2 loai krbtgt nen khong lam sai so dem, nhung truyen -Spns thi khoi dinh toi.
+    #   - Truy van nay con tra ve krbtgt (kadmin/changepw); V2 loai krbtgt nen khong lam sai so dem, nhung truyen -Spns thi khoi dinh toi.
     [string[]]$Spns = @()
 )
 
@@ -28,7 +28,7 @@ $ErrorActionPreference = "SilentlyContinue"
 $GtFile = "C:\ground_truth.csv"
 if (-not (Test-Path $GtFile)) { "timestamp,scenario,phase" | Set-Content -Path $GtFile -Encoding UTF8 }
 
-# 1. Liet ke SPN: do quet AD tim moi tai khoan user co servicePrincipalName (buoc "discovery" cua kerberoast).
+# 1. Liet ke SPN: do quet AD tim moi tai khoan user co SPN (buoc "discovery" cua kerberoast).
 if (-not $Spns -or $Spns.Count -eq 0) {
     $searcher = [adsisearcher]"(&(objectCategory=user)(servicePrincipalName=*))"
     $searcher.PageSize = 200

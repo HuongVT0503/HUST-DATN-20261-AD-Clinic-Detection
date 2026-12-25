@@ -10,8 +10,9 @@ description: >
 author: "Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://learn.microsoft.com/en-us/sql/relational-databases/security/auditing/sql-server-audit-records
-  - https://research.splunk.com/endpoint/d33aac9f-030c-4830-8701-0c2dd75bb6cb/
-  - https://www.elastic.co/guide/en/security/current/execution-via-mssql-xp-cmdshell-stored-procedure.html
+  - https://github.com/NetSPI/PowerUpSQL/wiki/SQL-Server-Detective-Control-Cheat-Sheet
+  - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/application/mssqlserver/win_mssql_disable_audit_settings.yml
+  - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/application/mssqlserver/win_mssql_xp_cmdshell_change.yml
 date: 2026/11/20
 logsource:
   product: windows
@@ -68,4 +69,6 @@ tags:
   - attack.t1485
   - attack.t1059.003
   - attack.t1005   # doc rong benh an = thu thap du lieu (exfil)
+# Hai luat SigmaHQ o references la cong trinh lien quan, khong chep detection. Luat tat audit cua ho khop chuoi cau lenh, luat nay khop
+# action_id/class_type. Rieng nhanh 15457 co dieu kien giong luat cua ho (docs/PROVENANCE_detection_rules.md muc 3).
 # action_id/class_type/object_name do pipeline clinic-classic-fields tach tu param1 (REPLAY_RUNBOOK muc 4.1).

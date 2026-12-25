@@ -1,7 +1,7 @@
 # Provenance bộ luật V1–V4 và dependency ngoài
 
-Nguồn các luật, telemetry, tool. Mục 1 có cột "đã kiểm chứng lại" (mở detection.fyi /
-research.splunk.com / elastic.co ngày 24/11/2026) kèm 2 điểm lệch.
+Nguồn các luật, telemetry, tool. Các nguồn ở Mục 1 đã được mở lại để đối chiếu ngày 24/11/2026 (detection.fyi, research.splunk.com,
+elastic.co). Chỗ luật của đồ án khác luật gốc được ghi ở dòng **Lệch**.
 
 ## 1. Luật V1 (baseline "giải pháp hiện có")
 
@@ -38,11 +38,11 @@ research.splunk.com / elastic.co ngày 24/11/2026) kèm 2 điểm lệch.
 ## 2. Luật tự viết V2/V3/V4
 
 ### V2 (nới lỏng)
-Bản nới lỏng tự viết, dùng để đo FP tăng bao nhiêu khi mở rộng điều kiện bắt. Cite: các id V1 ở Mục 1
-+ Axelsson 2000 (base-rate), DOI 10.1145/357830.357849.
+Bản nới lỏng, dùng để đo FP tăng bao nhiêu khi mở rộng điều kiện bắt. Cite: các id V1 ở Mục 1
++ Axelsson 2000 (base-rate), DOI 10.1145/357830.357849. SC2-V2 kế thừa khung `selection`/`reduction` của rule SigmaHQ `496a0e47-...` nên giữ DRL-1.1; SC1-V2 và SC3-V2 tự viết.
 
 ### V3 (ngưỡng / cửa sổ trượt)
-Viết bằng **Sigma Correlation** (`event_count`, `group-by`, `timespan`, `condition`), tương đương **Elastic Threshold rule**. Analogue thực tế (phát hiện theo bất thường thay vì chữ ký): Elastic prebuilt "Newly Observed RC4 Kerberos Service Ticket Request" (`new_terms`).
+Viết bằng **Sigma Correlation** (`event_count`, `group-by`, `timespan`, `condition`), tương đương **Elastic Threshold rule**. Luật công khai liên quan (phát hiện theo bất thường thay vì chữ ký): Elastic prebuilt "Newly Observed RC4 Kerberos Service Ticket Request" (`new_terms`).
 
 Vai trò của V3 và V4 với hai kiểu đọc trộm bệnh án, cách chọn N và điểm mù: `docs/METHODOLOGY.md` mục 4, 9, 10. Kỹ thuật: MITRE ATT&CK T1005.
 - https://sigmahq.io/docs/meta/correlations.html
@@ -54,15 +54,19 @@ Vai trò của V3 và V4 với hai kiểu đọc trộm bệnh án, cách chọn
 Rule tự viết, dựa trên category `ps_script` của SigmaHQ và các từ khóa phát hiện phổ biến cho recon/kerberoast (adsisearcher, DirectorySearcher, servicePrincipalName, Rubeus, Invoke-Kerberoast, setspn, FromBase64String). Đây là lớp telemetry bổ trợ cho SC1 (recon ADSI chạy in-process) và SC2 (kerberoast), không phải biến thể V1–V4. Bật qua registry `EnableScriptBlockLogging=1` trên WS01. Tham chiếu: Microsoft about_Logging_Windows; MITRE T1558.003.
 
 ### V4 (ngữ cảnh + pháp lý)
+- SC2-V4 giữ lại khung `selection` (4769, `TicketEncryptionType`) và `reduction` (`ServiceName` kết thúc bằng `$`) của rule SigmaHQ `496a0e47-...` nên dùng DRL-1.1 như SC2-V2. Danh sách 5 tài khoản dịch vụ và whitelist là phần tự viết. SC1-V4 và SC3-V4 tự viết, MIT.
 - Whitelist ưu tiên neo vào danh tính do KDC/DC xác thực (4769 TargetUserName, 1644 tài khoản gọi LDAP), IP máy trạm HIS chỉ là điều kiện phụ; để giảm phụ thuộc vào nội dung câu lệnh (xem mục 5).
 - Ý tưởng lọc dần qua nhiều tầng: J. Atkinson, "Introducing the Funnel of Fidelity", SpecterOps Blog, 20/11/2019. https://specterops.io/blog/2019/11/20/introducing-the-funnel-of-fidelity/
-- Nhánh theo TT13: bệnh án đã ký không được sửa hay xóa trái phép -> nhánh critical không whitelist cho ai
+- Nhánh toàn vẹn bệnh án: Điều 7 khoản 10 Luật 15/2023/QH15 cấm tẩy xóa, sửa chữa hồ sơ bệnh án nhằm làm sai lệch thông tin -> nhánh critical không whitelist cho ai
   (`docs/legal_compliance_2025_2026/Thong_Tu_13_2025_TT_BYT_BenhAnDienTu.md`).
 
 ## 3. Telemetry
 - Sysmon: SwiftOnSecurity sysmon-config (https://github.com/SwiftOnSecurity/sysmon-config); Olaf Hartong sysmon-modular (https://github.com/olafhartong/sysmon-modular).
 - Event 1644: Microsoft TechCommunity https://techcommunity.microsoft.com/t5/core-infrastructure-and-security/how-to-find-expensive-inefficient-and-long-running-ldap-queries/ba-p/257859
-- Event 33205/15457: Microsoft Learn "SQL Server Audit Records" https://learn.microsoft.com/en-us/sql/relational-databases/security/auditing/sql-server-audit-records ; Elastic "MSSQL Audit Stopped or Tampered" (event.code 33205).
+- Event 33205/15457: Microsoft Learn "SQL Server Audit Records" https://learn.microsoft.com/en-us/sql/relational-databases/security/auditing/sql-server-audit-records ; NetSPI PowerUpSQL "SQL Server Detective Control Cheat Sheet" https://github.com/NetSPI/PowerUpSQL/wiki/SQL-Server-Detective-Control-Cheat-Sheet
+- Luật công khai cùng nguồn log với SC3-V4 (SigmaHQ, DRL-1.1, Nasreddine Bencherchali, mở lại ngày 24/12/2026), dẫn làm công trình liên quan: "MSSQL Disable Audit Settings" (`350dfb37-3706-4cdc-9e2e-5e24bc3a46df`, 33205) https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/application/mssqlserver/win_mssql_disable_audit_settings.yml ; "MSSQL XPCmdshell Option Change" (`d08dd86f-681e-4a00-a92c-1db218754417`, 15457) https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/application/mssqlserver/win_mssql_xp_cmdshell_change.yml
+  - Nhánh sửa/tắt audit của SC3-V4 viết khác: luật SigmaHQ khớp chuỗi `statement:ALTER SERVER AUDIT` hoặc `statement:DROP SERVER AUDIT`, SC3-V4 khớp `action_id`/`class_type`. So sánh: `docs/METHODOLOGY.md` mục 9.
+  - Nhánh `xp_cmdshell` có điều kiện giống luật SigmaHQ (Event 15457 chứa `xp_cmdshell`). Bản đầu của nhánh này (20/11/2026) chỉ lọc `EventID: 15457`, sau mới thêm điều kiện `xp_cmdshell` vì event này báo mọi thay đổi `sp_configure`. Không chép từ luật trên nên SC3-V4 giữ MIT.
 
 ## 4. Dependency ngoài (không nằm trong repo, người dựng lab tự tải)
 - SharpHound (BloodHound): https://github.com/SpecterOps/BloodHound: chỉ cần cho SC1 bản đầy đủ; SC1 tối thiểu dùng setspn native.

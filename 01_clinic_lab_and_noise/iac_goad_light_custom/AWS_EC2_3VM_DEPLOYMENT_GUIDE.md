@@ -43,7 +43,7 @@
   2. Mở SG vừa tạo -> Add rule: `All traffic`, Source `Custom` -> chọn chính `sg-...` của `SG-Clinic-Lab-Internal` (self-referencing, cho 3 máy nói chuyện đủ cổng AD/DNS/Kerberos/SMB445/MSSQL1433 nội bộ).
 - Đổi mạng/VPN/modem cấp IP mới -> RDP không vào được -> sửa lại rule RDP, Source = My IP. Tắt VPN trước khi chọn My IP.
 
-### 1.2. Ghim Private IP tĩnh (fix lỗ hổng tái lập)
+### 1.2. Cấp Private IP tĩnh cho ba máy
 
 Bộ luật V4 và KQL **hardcode WS01 = `172.31.10.30`** (máy trạm chạy HIS client) trong whitelist. Các script nhiễu/kịch bản gọi SRV02 theo FQDN, DC01 theo `172.31.10.10`. Nếu để AWS cấp IP ngẫu nhiên, whitelist sẽ sai và số FP của V4 vô nghĩa. Chọn một trong hai:
 
@@ -138,7 +138,7 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\iac_goad_light
 ### 4.1. Kiểm tra bắt buộc trên SRV02
 ```powershell
 # (a) Default instance trên 1433: Inst phải = NULL. Ra SQLEXPRESS / lỗi "Could not open a connection [2]"
-#     -> SPN sai cổng: gỡ SQLEXPRESS rồi cài lại bằng file .ini (gói choco chỉ nhận /ConfigurationFile:, xem script 04)
+#     -> SPN sai cổng: gỡ SQLEXPRESS rồi cài lại bằng script 04 (lý do dùng file .ini: docs/customized_goad_light/keep.md)
 sqlcmd -S localhost -E -C -Q "SELECT SERVERPROPERTY('InstanceName') AS Inst, SERVERPROPERTY('Edition') AS Edition, @@VERSION AS Ver;"
 
 # (b) Database Audit cần SQL 2016 SP1+. Nếu báo Msg 33075 (Granular auditing not available)
@@ -232,7 +232,7 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise
 Get-Content C:\ground_truth.csv                   # phải có 1 dòng ...,BASELINE,MARK
 ```
 - Script ghi mốc `BASELINE,MARK` vào `C:\ground_truth.csv` rồi chờ 75 giây. Với `-Drift` (chỉ seed_2) script chạy thêm 40 tra cứu lẻ hợp lệ dưới `SVC_HIS_Report` rồi chờ 75 giây nữa.
-- Cụm chỉ có ở seed_2. Giữ cỡ 40, không chỉnh sau khi xem kết quả. Lý do: `docs/METHODOLOGY.md` mục 4 và 9.
+- Cụm chỉ có ở seed_2, giữ cỡ 40. Lý do: `docs/METHODOLOGY.md` mục 4 và 9.
 - Log của cụm: `C:\Users\Public\his_report_burst.log`; dòng cuối phải là `Xong 40/40 ... trong <số> giay` và số giây phải dưới 60 (cửa sổ của SC3-V3 là 1 phút). `SVC_HIS_Report` cần đăng nhập được WS01 và có login SQL (`Init_HIS_EMR_Schema.sql` mục 1c/4c).
 
 ---

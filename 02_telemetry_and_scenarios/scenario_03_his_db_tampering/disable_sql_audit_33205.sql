@@ -3,7 +3,7 @@
 -- Phai chay cuoi cung: lenh tat audit tu sinh 33205 (ban ghi cuoi V4 bat);
 -- cac buoc doc/xoa truoc phai dien ra khi audit con ON moi co ground truth.
 -- Telemetry: Event ID 33205, action_id = AL, class_type = A, object_name = Audit_BaoVeDuLieuBenhAn_TT13.
--- Provenance phat hien tamper: Microsoft Learn + Elastic "MSSQL Audit Stopped or Tampered". Xem docs/PROVENANCE_detection_rules.md.
+-- Provenance phat hien tamper: Microsoft Learn + SigmaHQ "MSSQL Disable Audit Settings". Xem docs/PROVENANCE_detection_rules.md.
 
 SELECT SYSUTCDATETIME() AS P5_BatDau;
 GO

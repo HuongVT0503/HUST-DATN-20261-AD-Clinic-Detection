@@ -1,12 +1,13 @@
 ﻿<#
 .SYNOPSIS
     evasion_adsi_low_and_slow_spn.ps1
-    Kich ban 1B (evasion): do quet AD "low and slow" bang [adsisearcher] .NET tich hop
-    san trong PowerShell. Khong dung SharpHound/setspn nen vuot qua V1. Sinh Event ID
+    Kich ban 1B (evasion): do quet AD "low and slow" bang ADSI (.NET) co san
+    trong PowerShell. Khong goi cong cu ngoai nen vuot qua V1. Sinh Event ID
     1644 tren DC01 (Directory Service log), khong sinh chu ky tool.
 .NOTES
     Lab co lap. MITRE: T1087.002, T1018, T1069.002. Lam bang .NET native, khong tool ngoai.
     Event 1644 chi sinh khi da nap Enable-LDAP-1644-Diagnostics.reg tren DC01.
+    4104 ghi ca comment: khong viet ten cong cu tan cong trong file nay, neu khong EP-PS-4104 khop vi chu thich.
     Whitelist V4 neo vao danh tinh SVC_HIS_Sync (+ IP may tram HIS), khong neo vao chuoi filter (docs/PROVENANCE_detection_rules.md muc 5).
 #>
 

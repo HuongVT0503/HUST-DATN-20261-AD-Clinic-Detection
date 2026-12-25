@@ -17,7 +17,7 @@ thành phần, nguồn gốc, và license của chúng.
 | SC2-V1 (Kerberoast RC4 0x17) | SigmaHQ `win_security_susp_rc4_kerberos.yml`, Florian Roth | `496a0e47-0a33-4dca-b009-9e6ca3591f39` | DRL-1.1 |
 | SC3-V1 (sqlservr->shell / xp_cmdshell) | Splunk `Windows Sqlservr Spawning Shell` | `d33aac9f-030c-4830-8701-0c2dd75bb6cb` | Apache-2.0 (splunk/security_content) |
 | SC3-V1 (tham chiếu) | Elastic `Execution via MSSQL xp_cmdshell Stored Procedure` | — | Elastic License v2 (chỉ tham chiếu) |
-| V2/V3/V4 | Tự viết (widen/threshold/context) dựa trên các nguồn trên + Sigma Correlation spec | — | Phần tự viết: MIT. Phần kế thừa selection từ SigmaHQ (ví dụ SC2-V2 giữ cấu trúc rule gốc): giữ nguyên DRL-1.1, kèm attribution — không chuyển sang MIT |
+| V2/V3/V4 | Tự viết (widen/threshold/context) dựa trên các nguồn trên + Sigma Correlation spec | — | SC2-V2 và SC2-V4: DRL-1.1, kèm attribution, vì kế thừa khung `selection` và `reduction` của rule SigmaHQ `496a0e47-...`. Các luật còn lại tự viết: MIT (SC2-V3 chỉ tham chiếu SC2-V2 qua id; SC3-V4 dẫn hai luật SigmaHQ `350dfb37-...`, `d08dd86f-...` làm công trình liên quan, không chép `detection`) |
 
 Bản gốc 3 rule baseline nằm ở 03_siem_rules_v1_to_v4/_upstream_reference/
 
@@ -26,7 +26,7 @@ Bản gốc 3 rule baseline nằm ở 03_siem_rules_v1_to_v4/_upstream_reference
 | --- | --- | --- |
 | Sysmon config (cắt gọn) | SwiftOnSecurity `sysmon-config`; Olaf Hartong `sysmon-modular` | SwiftOnSecurity: không có giấy phép OSS chính thức (chỉ ghi công, tham chiếu); Olaf Hartong: MIT. (Khớp với file LICENSE.) |
 | Event 1644 registry | Microsoft TechCommunity | Microsoft docs |
-| Event 33205/15457 | Microsoft Learn; NetSPI PowerUpSQL | Microsoft docs; PowerUpSQL BSD-3 |
+| Event 33205/15457 | Microsoft Learn; NetSPI PowerUpSQL (SQL Server Detective Control Cheat Sheet) | Microsoft docs; PowerUpSQL BSD-3 |
 
 ## Công cụ tấn công (không kèm trong repo — người dựng lab tự tải)
 | Tool | Nguồn | License |

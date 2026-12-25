@@ -2,7 +2,7 @@
 #   ServiceName = dich vu bi xin; HIS hop le = 1 SPN -> duoi nguong, khong bao oan.
 #   `gte` la placeholder: giu nguyen qua cac seed (hash luat on dinh), nguong thuc thi truyen qua `--threshold auto`.
 #   Vai tro V3 vs V1/V4, cach lay baseline N, quy trinh threshold: xem docs/METHODOLOGY.md muc 4 va 5; REPLAY_RUNBOOK muc 6.
-# Provenance: tham chieu id cua sc2_v2 (ke thua SigmaHQ 496a0e47-..., DRL-1.1); analogue Elastic "Kerberos Traffic from Unusual Process".
+# Provenance: tham chieu id cua sc2_v2 (ke thua SigmaHQ 496a0e47-..., DRL-1.1). Luat cong khai lien quan: docs/PROVENANCE_detection_rules.md muc 2 (V3).
 title: "[SC2-V3] Kerberoast sweep: so SPN rieng biet moi client xin ve (value_count, nguong tu baseline)"
 license: "MIT"   # luat tu viet cua do an (chi co phan correlation; rule nen sc2_v2 giu DRL-1.1, file nay tham chieu qua id, khong chep selection)
 id: 11111111-0002-4003-a003-000000000022

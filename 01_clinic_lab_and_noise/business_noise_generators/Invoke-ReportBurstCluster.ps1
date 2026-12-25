@@ -17,7 +17,7 @@ param(
     [string]$GtFile       = "C:\ground_truth.csv",
     [int]$Seed            = 20225135,
     [int]$WaitSeconds     = 75,            # > 60s truoc va sau cum, tach moc/cum/tan cong ro rang
-    [int]$BurstLookups    = 40,            # co cum, chot truoc khi chay
+    [int]$BurstLookups    = 40,            # co cum, ly do: docs/METHODOLOGY.md muc 4
     [switch]$Drift                         # chi dung o seed_2
 )
 

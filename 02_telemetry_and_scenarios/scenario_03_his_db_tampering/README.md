@@ -58,11 +58,10 @@ Nguồn quy trình single-user mode: Microsoft Learn "Connect to SQL Server When
 
 - P3 bật xp_cmdshell: `sp_configure 'xp_cmdshell', 1` sinh Event ID 15457. Nguồn Event 15457: NetSPI PowerUpSQL wiki và Microsoft Learn (sp_configure). Dùng Atomic Red Team T1059.003 làm mẫu lệnh: https://github.com/redcanaryco/atomic-red-team (atomics/T1059.003).
 - P4 đọc hàng loạt + DELETE bệnh án đã ký (`DaKySoTT13 = 1`): `SELECT`/`DELETE` chuẩn trên `dbo.HoSoBenhAn`. Database Audit Specification đã bật ở `Configure_SQL_Server_Audit_33205.sql` sẽ ghi 33205 cho các thao tác này (khi audit còn ON).
-- P5 tắt audit: `ALTER SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13] WITH (STATE = OFF)`. Nguồn Event 33205 + phát hiện tamper: Microsoft Learn "SQL Server Audit Records" và Elastic Security "MSSQL Audit Stopped or Tampered". Xem docs/PROVENANCE_detection_rules.md.
+- P5 tắt audit: `ALTER SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13] WITH (STATE = OFF)`. Nguồn Event 33205 + phát hiện tamper: Microsoft Learn "SQL Server Audit Records" và SigmaHQ "MSSQL Disable Audit Settings". Xem docs/PROVENANCE_detection_rules.md.
 
 Mỗi pha, ghi lại mốc thời gian bắt đầu/kết thúc (dùng `SELECT SYSUTCDATETIME();` trước và sau — phải là UTC để khớp `.evtx` và bước convert cộng `+00:00`/`Z`; không dùng `SYSDATETIME()` giờ địa phương) để gán nhãn tĩnh cho .evtx.
 
 ## 5. Lưu ý
 
-SPN là `MSSQLSvc/SRV02.clinic.local:1433` và mọi lệnh trên SRV02 nối `-S localhost`, HIS client ở WS01 nối `tcp:SRV02.clinic.local,1433`, tức giả định SQL là DEFAULT instance trên cổng 1433. Nhưng `choco install sql-server-express` mặc định cài instance tên `SQLEXPRESS` (cổng động, không phải 1433). Nếu để vậy thì SPN sai cổng và sqlcmd không tìm thấy instance. 
--> Gói choco `sql-server-express` chỉ nhận tham số `/ConfigurationFile:` (bỏ qua `/INSTANCENAME=...` truyền qua --params). Vì vậy 04_SRV02_Stage2_SetupHIS_SQL_SMB.ps1 và provisioning_clinic.yml sinh file `C:\Tools\sql_default_instance.ini` (INSTANCENAME=MSSQLSERVER, Mixed Mode, TCP) rồi truyền qua `/ConfigurationFile:` để cài default instance trên cổng 1433, khớp SPN MSSQLSvc/...:1433.
+Các script giả định SQL là default instance trên cổng 1433 (lý do và cách cài: `docs/customized_goad_light/keep.md`, phần "Ghi chú SQL Server Edition & Audit").

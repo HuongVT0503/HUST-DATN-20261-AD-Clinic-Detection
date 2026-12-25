@@ -25,7 +25,7 @@ NOTE ON DETECTION CONTENT:
 The MIT license above covers the ORIGINAL code and documentation authored for
 this project (lab bootstrap scripts, noise generators, evaluation scripts, docs).
 
-Detection rules under 03_siem_rules_v1_to_v4/ are ADAPTED from third-party
+Some detection rules under 03_siem_rules_v1_to_v4/ are ADAPTED from third-party
 sources that retain their own licenses (SigmaHQ rules under the Detection Rule
 License DRL-1.1; the Splunk security_content rule behind SC3-V1 under the Apache
 License 2.0, copy and NOTICE in 03_siem_rules_v1_to_v4/_upstream_reference/;

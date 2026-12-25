@@ -5,7 +5,7 @@ plot_precision_recall_tradeoff.py
 
 Doc metrics_summary.csv (dau ra cua calculate_confusion_matrix.py) va ve 2 bieu do luu vao figures/:
   1) Precision vs phase-level recall (pha ngoai V1) cua cac phien ban luat - scatter, cac mo hinh do rieng
-     (khong noi duong). Truc X = phase_recall_ngoai_v1_rate. Bang duoi bieu do tach so pha bat duoc theo 3 co che (METHODOLOGY muc 3).
+     (khong noi duong). Truc X = phase_recall_ngoai_v1_rate. Bang duoi bieu do tach so pha bat duoc theo ly do V1 bo lot (METHODOLOGY muc 3).
   2) Cot FP theo phien ban, dat canh nhau muc canh bao (FP) va muc su kien (FP_events, chi V1/V2/V4).
   V3 va hang to hop co V3 ve diem vuong, diem rong = 0 canh bao: cach gom canh bao khac V1/V2/V4 (docs/METHODOLOGY.md muc 1).
 
@@ -82,16 +82,18 @@ def main():
     ax.grid(True, alpha=0.3)
     p1 = os.path.join(args.outdir, "precision_recall_tradeoff.png")
     fig.tight_layout()
-    # Mot phan truc X den tu viec bat them SQL Audit, nen bang tach co che di lien voi bieu do.
-    mech = [("pha_ne_chu_ky", "Né chữ ký V1"), ("pha_thieu_nguon_log", "V1 thiếu log CSDL"), ("pha_ne_whitelist_v4", "Né whitelist V4"),
+    # Mot phan truc X den tu viec bat them SQL Audit, nen bang tach nhom pha di lien voi bieu do.
+    mech = [("pha_ne_chu_ky", "Né chữ ký V1"), ("pha_thieu_nguon_log", "Thiếu log SQL\n(P2, P4, P5)"), ("pha_ne_whitelist_v4", "Thiếu log SQL,\nthử V4 (P4C)"),
             ("phase_recall_ngoai_v1", "Tổng (trục X)")]
     if all(c in df.columns for c, _ in mech):
-        h = 0.28 * (len(df) + 1) / 5.5
+        h = 0.28 * (len(df) + 1.8) / 5.5
         tab = ax.table(cellText=[[str(r[c]) for c, _ in mech] for _, r in df.iterrows()], rowLabels=list(df["rule_version"].astype(str)),
                        colLabels=[n for _, n in mech], cellLoc="center", bbox=[0.02, -0.36 - h * 1.3, 0.98, h * 1.3])
         tab.auto_set_font_size(False); tab.set_fontsize(8)
+        for c in range(len(mech)):
+            tab[0, c].set_height(tab[0, c].get_height() * 1.8)   # dong tieu de co 2 dong chu
     else:
-        print("[!] metrics thieu cot tach co che, bieu do khong co bang di kem. Chay lai calculate_confusion_matrix.py ban moi.")
+        print("[!] metrics thieu cot tach nhom pha, bieu do khong co bang di kem. Chay lai calculate_confusion_matrix.py ban moi.")
     fig.savefig(p1, dpi=300, bbox_inches="tight"); plt.close(fig)
 
     # --- Bieu do 2: FP theo phien ban, muc canh bao va muc su kien ---

@@ -29,7 +29,7 @@ try {
     $token = New-Object System.IdentityModel.Tokens.KerberosRequestorSecurityToken -ArgumentList $Spn
     Write-Host "    Da xin duoc ve TGS cho $Spn (du kien 0x17 RC4). Token Id: $($token.Id)" -ForegroundColor Gray
 } catch {
-    Write-Warning "Khong xin duoc ve cho $Spn. Kiem SPN da gan chua: setspn -Q $Spn (SVC_LIS_Lab, Import-ClinicADUsers.ps1 muc 2.1b/4.4)."
+    Write-Warning "Khong xin duoc ve cho $Spn. Kiem SPN da gan cho SVC_LIS_Lab chua (Import-ClinicADUsers.ps1 muc 2.1b/4.4)."
 }
 
 "$(Get-Date -Format 'o'),SC2-2A,END" | Add-Content -Path $GtFile

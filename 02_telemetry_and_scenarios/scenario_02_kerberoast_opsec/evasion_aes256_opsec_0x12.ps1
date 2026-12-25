@@ -6,7 +6,7 @@
     native, khong can tool ngoai.
 .NOTES
     Lab co lap. MITRE: T1558.003.
-    Ky thuat: KerberosRequestorSecurityToken xin ve TGS cho SPN; KDC cap AES256 (0x12) mac dinh ->
+    Ky thuat: xin ve TGS cho SPN bang .NET native; KDC cap AES256 (0x12) mac dinh ->
     ne duoc V1 (chi bat 0x17) ma khong can cong cu ngoai. Diem yeu nam o luat phu thuoc encryption-type,
     V3/V4 moi la huong phat hien dung. Chi tiet: xem docs/PROVENANCE_detection_rules.md.
 #>
@@ -33,7 +33,7 @@ try {
     Write-Host "    Da xin duoc ve TGS cho $Spn (du kien 0x12 AES256). Token Id: $($token.Id)" -ForegroundColor Gray
 }
 catch {
-    Write-Warning "Khong xin duoc ve. Kiem tra SPN da gan dung chua: setspn -Q $Spn"
+    Write-Warning "Khong xin duoc ve. Kiem tra SPN $Spn da gan dung tai khoan chua (guide muc 5)."
 }
 
 # Pha 2B chi sinh 4769 de kiem thu luat; khong export ve crack pwd (do an la detection engineering)

@@ -1,14 +1,15 @@
 <#
 .SYNOPSIS
     burst_adsi_fast_spn_enum.ps1
-    Kich ban 1C (burst / high-frequency): do quet AD tan suat cao bang [adsisearcher] .NET tich hop san
-    trong PowerShell. Khong dung SharpHound/setspn nen khong co chu ky tool -> vuot qua V1 (giong 1B).
+    Kich ban 1C (burst / high-frequency): do quet AD tan suat cao bang ADSI (.NET) co san
+    trong PowerShell. Khong goi cong cu ngoai nen khong co chu ky tool -> vuot qua V1 (giong 1B).
     Nhung chay nhanh (80 truy van trong < 1 phut) nen vuot nguong tan suat cua SC1-V3 -> V3 bat.
 .NOTES
     Lab co lap. MITRE: T1087.002, T1018, T1069.002. .NET native, khong tool ngoai.
     Bo doi voi 1B: 1B low-and-slow (duoi nguong -> V3 bo lot, chi V4 ngu canh bat); 1C fast-burst (tren nguong
     -> V3 bat theo tan suat). Cap 1B/1C cho thay ca hai mat cua nguong V3: diem mu low-and-slow va kha nang bat burst.
     Event 1644 chi sinh khi da nap Enable-LDAP-1644-Diagnostics.reg tren DC01.
+    4104 ghi ca comment: khong viet ten cong cu tan cong trong file nay, neu khong EP-PS-4104 khop vi chu thich.
     Whitelist V4 neo vao danh tinh SVC_HIS_Sync (+ IP may tram HIS), khong neo vao chuoi filter (docs/PROVENANCE_detection_rules.md muc 5).
 #>
 

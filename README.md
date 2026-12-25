@@ -26,8 +26,9 @@
 
 Các phòng khám này có vấn đề bảo mật sau:
 * **Nhân sự CNTT quá ít:** Thường chỉ có 2–3 nhân viên IT kiêm nhiệm, làm việc theo giờ hành chính, không có đội ngũ trực giám sát an ninh mạng (SOC) 24/7.
-* **Không phát hiện tấn công lẩn tránh (Evasion):** Các bộ luật giám sát mặc định (Out-of-the-Box) thường chỉ phát hiện tấn công dựa trên các chữ ký công cụ tĩnh và không đọc log CSDL. Kẻ tấn công dễ qua mặt các luật này bằng cách làm chậm tốc độ dò quét, xin vé Kerberos mã hóa AES256 (0x12) thay cho RC4 (0x17) mà luật mặc định tìm, hoặc lạm dụng chính các công cụ quản trị hợp lệ để đọc/sửa/xóa bệnh án.
-* **Quá tải cảnh báo giả (Alert Fatigue):** Khi nhân sự IT nới lỏng điều kiện bắt của luật giám sát để phát hiện các hành vi lẩn tránh nói trên một cách thô sơ, hệ thống sẽ bắt nhầm các hoạt động hợp lệ (phần mềm HIS tự động xin vé Kerberos, truy vấn LDAP và đọc bệnh án để xuất tệp XML bảo hiểm y tế, giám sát SQL định kỳ, IT rà soát tài khoản...). Chính những nhân sự IT đó sẽ phải xử lý rất nhiều cảnh báo giả, làm giảm khả năng rà soát, có thể dẫn đến bỏ sót các cuộc tấn công thật sự.
+* **Không phát hiện tấn công lẩn tránh (Evasion):** Các bộ luật giám sát mặc định (Out-of-the-Box) thường chỉ tìm chữ ký công cụ tĩnh. Kẻ tấn công qua mặt các luật này bằng cách dò quét qua ADSI thay cho công cụ có chữ ký, hoặc xin vé Kerberos mã hóa AES256 (0x12) thay cho RC4 (0x17) mà luật mặc định tìm.
+* **Thiếu log ở tầng CSDL:** Luật mặc định trong đồ án không đọc log SQL Server. Khi kẻ tấn công dùng lệnh SQL thông thường để đọc hoặc xóa bệnh án thì không cần lẩn tránh cũng không bị phát hiện. Đây là khoảng trống về nguồn log, khác với lẩn tránh chữ ký ở trên.
+* **Quá tải cảnh báo giả (Alert Fatigue):** Khi nhân sự IT nới lỏng điều kiện bắt của luật giám sát để phát hiện các hành vi nói trên một cách thô sơ, hệ thống sẽ bắt nhầm các hoạt động hợp lệ (phần mềm HIS tự động xin vé Kerberos, truy vấn LDAP và đọc bệnh án để xuất tệp XML bảo hiểm y tế, giám sát SQL định kỳ, IT rà soát tài khoản...). Chính những nhân sự IT đó sẽ phải xử lý rất nhiều cảnh báo giả, làm giảm khả năng rà soát, có thể dẫn đến bỏ sót các cuộc tấn công thật sự.
 
 ### 2. Giải pháp của Đồ án
 Đồ án thiết kế và kiểm chứng có kiểm soát (proof-of-concept) các cơ chế luật phát hiện. Câu hỏi chính là đánh đổi giữa **khả năng phát hiện các pha mà luật mặc định bỏ lọt (Detection Rate, tỉ lệ pha bắt được)** và **độ chính xác của cảnh báo (Precision)**.
@@ -63,11 +64,12 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 |  + WS01 : Máy trạm phòng khám (Client)          + HIS tra lẻ (SQL), BS mở share (SMB) |
 |                                                 + SVC_Monitoring health-check (4769)  |
 |                                                 + IT_Admin rà soát AD (1644, 4724)    |
-|                                                 + Backup đêm, cụm 40 câu (seed_2)     |
+|                                                 + Backup đêm (SRV02)                  |
 |                                                                                      |
 +======================================================================================+
                                            |
-                                           | (Soak lưu lượng nền trước, rồi mới chạy tấn công — baseline V3 là nền thuần trước tấn công)
+                                           | (Soak lưu lượng nền -> ghi mốc BASELINE; baseline V3 chỉ tính trước mốc này)
+                                           | (Chỉ seed_2: sau mốc mới chạy cụm báo cáo 40 câu -> rồi tấn công)
                                            v
 +======================================================================================+
 |      PHẦN 2: KỊCH BẢN TẤN CÔNG & THU THẬP LOG (02_telemetry_and_scenarios)           |
@@ -133,7 +135,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 │   ├── v1_default_ootb/                      # Luật V1: Mặc định (Out-of-the-Box) dựa trên chữ ký tĩnh
 │   ├── v2_widened_evasion/                   # Luật V2: Nới lỏng điều kiện để bắt kỹ thuật lẩn tránh
 │   ├── v3_threshold_sliding_window/          # Luật V3: Tinh chỉnh ngưỡng thời gian (Sliding Window) & tần suất
-│   ├── v4_contextual_clinic_tuned/           # Luật V4: Tối ưu ngữ cảnh y tế & ràng buộc pháp lý Thông tư 13/2025
+│   ├── v4_contextual_clinic_tuned/           # Luật V4: Tối ưu ngữ cảnh y tế & ràng buộc bảo vệ bệnh án
 │   ├── endpoint_powershell_4104/             # Lớp endpoint bổ trợ: luật 4104 (PowerShell Script Block) cho recon/kerberoast in-process
 │   ├── _upstream_reference/                  # Bản gốc 3 luật kế thừa (SigmaHQ/Splunk) + NOTICE, phục vụ đối chiếu & attribution
 │   ├── kql_queries/                          # Các saved query KQL đóng gói sẵn (.ndjson) để import vào Kibana
@@ -201,10 +203,10 @@ Quy trình thực nghiệm tách pha thu thập dữ liệu và pha phân tích:
 
 1. **Quốc hội (2025)**, *Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15*, thông qua ngày 26/06/2025, có hiệu lực từ ngày 01/01/2026.
 2. **Chính phủ (2025)**, *Nghị định số 356/2025/NĐ-CP quy định chi tiết một số điều và biện pháp thi hành Luật Bảo vệ dữ liệu cá nhân*, ban hành ngày 31/12/2025.
-3. **Bộ Y tế (2025)**, *Thông tư số 13/2025/TT-BYT hướng dẫn triển khai hồ sơ bệnh án điện tử*, ban hành ngày 06/06/2025 (Quy định lộ trình hoàn thành triển khai bệnh án điện tử trước ngày 31/12/2026).
+3. **Bộ Y tế (2025)**, *Thông tư số 13/2025/TT-BYT hướng dẫn triển khai hồ sơ bệnh án điện tử*, ban hành ngày 06/06/2025 (Quy định lộ trình hoàn thành triển khai bệnh án điện tử chậm nhất ngày 31/12/2026).
 4. **Bộ Y tế (2023)**, *Quyết định số 130/QĐ-BYT và Quyết định số 4750/QĐ-BYT quy định chuẩn và định dạng dữ liệu đầu ra (XML) phục vụ quản lý, giám định và thanh toán chi phí khám chữa bệnh BHYT*.
 5. **Bộ Y tế (2024, 2026)**, *Quyết định số 3176/QĐ-BYT* ngày 29/10/2024 (sửa đổi Quyết định 4750) và *Quyết định số 1931/QĐ-BYT* ngày 29/06/2026 (sửa đổi Quyết định 3176).
-6. **Bộ Y tế (2025)**, *Thông tư số 33/2025/TT-BYT quy định thời hạn lưu trữ hồ sơ, tài liệu ngành y tế*, ngày 01/07/2025.
+6. **Bộ Y tế (2025)**, *Thông tư số 33/2025/TT-BYT quy định thời hạn lưu trữ hồ sơ, tài liệu ngành y tế*, ban hành và có hiệu lực ngày 01/07/2025.
 7. **Chính phủ (2026)**, *Nghị định số 330/2026/NĐ-CP quy định xử phạt vi phạm hành chính trong lĩnh vực an ninh mạng và bảo vệ dữ liệu cá nhân*, ngày 19/08/2026.
 8. **Axelsson, S. (2000)**, *"The Base-Rate Fallacy and the Difficulty of Intrusion Detection"*, ACM Transactions on Information and System Security (TISSEC), vol. 3, no. 3, pp. 186–205, 2000 (bản hội nghị: ACM CCS 1999).
 9. **SigmaHQ**, *Sigma Specification*. https://github.com/SigmaHQ/sigma-specification
@@ -234,7 +236,7 @@ Bảng đối chiếu các ký hiệu dùng trong repo.
 | **1A / 1B / 1C** | Dò SPN: `setspn` mặc định / ADSI chậm dưới ngưỡng V3 / ADSI dồn dập khoảng 80 truy vấn. |
 | **2A / 2B / 2C / 2D** | Kerberoast: RC4 `0x17` tới tài khoản legacy / AES `0x12` / một vé AES (chỉ seed_2) / quét nhiều SPN. |
 | **P2 / P3 / P4C / P4 / P5** | SQL: leo quyền sysadmin / `xp_cmdshell` / đọc lặp từng hồ sơ dưới `SVC_HIS_Report` / đọc và xóa bệnh án / tắt audit. |
-| **pha ngoài V1** | Pha nằm ngoài phạm vi bắt của V1, gồm ba cơ chế: lẩn tránh chữ ký của V1, V1 thiếu log CSDL, lẩn tránh whitelist của V4 (`docs/METHODOLOGY.md` mục 3; cột `phase_recall_ngoai_v1_rate`). |
+| **pha ngoài V1** | Pha nằm ngoài phạm vi bắt của V1, vì né chữ ký của V1 hoặc vì V1 thiếu log SQL; trong nhóm sau, P4C tách riêng để thử whitelist của V4 (`docs/METHODOLOGY.md` mục 3; cột `phase_recall_ngoai_v1_rate`). |
 | **EMR / HIS** | Bệnh án điện tử / phần mềm quản lý phòng khám dùng CSDL bệnh án. |
 | **SPN / TGS** | Service Principal Name / vé dịch vụ Kerberos (Event 4769). |
 | **ADSI** | Active Directory Service Interfaces, dùng truy vấn LDAP từ PowerShell. |

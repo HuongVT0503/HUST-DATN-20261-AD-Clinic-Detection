@@ -1,13 +1,13 @@
 title: "[SC2-V4] Kerberoast tai khoan dich vu HIS - whitelist theo danh tinh nguoi xin ve"
 id: 11111111-0002-4004-a004-000000000024
 status: experimental
-license: "MIT"   # luat tu viet cua do an (xem CREDITS.md)
+license: "DRL-1.1"   # ke thua khung selection (4769, TicketEncryptionType) va reduction ServiceName '$' tu SigmaHQ 496a0e47-...; danh sach SPN va whitelist tu viet
 description: >
   V4 (toi uu ngu canh) cho Kich ban 2. Bat 4769 nham SPN cua ca 5 tai khoan dich vu (SVC_HIS_Database,
   SVC_PACS_Imaging, SVC_LIS_Lab, SVC_HIS_Report, SVC_Backup_SQL) o ca 0x17 va 0x12, roi loai luu luong HIS hop le.
   Whitelist neo vao danh tinh nguoi xin ve (TargetUserName, do KDC xac thuc), IP chi thu hep them. Danh doi/FP cua
   SVC_Monitoring (health-check cham :1433/:1434) gay FP (baseline gap) & vai tro mo rong 1->5 SPN: docs/METHODOLOGY.md §5 (nguon luat: PROVENANCE).
-author: "Vu Thuy Huong (20225135 - HUST)"
+author: "Florian Roth (Nextron Systems); danh sach SPN va whitelist theo danh tinh boi Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/security/win_security_susp_rc4_kerberos.yml
   - https://www.thehacker.recipes/ad/movement/kerberos/kerberoast

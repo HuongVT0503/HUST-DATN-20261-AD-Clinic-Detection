@@ -14,7 +14,7 @@ Căn cứ nghiệp vụ cho bộ sinh nhiễu đồng bộ XML BHYT.
 | Hiệu lực | Kể từ ngày ký | Kể từ ngày ký |
 | Nội dung | Quy định chuẩn và định dạng dữ liệu đầu ra (XML) phục vụ quản lý, giám định, thanh toán chi phí khám chữa bệnh BHYT | Sửa đổi, bổ sung một số điều của Quyết định 130/QĐ-BYT |
 
-Chuỗi sửa đổi: Quyết định 4210/QĐ-BYT (2017) được thay bởi 130/QĐ-BYT (18/01/2023), rồi 130 được sửa đổi bổ sung bởi 4750/QĐ-BYT (29/12/2023), tiếp đó 3176/QĐ-BYT (29/10/2024) sửa đổi 4750, và 1931/QĐ-BYT (29/06/2026) sửa đổi 3176. Cite 130 và 4750 là ổn cho cấu trúc XML cơ bản; nếu muốn mốc mới nhất thì nhắc thêm 3176/2024 và 1931/2026.
+Chuỗi sửa đổi: Quyết định 4210/QĐ-BYT (2017) được thay bởi 130/QĐ-BYT (18/01/2023), rồi 130 được sửa đổi bổ sung bởi 4750/QĐ-BYT (29/12/2023), tiếp đó 3176/QĐ-BYT (29/10/2024) sửa đổi 4750, và 1931/QĐ-BYT (29/06/2026) sửa đổi 3176. Đồ án chỉ dùng cấu trúc XML cơ bản của 130 và 4750; hai quyết định 3176 và 1931 được dẫn để chỉ ra văn bản sửa đổi mới nhất.
 
 ## 2. Bản chất nghiệp vụ trích chuyển XML tại phòng khám
 

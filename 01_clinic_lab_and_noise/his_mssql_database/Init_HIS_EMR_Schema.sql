@@ -41,7 +41,7 @@ GO
 USE [HIS_ClinicDB];
 GO
 
--- 2. Khởi tạo bảng dbo.HoSoBenhAn chứa dữ liệu nhạy cảm được bảo vệ theo TT 13/2025/TT-BYT
+-- 2. Khởi tạo bảng dbo.HoSoBenhAn chứa dữ liệu sức khỏe (nhạy cảm theo NĐ 356/2025)
 IF OBJECT_ID(N'dbo.HoSoBenhAn', N'U') IS NULL
 BEGIN
     CREATE TABLE [dbo].[HoSoBenhAn] (
@@ -54,7 +54,7 @@ BEGIN
         [PhacDoDieuTri] NVARCHAR(500) NOT NULL,
         [BacSiDieuTri]  VARCHAR(50)   NOT NULL,
         [ChuKySoPKI]    VARCHAR(128)  NOT NULL,
-        [DaKySoTT13]    BIT           NOT NULL DEFAULT 1, -- 1 = Hồ sơ đã ký số, khóa xóa theo TT 13/2025/TT-BYT
+        [DaKySoTT13]    BIT           NOT NULL DEFAULT 1, -- 1 = Hồ sơ đã ký số; khóa xóa là lựa chọn thiết kế của lab
         [NgayCapNhat]   DATETIME2     NOT NULL DEFAULT SYSDATETIME()
     );
     PRINT N'[+] Da tao bang dbo.HoSoBenhAn.';
@@ -120,14 +120,14 @@ GO
 -- 4. Phân quyền tối thiểu
 -- ============================================================================
 
--- 4a. SVC_HIS_Database: đọc + ghi, nhưng bị khóa quyền xóa bệnh án đã ký số (TT 13/2025/TT-BYT)
+-- 4a. SVC_HIS_Database: đọc + ghi, nhưng bị khóa quyền xóa bệnh án
 -- IF NOT EXISTS: script này được chạy lại ở bước reset §7.4; không có guard thì CREATE USER báo lỗi "already exists".
 IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'CLINIC\SVC_HIS_Database')
     CREATE USER [CLINIC\SVC_HIS_Database] FOR LOGIN [CLINIC\SVC_HIS_Database];
 ALTER ROLE [db_datareader] ADD MEMBER [CLINIC\SVC_HIS_Database];
 ALTER ROLE [db_datawriter] ADD MEMBER [CLINIC\SVC_HIS_Database];
 GRANT EXECUTE TO [CLINIC\SVC_HIS_Database];
--- Chốt TT13: chỉ sysadmin mới bypass được DENY -> Kịch bản 3 buộc phải leo thang.
+-- Chỉ sysadmin mới bypass được DENY -> Kịch bản 3 buộc phải leo thang.
 DENY DELETE ON [dbo].[HoSoBenhAn] TO [CLINIC\SVC_HIS_Database];
 GO
 

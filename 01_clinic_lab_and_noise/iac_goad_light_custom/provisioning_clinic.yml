@@ -144,7 +144,7 @@
         if (-not (Get-Command choco -ErrorAction SilentlyContinue)) {
             iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
         }
-        # Gói choco chỉ nhận /ConfigurationFile: -> dùng .ini để cài DEFAULT instance MSSQLSERVER (cổng 1433)
+        # Cài default instance bằng file .ini, lý do: docs/customized_goad_light/keep.md
         New-Item -Path "C:\Tools" -ItemType Directory -Force | Out-Null
         $SqlIni = "C:\Tools\sql_default_instance.ini"
         @(

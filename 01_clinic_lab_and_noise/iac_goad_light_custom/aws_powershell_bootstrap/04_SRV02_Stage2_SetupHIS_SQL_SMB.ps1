@@ -37,8 +37,7 @@ $SmbScript = Join-Path $RepoRoot "01_clinic_lab_and_noise\his_mssql_database\Set
 powershell.exe -ExecutionPolicy Bypass -File $SmbScript
 
 # 4. Cài MS SQL Server Express: DEFAULT instance MSSQLSERVER, Mixed Mode, TCP 1433
-#    (khớp SPN MSSQLSvc/SRV02.clinic.local:1433 cho Kịch bản 2).
-#    Gói choco chỉ nhận /ConfigurationFile: (bỏ qua /INSTANCENAME...) -> phải dùng file .ini, không có thì nó cài mặc định instance SQLEXPRESS.
+#    Vì sao phải dùng file .ini: docs/customized_goad_light/keep.md, phần "Ghi chú SQL Server Edition & Audit".
 New-Item -Path "C:\Tools" -ItemType Directory -Force | Out-Null
 $SqlIni = "C:\Tools\sql_default_instance.ini"
 # SQLSVCACCOUNT phải trùng tài khoản giữ SPN MSSQLSvc/...:1433 (Import-ClinicADUsers.ps1). Bỏ trống thì dịch vụ chạy dưới

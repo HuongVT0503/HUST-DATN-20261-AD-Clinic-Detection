@@ -4,7 +4,7 @@ File này lưu vết nguồn cho phần script sinh lưu lượng nền hợp l�
 
 ## 1. Trụ cột phương pháp luận: mô phỏng hành vi người dùng (GHOSTS)
 
-Bộ script của đồ án này là "một GHOSTS-lite viết tay cho ngành y tế".
+Bộ script của đồ án áp dụng ý tưởng của GHOSTS ở quy mô nhỏ cho nghiệp vụ phòng khám, tự viết và không dùng mã nguồn GHOSTS.
 
 - GHOSTS (CMU/SEI): framework sinh NPC tạo lưu lượng mạng hiện thực, mục tiêu là khiến người quan sát không phân biệt được hoạt động do người hay máy tạo ra.
 - Trích dẫn: D. Updyke, G. Dobson, T. Podnar, L. Osterritter, B. Earl, A. Cerini "GHOSTS in the Machine: A Framework for Cyber-Warfare Exercise NPC Simulation." Technical Report CMU/SEI-2018-TR-005, Software Engineering Institute, Carnegie Mellon University, Dec 2018.
@@ -34,14 +34,14 @@ Source cho quy trình "trộn nhiễu hợp lệ + tấn công rồi gán nhãn 
 - CISA #StopRansomware: Healthcare and Public Health (HPH) Sector. Ransomware lây qua Active Directory, tài khoản dùng chung. Dùng để lấy TTP cho kịch bản và biện minh tính cấp thiết.
   - https://www.cisa.gov/stopransomware/healthcare-and-public-health-sector
   - Advisory AA20-302A (Ryuk/Conti nhắm ngành y tế): https://www.cisa.gov/news-events/cybersecurity-advisories/aa20-302a
-- Bối cảnh pháp lý Việt Nam (vì sao phòng khám phải giám sát, cấm xóa bệnh án đã ký): Thông tư 13/2025/TT-BYT, Luật 91/2025/QH15, QĐ 130 & 4750/QĐ-BYT. Xem thư mục docs/legal_compliance_2025_2026/.
+- Bối cảnh pháp lý Việt Nam (vì sao phòng khám phải giám sát và bảo vệ bệnh án khỏi sửa, xóa trái phép): Luật 15/2023/QH15, Thông tư 13/2025/TT-BYT, Luật 91/2025/QH15, QĐ 130 & 4750/QĐ-BYT. Xem thư mục docs/legal_compliance_2025_2026/.
 
 ## 4b. Bối cảnh phòng khám VN: cái gì có nguồn, cái gì là giả định
 
 **Có nguồn (văn bản thật, trích được):**
-- Bệnh án điện tử phải phân quyền truy cập và lưu vết thao tác: Thông tư 13/2025/TT-BYT (ngày 06/06/2025, hiệu lực 21/07/2025). thuvienphapluat.vn + bản tin: bệnh án điện tử "hỗ trợ tra cứu trực tiếp, phân quyền truy cập và lưu vết thao tác"; tiêu chí TT13 gồm "Bảo đảm quyền riêng tư, bảo mật và kiểm tra truy vết".
-- Phải xuất dữ liệu XML giám định BHYT theo QĐ 130/QĐ-BYT (18/01/2023) và QĐ 4750/QĐ-BYT (29/12/2023), gửi chính thức từ 01/7/2024 lên Cổng tiếp nhận giám định BHYT: https://gdbhyt.baohiemxahoi.gov.vn
-  Khi tiếp đón, cơ sở KCB phải tra cứu thẻ BHYT trên Cổng giám định BHYT. (Công văn 3646/BYT-BH 2024, 3549/BYT-BH 2024). Từ 26/6/2025 có thí điểm ký số gói XML và đồng bộ theo thời gian thực.
+- Cơ sở triển khai bệnh án điện tử phải có giải pháp bảo mật thông tin (Điều 2 khoản 1), sẵn sàng phục hồi và truy xuất dữ liệu (Điều 2 khoản 4), và ban hành quy chế quản lý, sử dụng, an toàn thông tin đối với hồ sơ (Điều 6 khoản 3 điểm b): Thông tư 13/2025/TT-BYT ngày 06/06/2025, hiệu lực 21/07/2025. Thông tư không ghi rõ yêu cầu phân quyền hay lưu vết thao tác.
+- Hồ sơ bệnh án phải được lưu giữ và giữ bí mật (Điều 69 khoản 2); cấm tẩy xóa, sửa chữa hồ sơ nhằm làm sai lệch thông tin (Điều 7 khoản 10): Luật 15/2023/QH15.
+- Phải xuất dữ liệu XML giám định BHYT theo QĐ 130/QĐ-BYT (18/01/2023) và QĐ 4750/QĐ-BYT (29/12/2023), gửi chính thức từ 01/7/2024 lên Cổng tiếp nhận dữ liệu của BHXH Việt Nam: Công văn 3646/BYT-BH ngày 28/06/2024 của Bộ Y tế. https://luatvietnam.vn/y-te/cong-van-3646-byt-bh-cua-bo-y-te-ve-viec-huong-dan-mot-so-noi-dung-ve-trien-khai-gui-du-lieu-chinh-thuc-tu-01-7-2024-theo-quyet-dinh-4750-qd-byt-358209-d6.html
 - Rủi ro ransomware lây qua AD và tài khoản dùng chung trong ngành y tế: CISA AA20-302A.
 
 **Là giả định mô hình hóa của tác giả (không có văn bản nguồn):**

@@ -5,13 +5,11 @@ license: "MIT"   # luat tu viet cua do an (xem CREDITS.md)
 description: >
   V2 (noi long) cho Kich ban 3: bat moi 33205 (moi action, moi doi tuong, ke ca backup va doi audit) va moi 15457, khong loc nguon.
   Hau qua: moi lan HIS tra cuu benh an deu bi bat -> FP tang (base-rate).
-# Provenance: 33205/15457 (Microsoft Learn, NetSPI PowerUpSQL); nen sqlservr->shell: Elastic "Execution via MSSQL xp_cmdshell" + Splunk "Windows Sqlservr Spawning Shell" d33aac9f.
-# Phan noi long la tu viet. 
+# Provenance: y nghia Event 33205/15457 theo Microsoft Learn va NetSPI PowerUpSQL. Luat tu viet, chi doc Application log, khong co nhanh Sysmon.
 author: "Vu Thuy Huong (20225135 - HUST)"
 references:
   - https://learn.microsoft.com/en-us/sql/relational-databases/security/auditing/sql-server-audit-records
-  - https://research.splunk.com/endpoint/d33aac9f-030c-4830-8701-0c2dd75bb6cb/
-  - https://www.elastic.co/guide/en/security/current/execution-via-mssql-xp-cmdshell-stored-procedure.html
+  - https://github.com/NetSPI/PowerUpSQL/wiki/SQL-Server-Detective-Control-Cheat-Sheet
 date: 2026/11/16
 logsource:
   product: windows
