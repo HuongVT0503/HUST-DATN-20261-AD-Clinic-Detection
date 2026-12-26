@@ -3,7 +3,8 @@
 """
 calculate_confusion_matrix.py
 
-Tu cac file canh bao da gan nhan (output cua label_alerts_from_ground_truth.py), tinh chi so cho V1-V4.
+Tu cac file canh bao da gan nhan (output cua label_alerts_from_ground_truth.py), tinh chi so cho V1-V4 o ba don vi:
+canh bao, su kien, pha. Script khong lap ma tran 2x2: TP/FP dem canh bao, con phan bo lot dem theo pha.
 
 Precision = TP/(TP+FP) dem theo canh bao; Detection Rate dem theo kich ban; phase_recall_ngoai_v1 dem theo pha ngoai pham vi bat cua V1
 (truc X cua bieu do). Dinh nghia va quy uoc: docs/METHODOLOGY.md muc 1, 2, 3, 5.
@@ -68,17 +69,11 @@ def main():
     ap.add_argument("--by-phase-out", default="metrics_by_phase.csv",
                     help="Ma tran phat hien theo tung pha: version x pha -> yes/no (bo sung canh bang tong hop).")
     ap.add_argument("--skip-phases", nargs="*", default=None,
-                    help="Pha khong chay trong lan thu nay -> loai khoi mau so "
-                         "phase_recall de khong bi tinh la 'bo lot'.")
+                    help="Pha khong chay trong lan thu nay, loai khoi mau so phase_recall.")
     ap.add_argument("--combine", nargs="*", default=None,
-                    help="Danh gia to hop cac phien ban chay song song (vd --combine V3 V4): them 1 hang. "
-                         "TP loai trung lap chi giua cac phien ban (pha bi nhieu phien ban bat chi tinh TP cua 1 phien "
-                         "ban, giu phien ban it canh bao nhat o pha do (idxmin); khong gop 2 canh bao hop le trong cung "
-                         "1 phien ban). Cot TP_overlap_removed = so TP trung giua phien ban bi loai. FP giu hop. "
-                         "Event-level (TP_events/FP_events) tinh tren union truoc loai trung lap, chi khi to hop khong co V3; co V3 thi de NaN.")
+                    help="Them 1 hang cho cac phien ban chay song song (vd --combine V3 V4). Cach tinh: docs/METHODOLOGY.md muc 1.")
     ap.add_argument("--known-fp-accounts", nargs="*", default=[],
-                    help="Tai khoan hop le da biet nguon goc FP (vd SVC_Monitoring IT_Admin01). Chi them cot "
-                         "FP_known/precision_excl_known, khong doi cot precision (docs/METHODOLOGY.md muc 5).")
+                    help="Tai khoan hop le da biet gay FP (vd SVC_Monitoring). Them cot FP_known va precision_excl_known, khong doi cot precision.")
     args = ap.parse_args()
 
     frames = []

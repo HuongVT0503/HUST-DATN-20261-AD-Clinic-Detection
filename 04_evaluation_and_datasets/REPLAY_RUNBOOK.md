@@ -2,10 +2,11 @@
 
 > Pha phân tích offline (sau khi đã có `.evtx` + ground truth từ AWS). Máy 8GB RAM, ELK trên WSL2 Docker.
 > Mọi lệnh gõ tuần tự từ trên xuống. Kết quả mỗi seed ghi vào thư mục riêng (`seed_1/`, `seed_2/`) để không ghi đè nhau.
+> Giá trị seed: seed_1 = `20225135` (hiệu chỉnh ngưỡng), seed_2 = `20260002` (đánh giá).
 
 ## 0. Yêu cầu trước
-- Đã có các `.evtx` trong `04_evaluation_and_datasets/evtx_master_datasets/` (danh sách đầy đủ ở `AWS_EC2_3VM_DEPLOYMENT_GUIDE.md` mục 8). Phải đủ **9 nguồn**: Sysmon (DC01/SRV02/WS01), Security (DC01/SRV02/WS01), Directory Service (DC01, chứa 1644), Application (SRV02, chứa 33205/15457) và **PowerShell/Operational (WS01, chứa 4104)** — thiếu kênh 4104 thì lớp bổ trợ `EP-PS-4104` không có log để chạy.
-- Đã có `ground_truth.csv` (WS01: SC1/SC2 và mốc `BASELINE,MARK`), `ground_truth_sql.log` (SRV02, SC3) và `sid_samaccountname_map.csv` (DC01). Copy cả 3 vào thư mục của seed (`04_evaluation_and_datasets/seed_1/`).
+- Đã có các `.evtx` trong `04_evaluation_and_datasets/evtx_master_datasets/seed_1/` và `seed_2/` (danh sách đầy đủ ở `AWS_EC2_3VM_DEPLOYMENT_GUIDE.md` mục 8). Mỗi seed phải đủ **9 nguồn**: Sysmon (DC01/SRV02/WS01), Security (DC01/SRV02/WS01), Directory Service (DC01, chứa 1644), Application (SRV02, chứa 33205/15457) và **PowerShell/Operational (WS01, chứa 4104)** — thiếu kênh 4104 thì lớp bổ trợ `EP-PS-4104` không có log để chạy.
+- Đã có `ground_truth.csv` (WS01: SC1/SC2 và mốc `BASELINE,MARK`), `ground_truth_sql.log` (SRV02, SC3) và `sid_samaccountname_map.csv` (DC01). Cả 3 để trong thư mục của seed (`04_evaluation_and_datasets/seed_1/`, `seed_2/`).
 - `winlogbeat.exe` **đúng bản `8.12.2`** (phải khớp tag `winlogbeat-8.12.2-routing` hard-code trong các pipeline ở repo; tải bản khác như 8.12.1/8.12.3 sẽ lỗi gọi routing pipeline): https://www.elastic.co/downloads/beats/winlogbeat
 
 **Phân loại PII và quy ước git cho thư mục này:**
@@ -32,10 +33,12 @@ File config `winlogbeat_evtx_replay.yml` nằm ở `02_telemetry_and_scenarios/t
 ```powershell
 copy ..\..\02_telemetry_and_scenarios\telemetry_configs\winlogbeat_evtx_replay.yml .
 ```
-**Đường dẫn `.evtx`:** trên máy phân tích, `.evtx` nằm ở `04_evaluation_and_datasets/evtx_master_datasets/`. Trước khi chạy, copy chúng sang `C:\evtx\` (các lệnh dưới dùng đường dẫn tuyệt đối này cho gọn và ổn định):
+**Đường dẫn `.evtx`:** hai seed có tên tệp giống nhau nên mỗi seed một thư mục, ở cả `evtx_master_datasets/` lẫn `C:\evtx\`. Đặt biến `$E` một lần cho seed đang nạp (mở cửa sổ mới phải đặt lại):
 ```powershell
-mkdir C:\evtx 2>$null
-copy ..\..\04_evaluation_and_datasets\evtx_master_datasets\*.evtx C:\evtx\
+$S = "seed_1"                 # seed đánh giá: "seed_2"
+$E = "C:\evtx\$S"
+mkdir $E 2>$null
+copy ..\..\04_evaluation_and_datasets\evtx_master_datasets\$S\*.evtx $E\
 ```
 **Mapping.** `winlogbeat_evtx_replay.yml` tự nạp index template của Winlogbeat và thêm hai trường `ScriptBlockText_lc`, `SearchFilter_lc` kiểu `wildcard` (kiểu `keyword` mặc định bỏ qua chuỗi dài hơn 1024 ký tự). Không tạo index template riêng cho pattern `winlogbeat-clinic-replay-*`: Elasticsearch chỉ áp một template có `priority` cao nhất, không gộp, nên các trường khác mất kiểu `ip`/`keyword` và whitelist của luật V4 không khớp. ES từng có template riêng `clinic-replay-lc` thì xóa trước khi nạp (404 là chưa có):
 ```bash
@@ -44,17 +47,17 @@ curl -s -X DELETE "localhost:9200/_index_template/clinic-replay-lc"
 
 ```powershell
 # Chạy 1 lần để cài sẵn ingest pipeline của Winlogbeat vào ES:
-.\winlogbeat.exe setup --pipelines -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\dc01_sysmon.evtx"
+.\winlogbeat.exe setup --pipelines -c winlogbeat_evtx_replay.yml -E EVTX_FILE="$E\dc01_sysmon.evtx"
 # Mỗi .evtx chạy 1 lần (đọc tĩnh, hết file tự dừng) — đúng 9 tệp cho tập đánh giá chính:
-.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\dc01_directory_service_1644.evtx"
-.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\dc01_security_4769_4624_4625.evtx"
-.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\dc01_sysmon.evtx"
-.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\srv02_application_33205_15457.evtx"
-.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\srv02_security_5140_5145.evtx"
-.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\srv02_sysmon_sqlservr.evtx"
-.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\ws01_security.evtx"
-.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\ws01_sysmon_setspn.evtx"
-.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\ws01_powershell_4104.evtx"   # tệp thứ 9 (kênh PowerShell/Operational, Event 4104) - thiếu thì EP-PS-4104 không có log
+.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="$E\dc01_directory_service_1644.evtx"
+.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="$E\dc01_security_4769_4624_4625.evtx"
+.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="$E\dc01_sysmon.evtx"
+.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="$E\srv02_application_33205_15457.evtx"
+.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="$E\srv02_security_5140_5145.evtx"
+.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="$E\srv02_sysmon_sqlservr.evtx"
+.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="$E\ws01_security.evtx"
+.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="$E\ws01_sysmon_setspn.evtx"
+.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="$E\ws01_powershell_4104.evtx"   # tệp thứ 9 (kênh PowerShell/Operational, Event 4104) - thiếu thì EP-PS-4104 không có log
 # Lưu ý: không nạp biến thể SC3 "tắt audit trước" vào index chính này (sẽ đếm SC3 hai lần, làm bẩn Precision/DR).
 #        Hai đợt biến thể của seed_2 chạy ở mục 6b và 6c, vào index riêng.
 ```
@@ -137,8 +140,7 @@ Số thứ hai bằng 0: kiểm hai cột `SID,SamAccountName` của bảng, và
 ### 4.4. Đếm sự kiện theo nguồn log (sau 4.1, 4.2)
 ```bash
 cd 04_evaluation_and_datasets/notebooks_and_scripts
-mkdir -p ../seed_1
-python3 -I count_events_by_source.py --out ../seed_1/event_counts.csv
+python3 -I count_events_by_source.py --out $SEED/event_counts.csv      # SEED đã đặt ở 4.3
 ```
 Script chỉ đọc (`_count` API). Danh sách câu đếm ở `event_count_queries.csv` (Lucene, sửa được). Trường không có trong index thì in `THIEU_TRUONG`. Tổng **9 nguồn** (`bang=nguon_log`) phải bằng tổng index (script tự in số nguồn thực tế). Nhóm `co_luat_doc` đếm riêng 6 mã sự kiện có luật đọc, tổng là N của base-rate (`docs/METHODOLOGY.md` mục 1). File của hai đợt biến thể không nằm trong index chính (mục 2) nên không có trong phép đếm này.
 
@@ -157,12 +159,12 @@ python3 -I save_rule_version.py ../seed_2 --compare ../seed_1   # seed 2: báo l
    - **Để đọc từng FP bằng tay:** `event.code`, `winlog.computer_name`, `winlog.event_data.TicketEncryptionType`, `process.command_line`, `powershell.file.script_block_text`, `winlog.event_data.SearchFilter`, `winlog.event_data.action_id`, `winlog.event_data.object_name`, `winlog.event_data.statement`, `winlog.event_data.param1` (thấy `xp_cmdshell` của 15457, vì replay không có `message`).
 
    Kibana chỉ xuất các cột đã chọn. Cột nhóm hai làm tệp to; bị cắt ở bước 6 thì bỏ bớt cột nhóm này.
-5. Mở lần lượt **13 saved query** → ghi số hit → Share → **CSV Reports** → tải về, đặt tên trong `../seed_1/alerts_exported_csv/`:
+5. Mở lần lượt **13 saved query** → ghi số hit → Share → **CSV Reports** → tải về, đặt tên trong `$SEED/alerts_exported_csv/`:
    - 12 luật V1–V4: `alerts_v{1..4}_sc{1..3}.csv`.
    - `EP_PS_ScriptBlock_Recon_Kerberoast_4104`: `alerts_ep_ps_4104.csv`.
 6. **Kiểm cắt cụt CSV:** Kibana CSV Reports mặc định giới hạn `xpack.reporting.csv.maxSizeBytes` (10 MB) và cắt im lặng. Với mỗi file (đặc biệt V2 có rất nhiều FP, kèm cột `script_block_text`/`statement`), đối chiếu **số bản ghi CSV** phải bằng **số hit trên Discover**. Không dùng `wc -l`: các cột `script_block_text`/`statement` chứa ký tự xuống dòng `\n` trong 1 ô nên `wc -l` đếm dòng vật lý ≠ số bản ghi (sẽ vọt cao giả). Dùng trình đọc CSV đúng chuẩn:
    ```bash
-   for f in ../seed_1/alerts_exported_csv/*.csv; do echo -n "$f: "; \
+   for f in $SEED/alerts_exported_csv/*.csv; do echo -n "$f: "; \
      python3 -I -c "import sys,pandas as pd; print(len(pd.read_csv(sys.argv[1])))" "$f"; done
    ```
    Nếu lệch (CSV ít hơn hit) → bị cắt: tăng `maxSizeBytes` trong `kibana.yml` rồi xuất lại, hoặc thu hẹp khoảng thời gian/bớt cột đọc tay.
@@ -246,7 +248,7 @@ python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/
   --group-col source.ip --attack-ip 172.31.10.30 --exclude-source-ip 172.31.10.10,127.0.0.0/8,::1,fe80::/10 \
   --ground-truth $GT --out $SEED/v3_sc1_labeled.csv
 # Kiểm SC1-V3 có thật sự bỏ lọt 1B khi HIS chạy cùng lúc không (METHODOLOGY mục 8): chồng 1B lên mọi vị trí của baseline.
-# seed_2: thay auto bằng N của seed_1.
+# seed_2: thay auto bằng N của seed_1. Dưới 30 vị trí thử thì script chỉ in số đếm, không in tỉ lệ.
 python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/alerts_v3_sc1.csv \
   --scenario SC1 --match-scenario --pad 5s --threshold auto --window 1min --group-col source.ip \
   --attack-ip 172.31.10.30 --exclude-source-ip 172.31.10.10,127.0.0.0/8,::1,fe80::/10 \
@@ -264,7 +266,7 @@ python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/
 ```
 DC01 bị loại khỏi SC1-V3 ở cả luật, KQL và `--exclude-source-ip` (IP riêng, loopback, `fe80::`, dòng không có IP). Giới hạn của V3: `docs/METHODOLOGY.md` mục 9 và 10.
 
-### 6.4. Ma trận nhầm lẫn + đồ thị
+### 6.4. Tính chỉ số theo cảnh báo, sự kiện, pha + đồ thị
 ```bash
 # Glob *_sc*_labeled.csv lấy đúng 12 file version×scenario; bỏ qua ep_ps_4104 và v4_variant (tên không có "_sc").
 # --combine V3 V4: thêm hàng đánh giá tổ hợp chạy song song (khuyến nghị vận hành trong Playbook).
@@ -286,7 +288,7 @@ python3 -I plot_precision_recall_tradeoff.py --metrics $SEED/metrics_summary.csv
 `$SEED/metrics_summary.csv` + ảnh trong `$SEED/figures/` là kết quả cuối của seed đó.
 
 ### 6.5. Chạy nhiều seed (tránh ghi đè, giữ seed độc lập)
-- Mỗi seed: một index sạch (hai lệnh xóa ở mục 2), `.evtx`/ground truth/CSV để riêng trong `seed_1/`, `seed_2/`. Ground truth (`ground_truth.csv`, `ground_truth_sql.log`) của mỗi seed phải nằm trong `$SEED/` (mục 6.2 đã trỏ `$SEED/`). Toàn bộ mục 6 ghi vào `$SEED/` nên **đổi `export SEED=../seed_2` là đủ**, không ghi đè seed_1.
+- Mỗi seed: một index sạch (hai lệnh xóa ở mục 2), ground truth/CSV để riêng trong `seed_1/`, `seed_2/`, `.evtx` để riêng trong `evtx_master_datasets/seed_1/`, `seed_2/`. Ground truth (`ground_truth.csv`, `ground_truth_sql.log`) của mỗi seed phải nằm trong `$SEED/` (mục 6.2 đã trỏ `$SEED/`). Toàn bộ mục 6 ghi vào `$SEED/` nên **đổi `export SEED=../seed_2` là đủ**, không ghi đè seed_1.
 - **Hai seed chạy cùng bộ pha** nên cùng mẫu số 8 pha ngoài V1, so trực tiếp được. Cụm báo cáo 40 câu và pha 2C chỉ có ở đợt biến thể của seed_2, chấm riêng ở mục 6c.
 - **Ngưỡng V3:** seed_1 dùng `--threshold auto`, ghi lại N in ra. **Seed_2 dùng đúng N đó: thay `--threshold auto` bằng `--threshold <N>`** — không chạy `auto` lại trên tập test (tránh rò rỉ dữ liệu).
 - **Không sửa `gte` trong file luật V3 giữa 2 seed** (nếu sửa, `save_rule_version.py --compare` ở seed_2 báo lệch hash và dừng). Giữ `gte` là placeholder; ngưỡng thực thi do `--threshold` quyết định (script không đọc `gte` từ yml). Ghi N đã chốt vào **ghi chú seed của bạn** (ví dụ `seed_1/README_seed.md`) — **không ghi tay vào `RULE_VERSION.txt`** (file checksum do `save_rule_version.py` tự sinh/đọc; gõ nhầm dấu cách có thể hỏng parser `--compare`).
@@ -303,8 +305,8 @@ Chỉ làm sau khi đã xuất đủ CSV ở mục 5 và đếm ở 4.4, vì ind
 
 1. Nạp vào index riêng (PowerShell, cùng thư mục với mục 2). Registry riêng nên không đụng `evtx-registry.yml`; nạp lại thì xóa `evtx-registry-variant.yml` trước:
 ```powershell
-copy ..\..\04_evaluation_and_datasets\evtx_master_datasets\srv02_application_variant_audit_first.evtx C:\evtx\
-.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\srv02_application_variant_audit_first.evtx" -E "winlogbeat.registry_file=evtx-registry-variant.yml" -E "output.elasticsearch.index=winlogbeat-clinic-replay-variant-%{+yyyy.MM.dd}"
+$E = "C:\evtx\seed_2"        # đã copy ở mục 2 cùng 9 tệp chính của seed_2
+.\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="$E\srv02_application_variant_audit_first.evtx" -E "winlogbeat.registry_file=evtx-registry-variant.yml" -E "output.elasticsearch.index=winlogbeat-clinic-replay-variant-%{+yyyy.MM.dd}"
 ```
 2. Tách trường và ẩn danh, chỉ trên index biến thể (hai pipeline đã PUT ở 4.1 và 4.2):
 ```bash
@@ -336,9 +338,9 @@ Mục đích: kiểm hai cơ chế của ngưỡng mà không trộn vào số c
 
 1. Copy `ground_truth_drift.csv` vào `../seed_2/`. Nạp 3 tệp vào index riêng (PowerShell, cùng thư mục với mục 2; nạp lại thì xóa `evtx-registry-drift.yml` trước):
 ```powershell
+$E = "C:\evtx\seed_2"
 foreach ($f in 'dc01_security_variant_drift','srv02_application_variant_drift','ws01_powershell_4104_variant_drift') {
-    copy "..\..\04_evaluation_and_datasets\evtx_master_datasets\$f.evtx" C:\evtx\
-    .\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="C:\evtx\$f.evtx" -E "winlogbeat.registry_file=evtx-registry-drift.yml" -E "output.elasticsearch.index=winlogbeat-clinic-replay-drift-%{+yyyy.MM.dd}"
+    .\winlogbeat.exe -e -c winlogbeat_evtx_replay.yml -E EVTX_FILE="$E\$f.evtx" -E "winlogbeat.registry_file=evtx-registry-drift.yml" -E "output.elasticsearch.index=winlogbeat-clinic-replay-drift-%{+yyyy.MM.dd}"
 }
 ```
 2. Chuẩn hóa, chỉ trên index này (ba pipeline đã PUT ở 4.1, 4.2, 4.3 của seed_2):

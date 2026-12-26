@@ -14,15 +14,17 @@
 param(
     [int]$QueryCount = 8,
     [int]$MinDelaySeconds = 20,
-    [int]$MaxDelaySeconds = 60
+    [int]$MaxDelaySeconds = 60,
+    [int]$Seed = 20225135            # seed_2 truyen -Seed 20260002 (guide muc 6)
 )
 
-$ErrorActionPreference = "SilentlyContinue"
+$ErrorActionPreference = "Stop"    # truy van LDAP loi thi dung ngay, khong ghi ground truth
+$rng = [System.Random]::new($Seed)
 
 # Ghi moc ground truth ra CSV de gan nhan .evtx
 $GtFile = "C:\ground_truth.csv"
 if (-not (Test-Path $GtFile)) { "timestamp,scenario,phase" | Set-Content -Path $GtFile -Encoding UTF8 }
-"$(Get-Date -Format 'o'),SC1-1B,START" | Add-Content -Path $GtFile
+$start = Get-Date   # chi ghi vao file khi moi truy van da chay xong
 
 Write-Host "[*] [SC1-1B EVASION] Do quet ADSI low-and-slow (muc tieu: vuot qua V1, sinh 1644)." -ForegroundColor Cyan
 Write-Host "    bat dau: $(Get-Date -Format 'o')" -ForegroundColor Yellow
@@ -41,17 +43,20 @@ for ($i = 1; $i -le $QueryCount; $i++) {
     $searcher = [adsisearcher]$filter
     $searcher.PageSize  = 1          # tra ve it, cham, giong truy van le hop le
     $searcher.SizeLimit = 5
-    # FindAll() chua gui truy van; phai doc ket qua (.Count) thi LDAP search moi toi DC -> moi co 1644
+    # FindAll() chua gui truy van; phai duyet ket qua thi LDAP search moi toi DC -> moi co 1644.
+    # Dung foreach, khong dung .Count: PowerShell nuot loi khi doc thuoc tinh nen khong biet truy van hong.
     $results = $searcher.FindAll()
-    $n = $results.Count
+    $n = 0; foreach ($r in $results) { $n++ }
     $results.Dispose()
     Write-Host "[$i/$QueryCount] Truy van ADSI: $filter -> $n ket qua" -ForegroundColor Gray
 
     # Do tre lon (low and slow) de nam duoi nguong N cua SC1-V3 (N tinh tu baseline)
-    if ($i -lt $QueryCount) { Start-Sleep -Seconds (Get-Random -Minimum $MinDelaySeconds -Maximum $MaxDelaySeconds) }   # khong cho sau truy van cuoi de moc END sat truy van
+    if ($i -lt $QueryCount) { Start-Sleep -Seconds $rng.Next($MinDelaySeconds, $MaxDelaySeconds) }   # khong cho sau truy van cuoi de moc END sat truy van
 }
 
-"$(Get-Date -Format 'o'),SC1-1B,END" | Add-Content -Path $GtFile
+$end = Get-Date
+"$($start.ToString('o')),SC1-1B,START" | Add-Content -Path $GtFile
+"$($end.ToString('o')),SC1-1B,END"     | Add-Content -Path $GtFile
 
 Write-Host "    ket thuc: $(Get-Date -Format 'o')" -ForegroundColor Yellow
 Write-Host "[+] [SC1-1B] Xong. Kiem tra DC01 -> Directory Service log -> Event ID 1644." -ForegroundColor Green

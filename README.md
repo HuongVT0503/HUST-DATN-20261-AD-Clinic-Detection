@@ -26,23 +26,25 @@
 
 Các phòng khám này có vấn đề bảo mật sau:
 * **Nhân sự CNTT quá ít:** Thường chỉ có 2–3 nhân viên IT kiêm nhiệm, làm việc theo giờ hành chính, không có đội ngũ trực giám sát an ninh mạng (SOC) 24/7.
-* **Không phát hiện tấn công lẩn tránh (Evasion):** Các bộ luật giám sát mặc định (Out-of-the-Box) thường chỉ tìm chữ ký công cụ tĩnh. Kẻ tấn công qua mặt các luật này bằng cách dò quét qua ADSI thay cho công cụ có chữ ký, hoặc xin vé Kerberos mã hóa AES256 (0x12) thay cho RC4 (0x17) mà luật mặc định tìm.
-* **Thiếu log ở tầng CSDL:** Luật mặc định trong đồ án không đọc log SQL Server. Khi kẻ tấn công dùng lệnh SQL thông thường để đọc hoặc xóa bệnh án thì không cần lẩn tránh cũng không bị phát hiện. Đây là khoảng trống về nguồn log, khác với lẩn tránh chữ ký ở trên.
-* **Quá tải cảnh báo giả (Alert Fatigue):** Khi nhân sự IT nới lỏng điều kiện bắt của luật giám sát để phát hiện các hành vi nói trên một cách thô sơ, hệ thống sẽ bắt nhầm các hoạt động hợp lệ (phần mềm HIS tự động xin vé Kerberos, truy vấn LDAP và đọc bệnh án để xuất tệp XML bảo hiểm y tế, giám sát SQL định kỳ, IT rà soát tài khoản...). Chính những nhân sự IT đó sẽ phải xử lý rất nhiều cảnh báo giả, làm giảm khả năng rà soát, có thể dẫn đến bỏ sót các cuộc tấn công thật sự.
+* **Khoảng trống 1, lẩn tránh chữ ký ở tầng AD:** Các bộ luật giám sát mặc định (Out-of-the-Box) thường chỉ tìm chữ ký công cụ tĩnh. Kẻ tấn công qua mặt các luật này bằng cách dò quét qua ADSI thay cho công cụ có chữ ký, hoặc xin vé Kerberos mã hóa AES256 (0x12) thay cho RC4 (0x17) mà luật mặc định tìm.
+* **Khoảng trống 2, thiếu log ở tầng CSDL:** Luật mặc định trong đồ án không đọc log SQL Server. Kẻ tấn công chỉ cần lệnh SQL thông thường để đọc hoặc xóa bệnh án mà không bị phát hiện, không phải lẩn tránh gì.
+* **Quá tải cảnh báo giả (Alert Fatigue):** Nếu chỉ nới lỏng luật để bắt các hành vi trên, hệ thống sẽ báo nhầm cả hoạt động hợp lệ: HIS xin vé Kerberos, truy vấn LDAP và đọc bệnh án để xuất XML bảo hiểm y tế, giám sát SQL định kỳ, IT rà soát tài khoản. Hai, ba người IT phải xem quá nhiều cảnh báo giả thì dễ bỏ sót tấn công thật.
 
 ### 2. Giải pháp của Đồ án
-Đồ án thiết kế và kiểm chứng có kiểm soát (proof-of-concept) các cơ chế luật phát hiện. Câu hỏi chính là đánh đổi giữa **khả năng phát hiện các pha mà luật mặc định bỏ lọt (Detection Rate, tỉ lệ pha bắt được)** và **độ chính xác của cảnh báo (Precision)**.
+Đồ án xử lý song song hai khoảng trống: viết lại luật để bắt được kỹ thuật lẩn tránh ở tầng AD, và bật SQL Server Audit kèm luật để thấy được tầng CSDL. Các cơ chế luật được thiết kế và kiểm chứng có kiểm soát (proof-of-concept). Câu hỏi chính là đánh đổi giữa **khả năng phát hiện các pha mà luật mặc định bỏ lọt (Detection Rate, tỉ lệ pha bắt được)** và **độ chính xác của cảnh báo (Precision)**.
 
 **Cách làm**
 - Kiểm thử tất định (Deterministic Log Replay) trên tập nhật ký tĩnh `.evtx`.
+- Báo cáo riêng phần cải thiện nhờ cách viết luật và phần cải thiện nhờ bật thêm log SQL.
 - So sánh 4 mô hình luật, mỗi mô hình đo riêng: **V1** (mặc định), **V2** (nới lỏng), **V3** (ngưỡng tần suất), **V4** (ngữ cảnh).
+- Dò quét AD có hai luật với hai vai trò khác nhau: **EP-PS-4104** (log PowerShell trên máy trạm) là luật giám sát hằng ngày; **SC1-V4** (log LDAP 1644) dùng để so sánh bốn mô hình trên cùng nguồn log và cho các đợt săn tìm ngắn hạn, không bật thường trực. EP-PS-4104 được báo cáo riêng, không gộp vào V4.
 - Giám sát cả Active Directory và SQL Server. Mỗi tầng có luật riêng, việc đối chiếu hai tầng làm thủ công theo Playbook.
 - Đóng góp chính là khung đo định lượng đánh đổi Precision và tỉ lệ pha bắt được giữa bốn cách viết luật trên cùng một tập log, kèm bộ luật ngữ cảnh V4 và danh sách điểm mù của nó, ở mức proof-of-concept.
 - Mục tiêu vận hành: nhân sự IT phòng khám rà soát hết cảnh báo trong khoảng 30 phút đầu giờ.
 
 **Giới hạn**
 - Đánh giá offline trên log replay. V3 chạy bằng script Python, chưa phải luật trên ELK; không có luật tương quan tự động AD–SQL.
-- Ngưỡng LDAP 1644 = 1 chỉ dùng được trong lab, nên SC1-V4 không chạy thường trực ở phòng khám thật.
+- Ngưỡng LDAP 1644 = 1 sinh quá nhiều log, chỉ dùng được trong lab hoặc đợt săn tìm ngắn hạn.
 - Các ca hợp lệ khó do tác giả đặt ra và V4 chỉ có cỡ chục cảnh báo, nên kết quả trình bày theo từng cảnh báo kèm nguyên nhân từng FP, không dùng riêng % Precision.
 - Playbook và luồng cảnh báo khẩn là khuyến nghị khi triển khai, repo không hiện thực.
 
@@ -76,12 +78,12 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 |      PHẦN 2: KỊCH BẢN TẤN CÔNG & THU THẬP LOG (02_telemetry_and_scenarios)           |
 +======================================================================================+
 |                                                                                      |
-|  [ 3 kịch bản tấn công (chạy trên WS01/SRV02) ] [ Thu thập & khử nhận dạng nhật ký ]      |
+|  [ 3 kịch bản tấn công (chạy trên WS01/SRV02) ] [ Thu thập nhật ký ]                 |
 |  1. ADSI: 1A loud, 1B chậm, 1C burst     ====>  + Windows Security (4624, 4625, 4769)|
 |  2. Kerberoast: 2A RC4, 2B AES, 2C 1 vé,        + Directory Service (1644) & Sysmon  |
 |     2D sweep nhiều SPN                          + SQL Server Audit (33205, 15457)    |
 |  3. SQL: P2 leo quyền, P3 xp_cmdshell,          + PowerShell 4104 (WS01)             |
-|     P4C đọc lặp, P4 đọc/xóa, P5 tắt audit       + Khử nhận dạng (Luật BVDLCN 2025)   |
+|     P4C đọc lặp, P4 đọc/xóa, P5 tắt audit       + Mốc thời gian tấn công (nhãn)      |
 |                                                                                      |
 +======================================================================================+
                                            |
@@ -92,7 +94,8 @@ Sơ đồ minh họa luồng liên kết giữa **3 phần** của đồ án:
 +======================================================================================+
 |                                                                                      |
 |  [ ELK Stack Offline (WSL2 Docker) ]            [ Đo lường & viết tài liệu hướng dẫn vận hành ]     |
-|  • V1 (Mặc định) : Chỉ bắt chữ ký        ====>  + Tính Confusion Matrix (TP, FP, FN) |
+|  • V1 (Mặc định) : Chỉ bắt chữ ký        ====>  + Che PII trong index trước khi xuất |
+|                                                 + TP/FP, Precision, tỉ lệ pha bắt    |
 |  • V2 (Nới lỏng) : FP tăng mạnh                 + Vẽ scatter Precision-Recall        |
 |  • V3 (Threshold): Lọc cửa sổ trượt             + Phân tích từng FP của V2/V4        |
 |  • V4 (Ngữ cảnh) : Whitelist HIS + TT13         + Playbook rà soát 30 phút đầu giờ   |
@@ -143,9 +146,9 @@ HUST-DATN-20261-AD-Clinic-Detection/
 │   └── tuning_playbook/                      # Hướng dẫn vận hành & kiểm tra cảnh báo 30 phút đầu giờ cho IT phòng khám
 │
 ├── 04_evaluation_and_datasets/               # [PHẦN 3B] Tập dữ liệu .evtx chuẩn & công cụ đo lường thực nghiệm
-│   ├── evtx_master_datasets/                 # Các tệp log mẫu (.evtx) đã gán nhãn thời gian và khử nhận dạng (phân phối qua GitHub Release, xem README_DATASET_MANIFEST.md)
+│   ├── evtx_master_datasets/                 # Log gốc .evtx của seed_1/, seed_2/ (dữ liệu giả lập, phân phối qua GitHub Release, xem README_DATASET_MANIFEST.md)
 │   ├── seed_1/, seed_2/                      # Dữ liệu từng lần thu: ground truth, alerts_exported_csv/, metrics (tạo khi replay)
-│   ├── notebooks_and_scripts/                # Script Python tính Confusion Matrix & vẽ đồ thị Precision–Recall mức pha
+│   ├── notebooks_and_scripts/                # Script Python tính Precision, tỉ lệ pha bắt được & vẽ biểu đồ
 │   └── figures/                              # Ảnh chọn từ $SEED/figures (tạo khi replay)
 │
 └── docs/                                     # Tài liệu căn cứ pháp lý (2025-2026), trích dẫn học thuật & Playbook
@@ -165,7 +168,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 | 1. Lab và nhiễu nền | Script dựng 3 máy, 205 định danh, CSDL bệnh án, SQL Audit, bộ sinh nhiễu, script khử nhận dạng | Xong phần code |
 | 2. Kịch bản và telemetry | 3 kịch bản (bảng ký hiệu ở cuối file), cấu hình Sysmon, LDAP 1644, Winlogbeat replay | Xong phần code |
 | 3A. Luật | 12 luật V1–V4, 1 luật endpoint 4104, saved query KQL, Playbook | Xong phần code |
-| Thu log và replay | Chạy lab hai seed, nạp `.evtx` vào ELK | Chưa làm |
+| Thu log và replay | Chạy lab hai seed (`20225135`, `20260002`), nạp `.evtx` vào ELK | Chưa làm |
 | 3B. Kết quả | Bảng TP/FP, Precision, Detection Rate và biểu đồ | Script xong, chưa có số |
 | Demo | Luồng demo 15 phút trên Kibana | Chưa làm |
 
@@ -202,27 +205,35 @@ Quy trình thực nghiệm tách pha thu thập dữ liệu và pha phân tích:
 
 ## Tài liệu Tham khảo & Căn cứ Pháp lý
 
-1. **Quốc hội (2025)**, *Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15*, thông qua ngày 26/06/2025, có hiệu lực từ ngày 01/01/2026.
-2. **Chính phủ (2025)**, *Nghị định số 356/2025/NĐ-CP quy định chi tiết một số điều và biện pháp thi hành Luật Bảo vệ dữ liệu cá nhân*, ban hành ngày 31/12/2025.
-3. **Bộ Y tế (2025)**, *Thông tư số 13/2025/TT-BYT hướng dẫn triển khai hồ sơ bệnh án điện tử*, ban hành ngày 06/06/2025 (Quy định lộ trình hoàn thành triển khai bệnh án điện tử chậm nhất ngày 31/12/2026).
-4. **Quốc hội (2023)**, *Luật Khám bệnh, chữa bệnh số 15/2023/QH15*, thông qua ngày 09/01/2023, có hiệu lực từ ngày 01/01/2024.
-5. **Bộ Y tế (2023)**, *Quyết định số 130/QĐ-BYT và Quyết định số 4750/QĐ-BYT quy định chuẩn và định dạng dữ liệu đầu ra (XML) phục vụ quản lý, giám định và thanh toán chi phí khám chữa bệnh BHYT*.
-6. **Bộ Y tế (2024, 2026)**, *Quyết định số 3176/QĐ-BYT* ngày 29/10/2024 (sửa đổi Quyết định 4750) và *Quyết định số 1931/QĐ-BYT* ngày 29/06/2026 (sửa đổi Quyết định 3176).
-7. **Bộ Y tế (2025)**, *Thông tư số 33/2025/TT-BYT quy định thời hạn lưu trữ hồ sơ, tài liệu ngành y tế*, ban hành và có hiệu lực ngày 01/07/2025.
-8. **Chính phủ (2026)**, *Nghị định số 330/2026/NĐ-CP quy định xử phạt vi phạm hành chính trong lĩnh vực an ninh mạng và bảo vệ dữ liệu cá nhân*, ngày 19/08/2026.
-9. **Axelsson, S. (2000)**, *"The Base-Rate Fallacy and the Difficulty of Intrusion Detection"*, ACM Transactions on Information and System Security (TISSEC), vol. 3, no. 3, pp. 186–205, 2000 (bản hội nghị: ACM CCS 1999).
-10. **SigmaHQ**, *Sigma Specification*. https://github.com/SigmaHQ/sigma-specification
-11. **Orange Cyberdefense**, *Game of Active Directory (GOAD)*. https://github.com/Orange-Cyberdefense/GOAD
-12. **Updyke, D. et al. (2018)**, *"GHOSTS in the Machine: A Framework for Cyber-Warfare Exercise NPC Simulation"*, Technical Report CMU/SEI-2018-TR-005, Software Engineering Institute, Carnegie Mellon University. DOI 10.1184/R1/12363029.v1 (cơ sở phương pháp luận cho bộ sinh nhiễu).
-13. **Riddle, A., Westfall, K., Bates, A. (2024)**, *"ATLASv2: ATLAS Attack Engagements, Version 2"*, arXiv:2401.01341 (dataset benign + attack gán nhãn theo thời gian).
-14. **Ferriyan, A. et al. (2021)**, *"Generating Network Intrusion Detection Dataset Based on Real and Encrypted Synthetic Attack Traffic"*, Applied Sciences, 11(17), 7868. DOI 10.3390/app11177868.
-15. **CISA (2020)**, *#StopRansomware: Healthcare and Public Health (HPH) Sector* (Advisory AA20-302A). https://www.cisa.gov/stopransomware/healthcare-and-public-health-sector
-16. **Davis, J., Goadrich, M. (2006)**, *"The Relationship Between Precision-Recall and ROC Curves"*, ICML 2006, pp. 233–240. DOI 10.1145/1143844.1143874.
-17. **Saito, T., Rehmsmeier, M. (2015)**, *"The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets"*, PLOS ONE 10(3): e0118432. DOI 10.1371/journal.pone.0118432.
-18. **Sommer, R., Paxson, V. (2010)**, *"Outside the Closed World: On Using Machine Learning for Network Intrusion Detection"*, IEEE Symposium on Security and Privacy. DOI 10.1109/SP.2010.25.
-19. **Hassan, W. U. et al. (2019)**, *"NoDoze: Combatting Threat Alert Fatigue with Automated Provenance Triage"*, NDSS 2019.
-20. **Atkinson, J. (2019)**, *"Introducing the Funnel of Fidelity"*, SpecterOps Blog, 20/11/2019. https://specterops.io/blog/2019/11/20/introducing-the-funnel-of-fidelity/
-21. **Chuvakin, A. (2020)**, *"Can We Have 'Detection as Code'?"*, 21/09/2020. https://securityboulevard.com/2020/09/can-we-have-detection-as-code/
+```text
+[1] Quốc hội, "Luật Bảo vệ dữ liệu cá nhân," Luật số 91/2025/QH15, Hà Nội, Việt Nam, ngày 26/06/2025, hiệu lực 01/01/2026.
+[2] Chính phủ, "Nghị định quy định chi tiết một số điều và biện pháp thi hành Luật Bảo vệ dữ liệu cá nhân," Nghị định số 356/2025/NĐ-CP, Hà Nội, Việt Nam, ngày 31/12/2025.
+[3] Bộ Y tế, "Thông tư hướng dẫn triển khai hồ sơ bệnh án điện tử," Thông tư số 13/2025/TT-BYT, Hà Nội, Việt Nam, ngày 06/06/2025, hiệu lực 21/07/2025.
+[4] Quốc hội, "Luật Khám bệnh, chữa bệnh," Luật số 15/2023/QH15, Hà Nội, Việt Nam, ngày 09/01/2023, hiệu lực 01/01/2024.
+[5] Bộ Y tế, "Quyết định quy định chuẩn và định dạng dữ liệu đầu ra phục vụ việc quản lý, giám định, thanh toán chi phí khám bệnh, chữa bệnh và giải quyết các chế độ liên quan," Quyết định số 130/QĐ-BYT, Hà Nội, Việt Nam, ngày 18/01/2023.
+[6] Bộ Y tế, "Quyết định sửa đổi, bổ sung một số điều của Quyết định số 130/QĐ-BYT," Quyết định số 4750/QĐ-BYT, Hà Nội, Việt Nam, ngày 29/12/2023.
+[7] Bộ Y tế, "Quyết định sửa đổi, bổ sung Quyết định số 4750/QĐ-BYT," Quyết định số 3176/QĐ-BYT, Hà Nội, Việt Nam, ngày 29/10/2024.
+[8] Bộ Y tế, "Quyết định sửa đổi, bổ sung quy định chuẩn dữ liệu khám chữa bệnh (sửa đổi Quyết định số 3176/QĐ-BYT)," Quyết định số 1931/QĐ-BYT, Hà Nội, Việt Nam, ngày 29/06/2026.
+[9] Bộ Y tế, "Thông tư quy định thời hạn lưu trữ hồ sơ, tài liệu ngành y tế," Thông tư số 33/2025/TT-BYT, Hà Nội, Việt Nam, ngày 01/07/2025, hiệu lực 01/07/2025.
+[10] Chính phủ, "Nghị định quy định xử phạt vi phạm hành chính trong lĩnh vực an ninh mạng và bảo vệ dữ liệu cá nhân," Nghị định số 330/2026/NĐ-CP, Hà Nội, Việt Nam, ngày 19/08/2026.
+[11] S. Axelsson, "The Base-Rate Fallacy and the Difficulty of Intrusion Detection," ACM Trans. Inf. Syst. Secur., vol. 3, no. 3, pp. 186-205, 2000, doi: 10.1145/357830.357849.
+[12] J. Davis and M. Goadrich, "The Relationship Between Precision-Recall and ROC Curves," in Proc. ICML, 2006, pp. 233-240, doi: 10.1145/1143844.1143874.
+[13] T. Saito and M. Rehmsmeier, "The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets," PLOS ONE, vol. 10, no. 3, e0118432, 2015, doi: 10.1371/journal.pone.0118432.
+[14] R. Sommer and V. Paxson, "Outside the Closed World: On Using Machine Learning for Network Intrusion Detection," in Proc. IEEE Symp. Security and Privacy, 2010, doi: 10.1109/SP.2010.25.
+[15] W. U. Hassan et al., "NoDoze: Combatting Threat Alert Fatigue with Automated Provenance Triage," in Proc. NDSS, 2019.
+[16] D. Updyke et al., "GHOSTS in the Machine: A Framework for Cyber-Warfare Exercise NPC Simulation," Software Engineering Institute, Carnegie Mellon Univ., Tech. Rep. CMU/SEI-2018-TR-005, 2018, doi: 10.1184/R1/12363029.v1.
+[17] A. Riddle, K. Westfall, and A. Bates, "ATLASv2: ATLAS Attack Engagements, Version 2," arXiv:2401.01341, 2024.
+[18] A. Ferriyan et al., "Generating Network Intrusion Detection Dataset Based on Real and Encrypted Synthetic Attack Traffic," Applied Sciences, vol. 11, no. 17, art. 7868, 2021, doi: 10.3390/app11177868.
+[19] CISA, "#StopRansomware: Healthcare and Public Health Sector (Advisory AA20-302A)," 2020. [Online]. Available: https://www.cisa.gov/stopransomware/healthcare-and-public-health-sector
+[20] SigmaHQ, "Sigma Specification." [Online]. Available: https://github.com/SigmaHQ/sigma-specification
+[21] Orange Cyberdefense, "Game of Active Directory (GOAD)." [Online]. Available: https://github.com/Orange-Cyberdefense/GOAD
+[22] J. Atkinson, "Introducing the Funnel of Fidelity," SpecterOps Blog, Nov. 20, 2019. [Online]. Available: https://specterops.io/blog/2019/11/20/introducing-the-funnel-of-fidelity/
+[23] A. Chuvakin, "Can We Have 'Detection as Code'?," Sep. 21, 2020. [Online]. Available: https://securityboulevard.com/2020/09/can-we-have-detection-as-code/
+[24] Microsoft, "SQL Server Audit Records," Microsoft Learn. [Online]. Available: https://learn.microsoft.com/en-us/sql/relational-databases/security/auditing/sql-server-audit-records
+[25] Microsoft, "Connect to SQL Server When System Administrators Are Locked Out," Microsoft Learn. [Online]. Available: https://learn.microsoft.com/en-us/sql/database-engine/configure-windows/connect-to-sql-server-when-system-administrators-are-locked-out
+[26] Microsoft, "Use Event1644Reader.ps1 to Analyze LDAP Query Performance," Microsoft Learn. [Online]. Available: https://learn.microsoft.com/en-us/troubleshoot/windows-server/active-directory/event1644reader-analyze-ldap-query-performance
+[27] NetSPI, "SQL Server Detective Control Cheat Sheet," PowerUpSQL Wiki. [Online]. Available: https://github.com/NetSPI/PowerUpSQL/wiki/SQL-Server-Detective-Control-Cheat-Sheet
+```
 
 ## Thuật ngữ viết tắt nội bộ
 

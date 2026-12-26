@@ -45,22 +45,29 @@ if (-not $Spns -or $Spns.Count -eq 0) {
     return
 }
 
-"$(Get-Date -Format 'o'),SC2-2D,START" | Add-Content -Path $GtFile
+$start = Get-Date   # chi ghi vao file khi da xin du ve
 Write-Host "[*] [SC2-2D SWEEP] Kerberoast quet $($Spns.Count) SPN tu tai khoan hien tai." -ForegroundColor Cyan
 Write-Host "    bat dau: $(Get-Date -Format 'o')" -ForegroundColor Yellow
 
 Add-Type -AssemblyName System.IdentityModel
 klist purge | Out-Null   # xoa ve cu de moi SPN deu sinh TGS-REQ moi (4769)
+$failed = @()
 foreach ($spn in $Spns) {
     try {
         $token = New-Object System.IdentityModel.Tokens.KerberosRequestorSecurityToken -ArgumentList $spn
         Write-Host "    + Xin ve TGS cho $spn" -ForegroundColor Gray
     } catch {
-        Write-Host "    - Khong xin duoc ve cho $spn (bo qua)" -ForegroundColor DarkGray
+        $failed += $spn
+        Write-Host "    - Khong xin duoc ve cho $spn" -ForegroundColor Red
     }
     Start-Sleep -Milliseconds 300   # giu nhip, van nam gon trong 1 cua so V3
 }
 
-"$(Get-Date -Format 'o'),SC2-2D,END" | Add-Content -Path $GtFile
+$end = Get-Date
+if ($failed) {
+    throw "Khong xin duoc ve cho $($failed.Count)/$($Spns.Count) SPN ($($failed -join ', ')), khong ghi ground truth. Sua SPN, reset (guide muc 7.4) roi thu lai."
+}
+"$($start.ToString('o')),SC2-2D,START" | Add-Content -Path $GtFile
+"$($end.ToString('o')),SC2-2D,END"     | Add-Content -Path $GtFile
 Write-Host "    ket thuc: $(Get-Date -Format 'o')" -ForegroundColor Yellow
 Write-Host "[+] [SC2-2D] Xong. DC01 -> Security -> nhieu Event 4769 cung TargetUserName, ServiceName khac nhau (= sweep)." -ForegroundColor Green

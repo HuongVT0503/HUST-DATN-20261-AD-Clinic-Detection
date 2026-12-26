@@ -1,8 +1,8 @@
 # Cơ sở học thuật cho bộ sinh nhiễu nghiệp vụ (Business Noise Generator)
 
-File này lưu vết nguồn cho phần script sinh lưu lượng nền hợp lệ của phòng khám (Invoke-DoctorShiftChange, Invoke-HISXmlSync). Các nguồn dưới đây đã kiểm chứng link/số hiệu vào ngày 22/11/2026.
+File này lưu vết nguồn cho phần script sinh lưu lượng nền hợp lệ của phòng khám (danh sách ở mục 5). Các nguồn dưới đây đã kiểm chứng link/số hiệu vào ngày 22/11/2026.
 
-## 1. Trụ cột phương pháp luận: mô phỏng hành vi người dùng (GHOSTS)
+## 1. Mô phỏng hành vi người dùng (GHOSTS)
 
 Bộ script của đồ án áp dụng ý tưởng của GHOSTS ở quy mô nhỏ cho nghiệp vụ phòng khám, tự viết và không dùng mã nguồn GHOSTS.
 
@@ -24,14 +24,14 @@ Source cho quy trình "trộn nhiễu hợp lệ + tấn công rồi gán nhãn 
   - A. Ferriyan, A. H. Thamrin, K. Takeda, J. Murai. "Generating Network Intrusion Detection Dataset Based on Real and Encrypted Synthetic Attack Traffic." Applied Sciences, 2021, 11(17), 7868.
   - DOI: 10.3390/app11177868 ; https://www.mdpi.com/2076-3417/11/17/7868
 
-## 3. Vì sao False Positive là vấn đề trung tâm (nền lý thuyết đánh đổi)
+## 3. Vì sao cảnh báo giả quan trọng
 
 - S. Axelsson. "The Base-Rate Fallacy and the Difficulty of Intrusion Detection." ACM TISSEC, 2000.
   Chi tiết và cách dùng: xem Base_Rate_Fallacy_Axelsson2000.md.
 
 ## 4. Bối cảnh an ninh y tế (ngữ cảnh thực tế cho noise + 3 kịch bản)
 
-- CISA #StopRansomware: Healthcare and Public Health (HPH) Sector. Ransomware lây qua Active Directory, tài khoản dùng chung. Dùng để lấy TTP cho kịch bản và biện minh tính cấp thiết.
+- CISA #StopRansomware: Healthcare and Public Health (HPH) Sector. Ransomware lây qua Active Directory, tài khoản dùng chung. Dùng để chọn kỹ thuật tấn công cho kịch bản và nêu bối cảnh.
   - https://www.cisa.gov/stopransomware/healthcare-and-public-health-sector
   - Advisory AA20-302A (Ryuk/Conti nhắm ngành y tế): https://www.cisa.gov/news-events/cybersecurity-advisories/aa20-302a
 - Bối cảnh pháp lý Việt Nam (vì sao phòng khám phải giám sát và bảo vệ bệnh án khỏi sửa, xóa trái phép): Luật 15/2023/QH15, Thông tư 13/2025/TT-BYT, Luật 91/2025/QH15, QĐ 130 & 4750/QĐ-BYT. Xem thư mục docs/legal_compliance_2025_2026/.
@@ -45,11 +45,16 @@ Source cho quy trình "trộn nhiễu hợp lệ + tấn công rồi gán nhãn 
 - Rủi ro ransomware lây qua AD và tài khoản dùng chung trong ngành y tế: CISA AA20-302A.
 
 **Là giả định mô hình hóa của tác giả (không có văn bản nguồn):**
-- Giờ giao ca cụ thể 7h/12h/17h.
-- Chu kỳ đồng bộ "mỗi 5 phút" (quy định chỉ bắt buộc gửi, không quy định 5 phút; tác giả chọn cho lab chạy nhanh).
+- Ba ca sáng, chiều, đêm và số người đăng nhập mỗi ca. Driver chạy liền nhau, không theo giờ thật.
+- Nhịp đồng bộ 0,8–2,5 giây mỗi chu kỳ (quy định chỉ bắt buộc gửi dữ liệu, không quy định nhịp; tác giả nén lại để thu log nhanh, xem `docs/METHODOLOGY.md` mục 8).
+- Dịch vụ báo cáo, công cụ giám sát SQL, việc rà soát AD của IT và lịch backup: tác giả tự đặt để có các ca hợp lệ dễ bị báo nhầm.
 - Máy trạm quầy tiếp đón/cấp cứu dùng chung giữa các ca (hợp lý về vận hành nhưng không có nguồn VN cụ thể).
 
 ## 5. Map nguồn vào từng script
 
 - Invoke-DoctorShiftChange (4624/4625): mục 1 (GHOSTS), mục 2 (ATLASv2/HIKARI), mục 4 (CISA, tài khoản dùng chung).
-- Invoke-HISXmlSync (1644/33205/5140-5145): mục 1 (GHOSTS), mục 3 (Axelsson, nền SELECT khổng lồ), QĐ 130/4750.
+- Invoke-HISXmlSync (1644, 4769, 33205, 5140/5145): mục 1 (GHOSTS), mục 3 (Axelsson), QĐ 130/4750.
+- Invoke-HISReportLookup (4769, 33205): mục 1; nghiệp vụ là giả định ở mục 4b.
+- Invoke-ITAdminActivity (1644, 4724): mục 1; nghiệp vụ là giả định ở mục 4b.
+- Invoke-MonitoringHealthCheck (4769): mục 1; nghiệp vụ là giả định ở mục 4b.
+- Invoke-SRV02BackupNoise (33205 BACKUP): mục 1; nghiệp vụ là giả định ở mục 4b.

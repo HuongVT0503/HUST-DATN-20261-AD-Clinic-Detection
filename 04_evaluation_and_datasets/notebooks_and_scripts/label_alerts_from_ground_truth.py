@@ -324,10 +324,14 @@ def sweep(alerts, intervals, args):
         print(f"{n:>3} | {len(lab):>6} | {tp:>6} | {fp:>2} | {','.join(fams) or '-'}")
 
 
+MIN_OVERLAY_POS = 30   # it vi tri hon muc nay thi --overlay khong in ti le phan tram
+
+
 def overlay(alerts, intervals, args, step="5s"):
     """Dat cac su kien cua mot pha tan cong len moi vi tri trong baseline (buoc 5 giay) roi hoi V3 co bao khong.
     N = max baseline + 1 nen baseline mot minh khong bao; vi tri nao vuot N la nho cong them su kien tan cong.
-    Tan cong chay sau khi nen dung, nen phep nay cho biet ket luan 'V3 bo lot' phu thuoc nen toi muc nao."""
+    Doan ngan hon (pha hoac baseline) luon nam tron trong doan dai hon. Cac vi tri canh nhau gan nhu trung nhau, nen ti le
+    chi mo ta tap log nay, khong phai xac suat."""
     name = args.overlay.strip().upper()
     iv = [x for x in intervals if str(x[0]).strip().upper() == name]
     if not iv:
@@ -351,18 +355,19 @@ def overlay(alerts, intervals, args, step="5s"):
     if not len(base):
         sys.exit(f"[!] --overlay: baseline khong co su kien nao cua nhom {groups[0]}.")
     w = pd.Timedelta(args.window).value
-    last = base[-1] - (a[-1] - a[0])
-    if last < base[0]:
-        sys.exit(f"[!] --overlay: pha {name} dai hon baseline cua nhom {groups[0]}, khong dat vua.")
+    lo, hi = sorted((int(base[0]), int(base[-1] - (a[-1] - a[0]))))
     peaks = []
-    for start in range(int(base[0]), int(last) + 1, pd.Timedelta(step).value):
+    for start in range(lo, hi + 1, pd.Timedelta(step).value):
         t = np.sort(np.concatenate([base, a - a[0] + start]))
         peaks.append(int((np.searchsorted(t, t + w, side="right") - np.arange(len(t))).max()))
     hit = sum(p >= n for p in peaks)
     alone = int((np.searchsorted(a, a + w, side="right") - np.arange(len(a))).max())
     print(f"[+] Chong pha {name} ({len(a)} su kien, max {alone}/{args.window}) len baseline cua {groups[0]} ({len(base)} su kien), N = {n}")
-    print(f"    So vi tri thu (buoc {step}): {len(peaks)}")
-    print(f"    So vi tri V3 bao: {hit} ({hit / len(peaks):.1%}), max su kien/cua so qua cac vi tri: {min(peaks)}..{max(peaks)}")
+    print(f"    Pha dai {(a[-1] - a[0]) / 1e9:.0f} giay, baseline dai {(base[-1] - base[0]) / 1e9:.0f} giay, so vi tri thu (buoc {step}): {len(peaks)}")
+    rate = f" ({hit / len(peaks):.1%})" if len(peaks) >= MIN_OVERLAY_POS else ""
+    print(f"    So vi tri V3 bao: {hit}/{len(peaks)}{rate}, max su kien/cua so qua cac vi tri: {min(peaks)}..{max(peaks)}")
+    if not rate:
+        print(f"[!] Duoi {MIN_OVERLAY_POS} vi tri: chi ghi so dem, khong ghi ti le. Muon co ti le thi soak nen dai hon (guide muc 6).")
 
 
 def main():
@@ -378,10 +383,8 @@ def main():
     ap.add_argument("--attack-ip", default=None,
                     help="Chi tinh TP khi source.ip = IP nay (SC1: 1644 nen cua DC01 roi trung khoang tan cong se la FP).")
     ap.add_argument("--exclude-source-ip", "--baseline-exclude-ip", dest="exclude_source_ip", default=None,
-                    help="Danh sach IP/CIDR cach nhau dau phay, loai khoi pham vi luat (ca luc tinh nguong, ap nguong lan gan nhan). "
-                         "Dong khong co source.ip hop le cung bi loai vi luat gom theo nguon. Vd SC1-V3: "
-                         "'172.31.10.10,127.0.0.0/8,::1,fe80::/10' (DC01 tu truy van LDAP qua IP rieng, loopback, link-local). "
-                         "Luat SC1-V3/KQL loai cung pham vi. (Ten cu --baseline-exclude-ip van dung duoc.)")
+                    help="IP/CIDR cach nhau dau phay, loai khoi pham vi luat; dong khong co source.ip hop le cung bi loai. "
+                         "Vd SC1-V3: '172.31.10.10,127.0.0.0/8,::1,fe80::/10'.")
     ap.add_argument("--pad", default="0s",
                     help="Noi moi khoang [START-pad, END+pad] (vd 5s): bu lech dong ho giua cac may + do tre ghi log.")
     ap.add_argument("--scenario", default=None,
@@ -399,13 +402,9 @@ def main():
                     help="V3: chong su kien cua mot pha (vd SC1-1B) len moi vi tri cua baseline, in ti le vi tri vuot nguong roi thoat. "
                          "Can --threshold, --group-col, --window.")
     ap.add_argument("--collapse-window", default=None,
-                    help="V1/V2/V4 (alert-level): gom su kien trong 1 cua so (vd 5min) cung (nhan,pha,nhom) thanh 1 canh bao "
-                         "-> dong nhat don vi do voi V3, Precision khong bi so vong lap thao tung. Khong dung voi --threshold "
-                         "(V3 da alert-level). Chon cua so truoc khi xem so; gom chay sau khi gan nhan.")
+                    help="V1/V2/V4: gom su kien cung (nhan, pha, nhom) trong 1 cua so (vd 5min) thanh 1 canh bao. Khong dung voi --threshold.")
     ap.add_argument("--collapse-group", default="",
-                    help="Cot gom nhom khi --collapse-window, nhieu cot cach nhau boi dau phay. Mac dinh rong = chi gom theo "
-                         "(label,matched_scenario). Chon dung kich ban (truong "
-                         "33205/1644 khong co source.ip se bao loi): SC1 'source.ip' (hoac 'winlog.event_data.SubjectUserName,source.ip'); "
+                    help="Cot gom nhom khi --collapse-window, cach nhau dau phay. SC1 'winlog.event_data.SubjectUserName,source.ip'; "
                          "SC2 'winlog.event_data.TargetUserName'; SC3 'winlog.event_data.server_principal_name'; 4104 'winlog.user.name'.")
     ap.add_argument("--collapse-check", default=None,
                     help="CSV de ghi noi them 1 dong TP/FP theo hai cach gom (co nhan / khong nhan) cua file nay. Dung voi --collapse-window.")

@@ -45,7 +45,7 @@ if ($machine -eq "WS01") {
     $secPass = ConvertTo-SecureString "Password123!" -AsPlainText -Force
     $cred    = New-Object System.Management.Automation.PSCredential("CLINIC\SVC_HIS_Sync", $secPass)
     $runs = @(
-        @{ Name = "chu ky le";  Args = @("-SyncCycles","80","-Seed","$Seed");                 Log = "C:\Users\Public\his_sync_cycles.log" },   # 80 chu kỳ: đủ mẫu nền để tính ngưỡng V3
+        @{ Name = "chu ky le";  Args = @("-SyncCycles","300","-Seed","$Seed");                Log = "C:\Users\Public\his_sync_cycles.log" },   # 300 chu kỳ: nền dài hơn pha 1B (docs/METHODOLOGY.md mục 8)
         @{ Name = "cuoi ngay";  Args = @("-SyncCycles","3","-Seed","$($Seed + 7)","-EndOfDayRun");   Log = "C:\Users\Public\his_sync_endofday.log" }
     )
     foreach ($r in $runs) {

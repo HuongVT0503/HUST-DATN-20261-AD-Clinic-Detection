@@ -3,7 +3,7 @@
     Import-ClinicADUsers.ps1
     Tạo 6 OU, 5 Security Group, sinh CSV 205 định danh (198 nhân sự nghiệp vụ + 7 tài khoản dịch vụ) rồi nạp vào miền clinic.local.
 .NOTES
-    Dựa trên service account gắn SPN của GOAD-Light (castelblack/mssql_svc), đổi tên sang ngữ cảnh y tế.
+    Dựa trên service account gắn SPN của GOAD-Light (`sql_svc`, máy castelblack), đổi tên sang ngữ cảnh y tế.
     Xem docs/customized_goad_light/keep.md.
 #>
 

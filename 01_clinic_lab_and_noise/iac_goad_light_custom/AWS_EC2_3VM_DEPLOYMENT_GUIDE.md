@@ -212,7 +212,8 @@ Driver tất định nén ca sáng/chiều/đêm + 2 tuần + sự cố vào 1 �
 ```powershell
 # Chạy trên WS01 và SRV02 (driver tự nhận máy), bằng CLINIC\Administrator:
 cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise_generators
-.\Invoke-ClinicNoiseSoak.ps1
+.\Invoke-ClinicNoiseSoak.ps1                     # seed_1
+# .\Invoke-ClinicNoiseSoak.ps1 -Seed 20260002    # seed_2
 ```
 - Trên WS01 driver chạy phần đồng bộ HIS bằng `Start-Process -Credential CLINIC\SVC_HIS_Sync`; output ghi ở `C:\Users\Public\his_sync_*.log`. Log rỗng hoặc báo lỗi đăng nhập -> kiểm tra mật khẩu `SVC_HIS_Sync` và kiểm tra §4.1(f).
 - Trên WS01 driver cũng chạy phần monitoring health-check bằng `Start-Process -Credential CLINIC\SVC_Monitoring` (xin vé cho 2 SQL instance mỗi chu kỳ); output ở `C:\Users\Public\sql_monitoring_healthcheck.log`. Vai trò: `docs/METHODOLOGY.md` mục 5. `-SkipMonitoring` nếu chưa tạo `SVC_Monitoring`.
@@ -220,7 +221,7 @@ cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\business_noise
 - Kiểm tra ngay sau khi soak xong, trước khi tấn công: SRV02 phải có 33205 SELECT của HIS (§8.4). Bằng 0 -> truy vấn HIS lỗi, xem `his_sync_*.log`; thiếu phần này thì baseline của SC3 sai.
 - Kiểm phần reset mật khẩu: cuối `C:\Users\Public\it_admin_activity.log` phải ghi `Reset thanh cong 2/2`, và trên DC01 lệnh `(Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4724}).Count` phải từ 2 trở lên. 4724 là log nền, thiếu thì không ảnh hưởng số TP/FP.
 - **Thứ tự bắt buộc:** soak xong trên cả WS01 lẫn SRV02 → §6.1 → §7. Ngưỡng V3 chỉ tính trên sự kiện trước mốc `BASELINE,MARK` ghi ở §6.1, nên ghi mốc khi SRV02 chưa soak xong sẽ làm sai baseline SC3.
-- Đổi bộ nhiễu: thêm `-Seed <số>`. Hai lần chạy phải chọn 2 seed cách xa nhau (ví dụ `20225135` và `20260002`), vì phần giao ca dùng `seed + số tuần` nên 2 seed liền nhau sẽ trùng một phần nhiễu.
+- **Giá trị seed đã chốt:** seed_1 = `20225135` (mặc định của script), seed_2 = `20260002`. Đợt seed_2 phải thêm `-Seed 20260002` cho `Invoke-ClinicNoiseSoak.ps1` ở cả hai máy và cho pha 1B, 1C (§7.1).
 - `-SkipITAdmin` bỏ phần rà soát AD và reset mật khẩu của `IT_Admin01` (mất luôn FP có chủ đích của SC1-V4, chỉ dùng khi chạy thử); `-SkipBackup` nếu chưa tạo `C:\SQLBackup`.
 - Muốn nhiễu chạy nền liên tục thay cho driver: `.\Register-ClinicNoiseScheduledTasks.ps1` trên WS01 (3 task: giao ca dưới SYSTEM, sync dưới `SVC_HIS_Sync`, monitoring dưới `SVC_Monitoring`; cả `SVC_HIS_Sync` và `SVC_Monitoring` cần quyền *Log on as a batch job* trên WS01).
 ### 6.1 Mốc kết thúc baseline (WS01; sau §6, trước §7)
@@ -249,10 +250,12 @@ Chạy §7.1 và §7.2 trong cửa sổ mới (gõ `whoami` phải ra `clinic\bs
 ```powershell
 cd ...\scenario_01_adsi_slow_recon
 .\sharphound_setspn_default.ps1      # 1A (V1 bắt) - Sysmon 1 trên WS01
-.\evasion_adsi_low_and_slow_spn.ps1  # 1B (V1 bỏ lọt; V3 bỏ lọt vì low-and-slow) - 1644 trên DC01
+.\evasion_adsi_low_and_slow_spn.ps1  # 1B (V1 bỏ lọt; V3 bỏ lọt vì low-and-slow) - 1644 trên DC01. seed_2: thêm -Seed 20260002
 Start-Sleep 90                       # tách 1C khỏi 1B, dài hơn cửa sổ 1 phút của V3
-.\burst_adsi_fast_spn_enum.ps1       # 1C (V1 bỏ lọt; V3 bắt theo tần suất) - cụm 1644 dày < 1 phút trên DC01
+.\burst_adsi_fast_spn_enum.ps1       # 1C (V1 bỏ lọt; V3 bắt theo tần suất) - cụm 1644 dày < 1 phút trên DC01. seed_2: thêm -Seed 20260002
 ```
+Script 1B, 1C và các script của §7.2 chỉ ghi mốc khi truy vấn hoặc xin vé thành công. Script dừng với dòng lỗi đỏ thì sửa nguyên nhân, làm §7.4 rồi thu lại từ đầu, vì sự kiện của lần chạy hỏng vẫn nằm trong log mà không có mốc.
+
 ### 7.2 Kịch bản 2 (WS01)
 ```powershell
 cd ...\scenario_02_kerberoast_opsec
@@ -338,8 +341,10 @@ Sau một lần tấn công, bệnh án đã bị xóa, audit đã tắt, `SVC_H
 cd C:\HUST-DATN-20261-AD-Clinic-Detection\01_clinic_lab_and_noise\his_mssql_database
 sqlcmd -S localhost -E -C -Q "ALTER SERVER ROLE sysadmin DROP MEMBER [CLINIC\SVC_HIS_Database];"
 sqlcmd -S localhost -E -C -Q "EXEC sp_configure 'show advanced options',1; RECONFIGURE; EXEC sp_configure 'xp_cmdshell',0; RECONFIGURE; EXEC sp_configure 'show advanced options',0; RECONFIGURE;"
-sqlcmd -S localhost -E -C -i .\Init_HIS_EMR_Schema.sql            # nạp lại 150 bệnh án (CREATE USER có IF NOT EXISTS nên chạy lại không lỗi)
-sqlcmd -S localhost -E -C -i .\Configure_SQL_Server_Audit_33205.sql
+foreach ($f in 'Init_HIS_EMR_Schema.sql','Configure_SQL_Server_Audit_33205.sql') {      # nạp lại 150 bệnh án, bật lại audit
+    sqlcmd -S localhost -E -C -b -i .\$f
+    if ($LASTEXITCODE -ne 0) { Write-Host "[LOI] $f, xem Msg o tren, chua thu log" -ForegroundColor Red; break }
+}
 # -> chạy lại khối kiểm tra §4.1 (c) và (d): 3 audit = 1, đủ 150 bệnh án
 
 # DC01: mở khóa và trả mật khẩu các tài khoản mà bộ nhiễu đã khóa/reset
@@ -378,7 +383,12 @@ Get-ADUser -Filter * -Properties objectSid |
   Select-Object @{N='SID';E={$_.SID.Value}}, SamAccountName |
   Export-Csv "C:\evtx\sid_samaccountname_map.csv" -NoTypeInformation -Encoding UTF8
 ```
-Copy tất cả `.evtx` + 2 file ground truth + `sid_samaccountname_map.csv` về `04_evaluation_and_datasets/evtx_master_datasets/` (bảng ánh xạ để cạnh, lúc replay copy vào `$SEED/`, dùng ở RUNBOOK mục 4.3).
+Copy về máy phân tích, tách theo seed. Tên tệp của hai seed giống nhau nên để chung thư mục là ghi đè:
+
+| Tệp | seed_1 | seed_2 |
+| --- | --- | --- |
+| `*.evtx` | `04_evaluation_and_datasets/evtx_master_datasets/seed_1/` | `04_evaluation_and_datasets/evtx_master_datasets/seed_2/` |
+| `ground_truth.csv`, `ground_truth_sql.log`, `sid_samaccountname_map.csv` | `04_evaluation_and_datasets/seed_1/` | `04_evaluation_and_datasets/seed_2/` (thêm `ground_truth_drift.csv`, `ground_truth_variant.log`) |
 
 ### 8.1. Kiểm tra 1 lần: Event 1644 có trường danh tính không?
 ```powershell
@@ -411,7 +421,7 @@ Get-WinEvent -FilterHashtable @{LogName='Directory Service'; Id=1644} |
 ```powershell
 (Get-WinEvent -FilterHashtable @{LogName='Application'; Id=33205} | Where-Object { $_.Message -match 'SVC_HIS_Sync' -and $_.Message -match 'HoSoBenhAn' }).Count
 ```
-Driver chạy 80 chu kỳ tra cứu lẻ (+ 3 chu kỳ cuối ngày) + 1 lượt đọc hàng loạt, nên số này phải từ ~80 trở lên.
+Driver chạy 300 chu kỳ tra cứu lẻ, 3 chu kỳ cuối ngày và 1 lượt đọc hàng loạt, nên số này phải khoảng 304.
 
 Kiểm thêm: `statement` phải chứa mã hồ sơ dạng chữ, vì trường `single_record_lookup` của SC3-V4 dựa vào đó:
 ```powershell

@@ -20,7 +20,7 @@ Write-Host "    bat dau: $(Get-Date -Format 'o')" -ForegroundColor Yellow
 # Ghi moc ground truth ra CSV de gan nhan .evtx
 $GtFile = "C:\ground_truth.csv"
 if (-not (Test-Path $GtFile)) { "timestamp,scenario,phase" | Set-Content -Path $GtFile -Encoding UTF8 }
-"$(Get-Date -Format 'o'),SC2-2A,START" | Add-Content -Path $GtFile
+$start = Get-Date   # chi ghi vao file khi da xin duoc ve
 
 # Xin ve TGS bang .NET native. Vi SVC_LIS_Lab chi ho tro RC4, KDC cap ve 0x17 (khong the AES) -> V1 bat.
 Add-Type -AssemblyName System.IdentityModel
@@ -29,10 +29,12 @@ try {
     $token = New-Object System.IdentityModel.Tokens.KerberosRequestorSecurityToken -ArgumentList $Spn
     Write-Host "    Da xin duoc ve TGS cho $Spn (du kien 0x17 RC4). Token Id: $($token.Id)" -ForegroundColor Gray
 } catch {
-    Write-Warning "Khong xin duoc ve cho $Spn. Kiem SPN da gan cho SVC_LIS_Lab chua (Import-ClinicADUsers.ps1 muc 2.1b/4.4)."
+    throw "Khong xin duoc ve cho $Spn, khong ghi ground truth. Kiem SPN da gan cho SVC_LIS_Lab chua (Import-ClinicADUsers.ps1 muc 2.1b/4.4). Loi: $($_.Exception.Message)"
 }
+$end = Get-Date
 
-"$(Get-Date -Format 'o'),SC2-2A,END" | Add-Content -Path $GtFile
+"$($start.ToString('o')),SC2-2A,START" | Add-Content -Path $GtFile
+"$($end.ToString('o')),SC2-2A,END"     | Add-Content -Path $GtFile
 
 Write-Host "    ket thuc: $(Get-Date -Format 'o')" -ForegroundColor Yellow
 Write-Host "[+] [SC2-2A] Xong. Kiem tra DC01 -> Security log -> Event ID 4769, ServiceName SVC_LIS_Lab, TicketEncryptionType 0x17." -ForegroundColor Green

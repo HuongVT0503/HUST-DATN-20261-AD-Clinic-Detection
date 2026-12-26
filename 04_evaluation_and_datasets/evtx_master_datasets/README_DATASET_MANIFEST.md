@@ -3,6 +3,9 @@
 > Phương pháp: phát lại nhật ký tĩnh (Deterministic Log Replay).
 > `.evtx` không nằm trong repo (bị `.gitignore`) -> phân phối qua **GitHub Release** (mục 4).
 
+Mỗi seed một thư mục con: `seed_1/` (9 tệp chính) và `seed_2/` (9 tệp chính cùng tên, cộng 4 tệp biến thể). Ground truth và bảng SID nằm ở `04_evaluation_and_datasets/seed_1/`, `seed_2/`.
+Giá trị seed của bộ sinh nhiễu và pha 1B, 1C: seed_1 = `20225135`, seed_2 = `20260002`.
+
 ## 1. Danh mục `.evtx` (9 tệp chính khớp AWS_EC2_3VM_DEPLOYMENT_GUIDE.md §8, cộng 4 tệp của hai đợt biến thể ở cuối bảng)
 
 Xuất thiếu bất kỳ tệp nào dưới đây sẽ làm kịch bản tương ứng bị bỏ lọt tấn công oan (xem bảng Event ID -> log ở guide §11).
@@ -24,7 +27,10 @@ Xuất thiếu bất kỳ tệp nào dưới đây sẽ làm kịch bản tươn
 | `ws01_powershell_4104_variant_drift.evtx` | WS01 | PowerShell/Operational | 4104 | biến thể 2C, lớp EP-PS-4104 (guide §8.6a, chỉ seed_2) |
 
 ## 2. Khử nhận dạng
-Dữ liệu bệnh nhân là giả lập, bản phát hành công khai được che PII bằng `01_clinic_lab_and_noise/log_anonymizer/` (xem README ở thư mục đó. 2 cách: ES ingest pipeline khi nạp, script `.py` khi xuất file văn bản/chia sẻ).
+Tệp `.evtx` phát hành là log gốc, **không** qua bước khử nhận dạng. Điều này chấp nhận được vì toàn bộ bệnh nhân, nhân viên, mật khẩu trong lab là giả lập. `01_clinic_lab_and_noise/log_anonymizer/`
+chỉ xử lý index Elasticsearch (ingest pipeline) và tệp văn bản như CSV cảnh báo (script `.py`), không sửa được `.evtx`.
+
+Thứ duy nhất có thể là thông tin thật: IP công cộng và tên máy của người dựng lab, do phiên RDP để lại trong log Security (4624, 4625). Phải kiểm và lọc trước khi phát hành (mục 4.2, bước 1).
 
 ## 3. Ground truth (gán nhãn thời gian)
 | File | Máy | Nội dung | Gán nhãn |
@@ -43,25 +49,54 @@ Quy ước: cảnh báo trong [START,END] một pha -> TP (hoặc FN nếu bỏ 
 **Vì sao Release (không Git LFS):** dataset tĩnh, sinh 1 lần, người đọc chỉ tải 1 lần để replay. Release giữ repo nhẹ, không tốn quota LFS, không yêu cầu người clone cài `git-lfs`.
 
 ### 4.1. Cách tải dataset về để replay
-- Vào tab **Releases** của repo -> tải `clinic-evtx-dataset-v1.0.zip` -> giải nén vào thư mục này.
+- Vào tab **Releases** của repo -> tải `clinic-evtx-dataset-v1.0.zip` -> giải nén vào `04_evaluation_and_datasets/`.
 - Hoặc bằng `gh`:
   ```bash
   gh release download v1.0-dataset -p "clinic-evtx-dataset-v1.0.zip"
-  unzip clinic-evtx-dataset-v1.0.zip -d .
+  unzip clinic-evtx-dataset-v1.0.zip -d 04_evaluation_and_datasets/     # chạy ở thư mục gốc repo
   ```
 
 ### 4.2. Cách publish dataset
-```bash
-# 0) Không đóng gói ground_truth_sql.log, chỉ phát hành bản CSV đã tách (lý do: docs/METHODOLOGY.md mục 7).
-cd 04_evaluation_and_datasets/evtx_master_datasets
-python3 -I ../notebooks_and_scripts/convert_sqlcmd_gt_log.py ground_truth_sql.log ground_truth_sql.csv
-python3 -I ../notebooks_and_scripts/convert_sqlcmd_gt_log.py ground_truth_variant.log ground_truth_variant.csv --variant
-# 1) Gom 13 .evtx (gồm biến thể) + 4 ground truth (dạng CSV đã tách kết quả) + bảng SID thành 1 zip
-zip clinic-evtx-dataset-v1.0.zip *.evtx ground_truth.csv ground_truth_sql.csv ground_truth_variant.csv ground_truth_drift.csv sid_samaccountname_map.csv
+**Bước 1. Tìm IP công cộng trong log Security (PowerShell, máy phân tích, làm sau khi đã phân tích xong).**
+```powershell
+cd 04_evaluation_and_datasets\evtx_master_datasets
+$rieng = '^(0|10|127|169\.254|192\.168|172\.(1[6-9]|2\d|3[01]))\.'
+Get-ChildItem seed_*\*security*.evtx | ForEach-Object {
+    $f = $_
+    Get-WinEvent -Path $f.FullName | ForEach-Object {
+        $e = $_; [regex]::Matches($e.ToXml(), '\b(?:\d{1,3}\.){3}\d{1,3}\b') | Where-Object { $_.Value -notmatch $rieng } |
+            ForEach-Object { [pscustomobject]@{ Tep = $f.Name; Id = $e.Id; IP = $_.Value } }
+    }
+} | Group-Object Tep, Id, IP | Sort-Object Count -Descending | Format-Table Count, Name -AutoSize
+```
+Không ra dòng nào thì sang bước 2. Có IP thì tạo bản phát hành đã bỏ các sự kiện chứa IP đó (tệp `loc.xml`, thay đường dẫn và IP):
+```xml
+<QueryList><Query Id="0" Path="file://C:\evtx\seed_1\ws01_security.evtx">
+  <Select Path="file://C:\evtx\seed_1\ws01_security.evtx">*</Select>
+  <Suppress Path="file://C:\evtx\seed_1\ws01_security.evtx">*[EventData[Data[@Name='IpAddress']='203.0.113.10']]</Suppress>
+</Query></QueryList>
+```
+```powershell
+wevtutil epl .\loc.xml .\ws01_security_phat_hanh.evtx /sq:true
+```
+Thay tệp gốc trong bản phát hành bằng tệp đã lọc (giữ tên cũ), chạy lại lệnh kiểm. Còn thấy IP thì chưa được phát hành. Đọc thêm trường `WorkstationName` của 4624/4625 để chắc không còn tên máy cá nhân.
+Không luật nào đọc 4624/4625 nên bỏ các sự kiện này không đổi kết quả luật, nhưng tổng số sự kiện của kênh Security sẽ khác bản dùng để phân tích; ghi số đã bỏ vào ghi chú của Release.
 
-# 2) Tạo release và đính file (cần gh đã đăng nhập)
+**Bước 2. Đóng gói.** Không đóng gói `ground_truth_sql.log` và `ground_truth_variant.log`, chỉ phát hành bản CSV đã tách (lý do: `docs/METHODOLOGY.md` mục 7).
+```bash
+cd 04_evaluation_and_datasets
+C=notebooks_and_scripts/convert_sqlcmd_gt_log.py
+for S in seed_1 seed_2; do python3 -I $C $S/ground_truth_sql.log $S/ground_truth_sql.csv; done
+python3 -I $C seed_2/ground_truth_variant.log seed_2/ground_truth_variant.csv --variant
+# 22 tệp .evtx (seed_1: 9, seed_2: 13) + ground truth dạng CSV + bảng SID của từng seed
+zip clinic-evtx-dataset-v1.0.zip evtx_master_datasets/seed_[12]/*.evtx seed_[12]/ground_truth.csv seed_[12]/ground_truth_sql.csv \
+  seed_[12]/sid_samaccountname_map.csv seed_2/ground_truth_variant.csv seed_2/ground_truth_drift.csv
+unzip -l clinic-evtx-dataset-v1.0.zip          # kiểm đủ 22 .evtx, không có tệp .log
+```
+**Bước 3. Tạo release** (cần `gh` đã đăng nhập):
+```bash
 gh release create v1.0-dataset clinic-evtx-dataset-v1.0.zip \
   --title "Clinic EVTX dataset v1.0" \
-  --notes "13 tệp .evtx (3 máy, gồm hai đợt biến thể) + ground truth (CSV đã tách kết quả). Dữ liệu giả lập, đã khử nhận dạng. Xem README_DATASET_MANIFEST.md."
+  --notes "22 tệp .evtx của hai seed (3 máy, gồm hai đợt biến thể ở seed_2) và ground truth dạng CSV. Log gốc của lab, bệnh nhân và nhân viên đều là dữ liệu giả lập. Xem README_DATASET_MANIFEST.md."
 ```
 > Giới hạn: ≤2GB/tệp cho release, đủ rộng cho dataset lab. Nếu dataset lớn hơn, tách nhiều zip theo máy.

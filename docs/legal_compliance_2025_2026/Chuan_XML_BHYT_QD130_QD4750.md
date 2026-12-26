@@ -16,7 +16,7 @@ Căn cứ nghiệp vụ cho bộ sinh nhiễu đồng bộ XML BHYT.
 
 Chuỗi sửa đổi: Quyết định 4210/QĐ-BYT (2017) được thay bởi 130/QĐ-BYT (18/01/2023), rồi 130 được sửa đổi bổ sung bởi 4750/QĐ-BYT (29/12/2023), tiếp đó 3176/QĐ-BYT (29/10/2024) sửa đổi 4750, và 1931/QĐ-BYT (29/06/2026) sửa đổi 3176. Đồ án chỉ dùng cấu trúc XML cơ bản của 130 và 4750; hai quyết định 3176 và 1931 được dẫn để chỉ ra văn bản sửa đổi mới nhất.
 
-## 2. Bản chất nghiệp vụ trích chuyển XML tại phòng khám
+## 2. Quy trình gửi XML tại phòng khám
 
 Mọi cơ sở khám chữa bệnh có hợp đồng BHYT phải trích xuất dữ liệu từ phần mềm HIS ra tệp XML theo chuẩn 130 và 4750 sau mỗi lượt khám hoặc kết thúc điều trị, rồi gửi lên Cổng tiếp nhận dữ liệu Hệ thống thông tin giám định BHYT. Một số bảng chỉ tiêu cốt lõi:
 
@@ -29,7 +29,7 @@ Mọi cơ sở khám chữa bệnh có hợp đồng BHYT phải trích xuất d
 
 ## 3. Ánh xạ sang lưu lượng hệ thống (nguồn nhiễu nền)
 
-Để tự động xuất và đồng bộ dữ liệu, phòng khám thường dùng tài khoản dịch vụ chạy ngầm (trong đồ án là `SVC_HIS_Sync`; `SVC_HIS_Database` chỉ là tài khoản giữ SPN của SQL Server, không chạy đồng bộ). Đây là nguồn gây nhiễu nền hợp lệ lớn nhất, và là lý do sinh cảnh báo giả nếu luật SIEM không tinh chỉnh:
+Để tự động xuất và đồng bộ dữ liệu, phòng khám thường dùng tài khoản dịch vụ chạy ngầm (trong đồ án là `SVC_HIS_Sync`; `SVC_HIS_Database` chỉ là tài khoản giữ SPN của SQL Server, không chạy đồng bộ). Trong lab, đây là nguồn log hợp lệ nhiều nhất và gây nhiều cảnh báo giả nếu luật không được tinh chỉnh:
 
 | Bước nghiệp vụ | Hoạt động kỹ thuật | Event ID | Vì sao gây cảnh báo giả ở V2/V3 |
 | --- | --- | --- | --- |

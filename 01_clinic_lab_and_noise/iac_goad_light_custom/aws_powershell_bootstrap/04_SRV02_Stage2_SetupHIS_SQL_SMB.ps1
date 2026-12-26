@@ -44,9 +44,7 @@ $SqlIni = "C:\Tools\sql_default_instance.ini"
 #   NT Service\MSSQLSERVER, không giải mã được vé của SVC_HIS_Database -> client ở WS01 báo "Cannot generate SSPI context".
 #   Tài khoản này không nằm trong SQLSYSADMINACCOUNTS nên Kịch bản 3 vẫn phải leo quyền ở P2.
 # SAPWD đặt mạnh để sa không thành backdoor "sa yếu"; không kịch bản/nhiễu nào dùng sa (tất cả Windows auth -E).
-# Lưu ý: không viết comment trong here-string bên dưới. Nội dung here-string sẽ ghi nguyên văn ra file .ini;
-#        SQL Server config dùng ';' làm dấu comment, nên '#' (hoặc bất kỳ chú thích nào) trên dòng SAPWD sẽ bị
-#        tính là một phần giá trị mật khẩu -> cài đặt thất bại.
+# Không viết comment trong here-string bên dưới: mọi chữ đều ghi ra file .ini, dính vào giá trị mật khẩu.
 @"
 [OPTIONS]
 ACTION="Install"
@@ -73,8 +71,10 @@ New-NetFirewallRule -DisplayName "Allow_MSSQL_1433" -Direction Inbound -Protocol
 # 5. Nạp schema CSDL và bật SQL Server Audit (dùng Windows auth -E, Administrator là sysadmin mặc định)
 $SchemaScript = Join-Path $RepoRoot "01_clinic_lab_and_noise\his_mssql_database\Init_HIS_EMR_Schema.sql"
 $AuditScript  = Join-Path $RepoRoot "01_clinic_lab_and_noise\his_mssql_database\Configure_SQL_Server_Audit_33205.sql"
-sqlcmd -S localhost -E -C -i $SchemaScript
-sqlcmd -S localhost -E -C -i $AuditScript
+foreach ($f in $SchemaScript, $AuditScript) {
+    sqlcmd -S localhost -E -C -b -i $f     # -b: câu SQL lỗi thì trả exit code khác 0
+    if ($LASTEXITCODE -ne 0) { throw "Loi khi chay $f (xem Msg o tren). Msg 33075: ban SQL khong ho tro audit muc CSDL, xem keep.md." }
+}
 wevtutil sl Application /ms:536870912
 
 # 6. Cài Sysmon

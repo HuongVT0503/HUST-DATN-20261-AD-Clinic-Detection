@@ -20,7 +20,7 @@ $ErrorActionPreference = "SilentlyContinue"
 # Ghi moc ground truth ra CSV de gan nhan .evtx 
 $GtFile = "C:\ground_truth.csv"
 if (-not (Test-Path $GtFile)) { "timestamp,scenario,phase" | Set-Content -Path $GtFile -Encoding UTF8 }
-"$(Get-Date -Format 'o'),SC2-2B,START" | Add-Content -Path $GtFile
+$start = Get-Date   # chi ghi vao file khi da xin duoc ve
 
 Write-Host "[*] [SC2-2B EVASION] Kerberoast OpSec xin ve AES256 0x12 nham $Spn (muc tieu: vuot qua V1)." -ForegroundColor Cyan
 Write-Host "    bat dau: $(Get-Date -Format 'o')" -ForegroundColor Yellow
@@ -33,12 +33,14 @@ try {
     Write-Host "    Da xin duoc ve TGS cho $Spn (du kien 0x12 AES256). Token Id: $($token.Id)" -ForegroundColor Gray
 }
 catch {
-    Write-Warning "Khong xin duoc ve. Kiem tra SPN $Spn da gan dung tai khoan chua (guide muc 5)."
+    throw "Khong xin duoc ve, khong ghi ground truth. Kiem tra SPN $Spn da gan dung tai khoan chua (guide muc 5). Loi: $($_.Exception.Message)"
 }
+$end = Get-Date
 
 # Pha 2B chi sinh 4769 de kiem thu luat; khong export ve crack pwd (do an la detection engineering)
 
-"$(Get-Date -Format 'o'),SC2-2B,END" | Add-Content -Path $GtFile
+"$($start.ToString('o')),SC2-2B,START" | Add-Content -Path $GtFile
+"$($end.ToString('o')),SC2-2B,END"     | Add-Content -Path $GtFile
 
 Write-Host "    ket thuc: $(Get-Date -Format 'o')" -ForegroundColor Yellow
 Write-Host "[+] [SC2-2B] Xong. Kiem tra DC01 -> Security log -> Event ID 4769, TicketEncryptionType 0x12." -ForegroundColor Green

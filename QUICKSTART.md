@@ -14,7 +14,7 @@
 | 7 | Chạy 3 kịch bản tấn công (ghi ground truth) | WS01 (Kịch bản 1, 2), SRV02 (Kịch bản 3) | guide §7 |
 | 8 | Xuất đủ `.evtx` (Sysmon, Security, Application, Directory Service, PowerShell/Operational) + 2 file ground truth + `sid_samaccountname_map.csv`. Riêng seed_2 chạy thêm hai đợt biến thể, xuất log riêng (guide §8.6) | 3 máy | guide §8 + bảng §11 |
 | 9 | Terminate EC2 -> bật ELK trên WSL2, nạp `.evtx`, chạy luật V1->V4, xuất CSV | WSL2/Docker | `04_.../REPLAY_RUNBOOK.md` |
-| 10 | Gán nhãn + tính Confusion Matrix + vẽ PR | `notebooks_and_scripts/` | `REPLAY_RUNBOOK.md` §6 |
+| 10 | Gán nhãn + tính Precision, tỉ lệ pha bắt được + vẽ biểu đồ | `notebooks_and_scripts/` | `REPLAY_RUNBOOK.md` §6 |
 
 **Kết quả cuối:** `metrics_summary.csv` + `figures/precision_recall_tradeoff.png` + `figures/false_positive_by_version.png`.
 

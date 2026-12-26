@@ -77,16 +77,16 @@
   hosts: dc01
   gather_facts: no
   tasks:
-    - name: "Thực thi kịch bản Import-ClinicADUsers.ps1 (6 OUs, 5 Groups, 205 Users, SVC_HIS_Database)"
+    - name: "Chạy Import-ClinicADUsers.ps1 (6 OU, 5 nhóm, 205 tài khoản)"
       ansible.windows.win_shell: |
         powershell.exe -ExecutionPolicy Bypass -File "{{ repo_guest_path }}\01_clinic_lab_and_noise\ad_identity_200_users\Import-ClinicADUsers.ps1"
 
-    - name: "Bật Registry NTDS Field Engineering = 5 (Event ID 1644) và hạ ngưỡng bắt truy vấn ADSI xuống 1"
+    - name: "Bật Event 1644 và hạ ngưỡng LDAP xuống 1"
       ansible.windows.win_shell: |
         reg import "{{ repo_guest_path }}\02_telemetry_and_scenarios\telemetry_configs\Enable-LDAP-1644-Diagnostics.reg"
         if ($LASTEXITCODE -ne 0) { throw "Khong nap duoc file .reg, DC01 se khong ghi Event 1644." }
 
-    - name: "Kích hoạt Advanced Audit Policy trên DC01 (Event ID 4769, 4624, 4625) và mở rộng dung lượng .evtx"
+    - name: "Bật audit policy trên DC01 và tăng dung lượng log"
       ansible.windows.win_shell: |
         auditpol /set /subcategory:"Kerberos Service Ticket Operations" /success:enable /failure:enable
         auditpol /set /subcategory:"Kerberos Authentication Service" /success:enable /failure:enable
@@ -129,15 +129,16 @@
   hosts: srv02
   gather_facts: no
   tasks:
-    - name: "Thêm chỉ SVC_HIS_Database (over-privilege có chủ đích cho leo thang SC3) + nhóm IT vào Local Administrators SRV02; không thêm SVC_HIS_Sync (chỉ đọc)"
+    # SVC_HIS_Database cố ý dư quyền cho bước leo thang của SC3; SVC_HIS_Sync chỉ đọc nên không thêm.
+    - name: "Thêm SVC_HIS_Database và GRP_IT_Admin vào Administrators của SRV02"
       ansible.windows.win_shell: |
         Add-LocalGroupMember -Group "Administrators" -Member "CLINIC\{{ his_sql_svc_account }}", "CLINIC\GRP_IT_Admin" -ErrorAction SilentlyContinue
 
-    - name: "Chạy Setup_SMB_BenhAn_Share.ps1 khởi tạo thư mục XML BHYT (QĐ 130/QĐ-BYT) và gắn SACL (Event ID 5140/5145)"
+    - name: "Tạo share BenhAn$ và bật audit 5140/5145"
       ansible.windows.win_shell: |
         powershell.exe -ExecutionPolicy Bypass -File "{{ repo_guest_path }}\01_clinic_lab_and_noise\his_mssql_database\Setup_SMB_BenhAn_Share.ps1"
 
-    - name: "Cài đặt tự động MS SQL Server (Bật TCP/IP cổng 1433) và công cụ sqlcmd"
+    - name: "Cài SQL Server (cổng 1433) và sqlcmd"
       ansible.windows.win_shell: |
         Set-ExecutionPolicy Bypass -Scope Process -Force
         [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
@@ -150,7 +151,7 @@
         @(
           '[OPTIONS]', 'ACTION="Install"', 'FEATURES=SQLENGINE',
           'INSTANCENAME="MSSQLSERVER"', 'INSTANCEID="MSSQLSERVER"',
-          'SECURITYMODE="SQL"', 'SAPWD="Str0ng!sa_Clinic2026_Xk9x"', 'TCPENABLED="1"',   # sa mạnh, không dùng bởi kịch bản (tất cả Windows auth) - tránh backdoor "sa yếu". giống hệt 04_SRV02 (bỏ '#' tránh mơ hồ parse .ini)
+          'SECURITYMODE="SQL"', 'SAPWD="Str0ng!sa_Clinic2026_Xk9x"', 'TCPENABLED="1"',
           'SQLSVCACCOUNT="{{ netbios_name }}\{{ his_sql_svc_account }}"', 'SQLSVCPASSWORD="{{ his_sql_svc_pass }}"', 'SQLSVCSTARTUPTYPE="Automatic"',   # trùng tài khoản giữ SPN :1433, xem 04_SRV02
           'SQLSYSADMINACCOUNTS="CLINIC\Administrator"',
           'IACCEPTSQLSERVERLICENSETERMS="True"', 'QUIET="True"', 'UPDATEENABLED="False"'
@@ -160,15 +161,17 @@
         New-NetFirewallRule -DisplayName "Allow_MSSQL_1433" -Direction Inbound -Protocol TCP -LocalPort 1433 -Action Allow -ErrorAction SilentlyContinue
 
     # sqlcmd -E dùng danh tính của tác vụ; WinRM kết nối bằng vagrant (không phải sysadmin) nên chạy dưới CLINIC\Administrator.
-    - name: "Nạp lược đồ CSDL Bệnh án HIS_ClinicDB và kích hoạt SQL Server Audit (Event ID 33205)"
+    - name: "Nạp CSDL HIS_ClinicDB và bật SQL Server Audit"
       become: true
       become_method: runas
       become_user: "{{ netbios_name }}\\Administrator"
       vars:
         ansible_become_password: "{{ domain_admin_pass }}"
       ansible.windows.win_shell: |
-        sqlcmd -S localhost -E -C -i "{{ repo_guest_path }}\01_clinic_lab_and_noise\his_mssql_database\Init_HIS_EMR_Schema.sql"
-        sqlcmd -S localhost -E -C -i "{{ repo_guest_path }}\01_clinic_lab_and_noise\his_mssql_database\Configure_SQL_Server_Audit_33205.sql"
+        sqlcmd -S localhost -E -C -b -i "{{ repo_guest_path }}\01_clinic_lab_and_noise\his_mssql_database\Init_HIS_EMR_Schema.sql"
+        if ($LASTEXITCODE -ne 0) { throw "Init_HIS_EMR_Schema.sql loi, xem Msg o tren." }
+        sqlcmd -S localhost -E -C -b -i "{{ repo_guest_path }}\01_clinic_lab_and_noise\his_mssql_database\Configure_SQL_Server_Audit_33205.sql"
+        if ($LASTEXITCODE -ne 0) { throw "Configure_SQL_Server_Audit_33205.sql loi, xem Msg o tren." }
         wevtutil sl Application /ms:536870912
 
 # ==============================================================================
@@ -183,7 +186,7 @@
         Add-LocalGroupMember -Group "Remote Desktop Users" -Member "CLINIC\GRP_BacSi", "CLINIC\GRP_YTa", "CLINIC\GRP_LeTan" -ErrorAction SilentlyContinue
         Add-LocalGroupMember -Group "Users" -Member "CLINIC\GRP_BacSi", "CLINIC\GRP_YTa", "CLINIC\GRP_LeTan" -ErrorAction SilentlyContinue
 
-    - name: "Bảo đảm RSAT-AD-Tools (chứa setspn.exe) cho Kịch bản 1A dò quét SPN native trên WS01"
+    - name: "Cài RSAT-AD-Tools (có setspn.exe cho pha 1A)"
       ansible.windows.win_feature:
         name: RSAT-AD-Tools
         include_sub_features: yes
@@ -198,7 +201,7 @@
         }
         choco install sqlserver-cmdlineutils -y
 
-    - name: "Bật PowerShell Script Block Logging (Event 4104) trên WS01 - parity với 06_WS01_Stage2 (lớp endpoint EP-PS-4104)"
+    - name: "Bật PowerShell Script Block Logging (Event 4104) trên WS01"
       ansible.windows.win_shell: |
         $k = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging"
         New-Item -Path $k -Force | Out-Null
