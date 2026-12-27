@@ -3,11 +3,11 @@
 """
 plot_precision_recall_tradeoff.py
 
-Doc metrics_summary.csv (dau ra cua calculate_confusion_matrix.py) va ve 2 bieu do luu vao figures/:
-  1) Precision vs phase-level recall (pha ngoai V1) cua cac phien ban luat - scatter, cac mo hinh do rieng
+Doc metrics_summary.csv (dau ra cua calculate_confusion_matrix.py) va ve cac bieu do luu vao figures/:
+  1) Hinh tong quan: Precision vs phase-level recall (pha ngoai V1) cua cac phien ban luat - scatter, cac mo hinh do rieng
      (khong noi duong). Truc X = phase_recall_ngoai_v1_rate. Bang duoi bieu do tach so pha bat duoc theo ly do V1 bo lot (METHODOLOGY muc 3).
   2) Cot FP theo phien ban, dat canh nhau muc canh bao (FP) va muc su kien (FP_events, chi V1/V2/V4).
-  3) Khi co --by-scenario: hinh phu chi gom 4 pha ne chu ky (1B, 1C, 2B, 2D), precision_signature_evasion.png. Precision tinh rieng tren
+  3) Khi co --by-scenario: hinh tra loi cau hoi lan tranh, chi gom 4 pha ne chu ky (1B, 1C, 2B, 2D), precision_signature_evasion.png. Precision tinh rieng tren
      canh bao SC1 va SC2 de hai truc cung noi ve mot tap (METHODOLOGY muc 2).
   V3 va hang to hop co V3 ve diem vuong, diem rong = 0 canh bao: cach gom canh bao khac V1/V2/V4 (docs/METHODOLOGY.md muc 1).
 
@@ -56,7 +56,7 @@ def scatter(ax, d, xcol, fraccol):
 
 
 def plot_signature_evasion(df, by_scenario, outdir):
-    """Hinh phu: truc X = ti le bat 4 pha ne chu ky, truc Y = Precision chi tren canh bao SC1 va SC2."""
+    """Hinh tra loi cau hoi lan tranh: truc X = ti le bat 4 pha ne chu ky, truc Y = Precision chi tren canh bao SC1 va SC2."""
     if "pha_ne_chu_ky" not in df.columns:
         sys.exit("[!] metrics_summary thieu cot 'pha_ne_chu_ky'. Chay lai calculate_confusion_matrix.py ban moi.")
     bs = pd.read_csv(by_scenario)
@@ -97,8 +97,7 @@ def main():
     for c in ("rule_version", "precision", "phase_recall_ngoai_v1_rate", "FP"):
         if c not in df.columns:
             sys.exit(f"[!] {args.metrics} thieu cot '{c}'. Chay lai calculate_confusion_matrix.py ban moi.")
-    # Sap theo thu tu logic (V1<V2<V3<V4<...), khong theo ASCII: neu khong "V3+V4" ('+'=0x2B) se dung truoc "V4"
-    # ('4'=0x34) -> bang/bieu do ra V1,V2,V3,V3+V4,V4. Khoa: so cua phien ban don; hang to hop xep sau, canh phien ban cuoi.
+    # Sap V1, V2, V3, V4, roi hang to hop (vd V3+V4), khong theo ASCII.
     def _vkey(v):
         s = str(v)
         if "+" in s:                                   # hang to hop (vd V3+V4) -> dung sau phien ban cuoi cua no
@@ -149,8 +148,8 @@ def main():
     ax.legend(fontsize=8)
     ax.set_xlabel("Phiên bản luật")
     ax.set_ylabel("Số FP (thang symlog)")
-    ax.set_yscale("symlog", linthresh=10)
-    ax.set_ylim(0, max(1, max(df["FP"].max(), df["FP_events"].max() if "FP_events" in df.columns else 0)) * 3)   # chua cho nhan so tren cot cao nhat  # V2 FP lon hon han -> thang log de cot nho van thay
+    ax.set_yscale("symlog", linthresh=10)   # V2 FP lon hon han -> thang log de cot nho van thay
+    ax.set_ylim(0, max(1, max(df["FP"].max(), df["FP_events"].max() if "FP_events" in df.columns else 0)) * 3)   # x3: chua cho nhan so tren cot cao nhat
     ax.set_title("Số cảnh báo giả theo phiên bản")
     p2 = os.path.join(args.outdir, "false_positive_by_version.png")
     fig.tight_layout(); fig.savefig(p2, dpi=300); plt.close(fig)

@@ -11,8 +11,7 @@ Gia danh hoa (pseudonymization, khong phai an danh hoa) CCCD / ma the BHYT / ho 
 
 Khong dung cho ground_truth_sql.log: script khong che duoc ket qua SELECT dang bang. Xem docs/METHODOLOGY.md muc 7.
 
-Luu y quan trong: day la gia danh hoa (pseudonymization), khong phai an danh hoa (anonymization) that su -
-hash SHA-256 co salt co the bi suy nguoc neu lo salt hoac khong gian gia tri hep (vd CCCD 12 so). Phai giu salt bi mat.
+Luu y: hash SHA-256 co salt co the bi suy nguoc neu lo salt, vi khong gian gia tri hep (vd CCCD 12 so). Phai giu salt bi mat.
 Cung chua che het du lieu phi-cau-truc tu do (vd ghi chu dieu tri dai dong) (gioi han da biet).
 
 Khong xu ly .evtx truc tiep. Ly do: luong nap log song (live) la .evtx -> Winlogbeat -> Elasticsearch,

@@ -76,9 +76,7 @@ if ($ExistingRows.Count -lt 205) {
         Password="Password123!"; IsServiceAccount="TRUE"; SPN="";
         Description="Tai khoan dong bo XML BHYT QD130/QD4750 len cong BHXH"
     })
-    # Tài khoản monitoring hợp lệ: client định kỳ health-check 2 SQL instance (:1433/:1434) -> baseline SC2-V3 có
-    #   client đa-SPN thật (2 SPN). Không có SPN riêng (chỉ đi xin vé), không phải mục tiêu kerberoast.
-    #   Vai trò N=3, seed_1/seed_2: docs/METHODOLOGY.md §5.
+    # Tài khoản monitoring: health-check 2 SQL instance (:1433/:1434), không có SPN riêng. Vai trò: docs/METHODOLOGY.md mục 5.
     $StaffList.Add([PSCustomObject]@{
         SamAccountName="SVC_Monitoring"; GivenName="SVC"; Surname="Monitoring"; DisplayName="SQL Health Monitoring Service";
         Title="Service Account"; Department="To CNTT & An Ninh"; OU="ServiceAccounts"; Group="GRP_HIS_Services";
@@ -86,8 +84,7 @@ if ($ExistingRows.Count -lt 205) {
         Description="Tai khoan giam sat suc khoe 2 SQL instance (health-check dinh ky) - client hop le da-dich-vu"
     })
 
-    # 2.1b. 4 tài khoản dịch vụ có SPN khác (dịch vụ y tế thực tế) -> mục tiêu cho pha kerberoast sweep (SC2-2D).
-    #       Có nhiều SPN riêng biệt thì 1 client quét nhiều SPN mới phân biệt được với HIS (chỉ xin 1 SPN) -> SC2-V3 value_count.
+    # 2.1b. 4 tài khoản dịch vụ có SPN khác, mục tiêu của pha sweep (SC2-2D).
     $SpnServices = @(
         @{ Sam="SVC_PACS_Imaging"; Spn="HTTP/pacs.clinic.local";          Dep="He Thong PACS";    Desc="Dich vu PACS luu tru hinh anh chan doan" },
         @{ Sam="SVC_LIS_Lab";      Spn="HTTP/lis.clinic.local";           Dep="He Thong LIS";     Desc="Dich vu LIS quan ly ket qua xet nghiem" },
@@ -137,9 +134,7 @@ if ($ExistingRows.Count -lt 205) {
     }
 
     # 2.5. 35 Tài khoản Lễ tân / Thu ngân (LT_LeTan001 .. LT_LeTan035)
-    #      Tổng = 7 tài khoản dịch vụ + 198 nhân sự nghiệp vụ = 205 định danh. Trong đó:
-    #        - 7 tài khoản dịch vụ: 3 ở mục 2.1 (HIS_Database, HIS_Sync, Monitoring) + 4 ở mục 2.1b (PACS, LIS, HIS_Report, Backup_SQL).
-    #        - 198 nhân sự: 3 IT + 60 BS + 100 YT + 35 LT.
+    #      Tổng: 7 tài khoản dịch vụ + 198 nhân sự (3 IT + 60 BS + 100 YT + 35 LT) = 205 định danh.
     1..35 | ForEach-Object {
         $id = "LT_LeTan{0:D3}" -f $_
         $StaffList.Add([PSCustomObject]@{
@@ -191,7 +186,7 @@ foreach ($row in $ExistingRows) {
 }
 
 # ==============================================================================
-# 4. Cấu hình đặc thù cho 2 kịch bản tấn công lẩn tránh (kịch bản 1 và 2)
+# 4. Cấu hình đặc thù cho kịch bản 1 và 2
 # (Kịch bản 3 thao túng DB không cần cấu hình định danh ở đây, xem Init_HIS_EMR_Schema.sql)
 # ==============================================================================
 # 4.1. Cho IT_Admin01..03 vào Domain Admins + đặt adminCount=1 làm mục tiêu dò quét Kịch bản 1.
@@ -205,14 +200,12 @@ foreach ($row in $ExistingRows) {
 Set-ADUser -Identity "SVC_HIS_Database" -KerberosEncryptionType RC4,AES128,AES256
 Set-ADUser -Identity "SVC_HIS_Database" -Replace @{adminCount=1}
 
-# 4.3. Các tài khoản dịch vụ có SPN khác hỗ trợ RC4+AES -> mục tiêu kerberoast hợp lệ cho pha sweep (SC2-2D).
-#       SVC_LIS_Lab không nằm ở đây: nó là tài khoản legacy chỉ RC4 (xem 4.4) làm đích pha 2A.
+# 4.3. Các tài khoản dịch vụ có SPN khác hỗ trợ RC4+AES, cho pha sweep (SC2-2D).
 @("SVC_PACS_Imaging", "SVC_HIS_Report", "SVC_Backup_SQL") | ForEach-Object {
     Set-ADUser -Identity $_ -KerberosEncryptionType RC4,AES128,AES256 -ErrorAction SilentlyContinue
 }
 
-# 4.4. SVC_LIS_Lab = tài khoản dịch vụ legacy chỉ hỗ trợ RC4 -> đích của pha SC2-2A (default/loud).
-#      KDC buộc cấp vé RC4 (0x17). Lý do chọn và vì sao không có trong sweep 2D: README.md của scenario_02.
+# 4.4. SVC_LIS_Lab chỉ hỗ trợ RC4 nên KDC cấp vé 0x17, là đích của pha SC2-2A. Lý do chọn: README.md của scenario_02.
 Set-ADUser -Identity "SVC_LIS_Lab" -KerberosEncryptionType RC4 -ErrorAction SilentlyContinue
 
 Write-Host "[+] Hoan tat nap $ImportedCount dinh danh moi! Tong so AD Users hien tai: $((Get-ADUser -Filter *).Count)" -ForegroundColor Green

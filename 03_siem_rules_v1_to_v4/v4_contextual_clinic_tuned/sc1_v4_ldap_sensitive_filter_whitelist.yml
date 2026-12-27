@@ -32,9 +32,7 @@ detection:
     SubjectUserName: 'SVC_HIS_Sync'
     IpAddress: '172.31.10.30'     # WS01 - ghim IP tinh, xem AWS_EC2_3VM_DEPLOYMENT_GUIDE.md muc 1.2
   condition: selection_1644 and selection_sensitive and not filter_his_identity_source
-# Khac V2: chi xet truy van co thuoc tinh nhay cam va mien tru SVC_HIS_Sync tu WS01.
-# Ca kiem thu whitelist + FP chu dich cua IT_Admin : docs/METHODOLOGY.md §6.
-# Ly do neo theo danh tinh: docs/PROVENANCE_detection_rules.md muc 5.
+# Ca kiem thu whitelist va FP cua IT_Admin: docs/METHODOLOGY.md muc 6. Ly do neo theo danh tinh: docs/PROVENANCE_detection_rules.md muc 5.
 level: high
 tags:
   - attack.discovery

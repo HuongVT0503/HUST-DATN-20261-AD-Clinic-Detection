@@ -1,12 +1,11 @@
 ﻿-- Configure_SQL_Server_Audit_33205.sql
 -- Bật SQL Server Audit đẩy vào Application Log (Event ID 33205), phục vụ giám sát TT13.
--- Database Audit Specification cần SQL 2016 SP1+ (xem keep.md). Tham khảo: SQL Server Audit Records (Microsoft Learn).
--- xem docs/customized_goad_light/keep.md
+-- Database Audit Specification cần SQL 2016 SP1+ (docs/customized_goad_light/keep.md). Tham khảo: SQL Server Audit Records (Microsoft Learn).
 
 USE [master];
 GO
 
--- 1. Xóa Server Audit cũ nếu tồn tại để đảm bảo tính tất định (Idempotent)
+-- 1. Xóa Server Audit cũ nếu tồn tại
 IF EXISTS (SELECT 1 FROM sys.server_audit_specifications WHERE name = N'Audit_Server_Tamper_Spec')
 BEGIN
     ALTER SERVER AUDIT SPECIFICATION [Audit_Server_Tamper_Spec] WITH (STATE = OFF);
@@ -22,13 +21,8 @@ END
 GO
 
 -- 2. Khởi tạo Server Audit đẩy sự kiện vào Windows Application Log (Sinh Event ID 33205)
--- Đánh đổi thiết kế: với phòng khám, dịch vụ khám chữa bệnh phải liên tục.
---   ON_FAILURE = SHUTDOWN (dừng SQL khi không ghi được audit) đảm bảo toàn vẹn kiểm toán nhưng
---   làm tê liệt khám bệnh khi đầy đĩa/sự cố -> không chấp nhận được về mặt an toàn người bệnh.
---   Nên chọn ON_FAILURE = CONTINUE (ưu tiên sẵn sàng dịch vụ), chấp nhận rủi ro rớt vài bản ghi audit
---   khi quá tải; bù lại phải giám sát riêng dung lượng Application Log (wevtutil /ms đã nâng ở guide).
--- QUEUE_DELAY = 1000 (ms): ghi audit theo lô ~1 giây để giảm chi phí I/O đồng bộ trên máy lab 8GB RAM;
---   độ trễ này nhỏ hơn nhiều so với khoảng cách giữa các pha tấn công nên không ảnh hưởng ground truth.
+-- ON_FAILURE = CONTINUE: ưu tiên dịch vụ khám bệnh không bị dừng, chấp nhận có thể mất vài bản ghi audit khi đầy đĩa hoặc quá tải.
+-- QUEUE_DELAY = 1000 (ms): ghi audit theo lô, trễ khoảng 1 giây.
 CREATE SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13]
 TO APPLICATION_LOG
 WITH (
@@ -40,9 +34,7 @@ GO
 ALTER SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13] WITH (STATE = ON);
 GO
 
--- 3. Giám sát tắt/sửa Audit (AUDIT_CHANGE_GROUP) và đổi role (sysadmin/db_owner).
---    Thiếu 2 group role-change này thì bước leo thang của Kịch bản 3 không sinh 33205 -> V4 không bắt được.
---    BACKUP_RESTORE_GROUP: ghi log backup/restore cho nhiễu backup đêm (cả thành công lẫn lỗi rồi chạy lại)
+-- 3. Giám sát tắt/sửa Audit (AUDIT_CHANGE_GROUP), đổi role (server và database) và backup/restore (cho nhiễu backup đêm).
 CREATE SERVER AUDIT SPECIFICATION [Audit_Server_Tamper_Spec]
 FOR SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13]
     ADD (AUDIT_CHANGE_GROUP),

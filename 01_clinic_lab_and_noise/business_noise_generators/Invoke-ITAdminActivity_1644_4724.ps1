@@ -6,14 +6,11 @@
        -> Sinh Event 1644 có servicePrincipalName/adminCount trong SearchFilter.
     2. Reset mật khẩu cho nhân viên quên mật khẩu (-> Event 4724 trên DC).
 .DESCRIPTION
-    1644 nhạy cảm từ IT_Admin khớp selection_sensitive của SC1-V4 nhưng không khớp whitelist (chỉ neo
-    SVC_HIS_Sync + IP máy trạm HIS) -> FP có chủ đích: whitelist neo danh tính không nuốt mọi hoạt
-    động quản trị. Lý do: docs/METHODOLOGY.md mục 5 và 6.
+    1644 của IT_Admin khớp SC1-V4 và không thuộc whitelist nên là FP có chủ đích (docs/METHODOLOGY.md mục 5 và 6).
 .NOTES
     Tham số tự quyết (tác giả chọn): số lần truy vấn, số lần reset, tài khoản IT.
     Yêu cầu: chạy dưới 1 tài khoản có quyền reset mật khẩu (GRP_IT_Admin hoặc CLINIC\Administrator).
-    Chạy từ WS01: cùng máy với HIS client, nên chỉ danh tính tách được IT với SVC_HIS_Sync.
-    Reset lỗi thì script in lỗi và đếm số lần thành công, phần 1644 vẫn chạy. 4724 là log nền, không luật nào dùng.
+    Chạy từ WS01, cùng máy với HIS client. Reset lỗi thì script in lỗi và đếm số lần thành công, phần 1644 vẫn chạy.
 #>
 
 param(
@@ -32,15 +29,15 @@ if ($env:USERNAME -and $AdminUser -and ($env:USERNAME -notlike "*$AdminUser*")) 
     Write-Warning "Script dang chay duoi '$env:USERNAME', khong phai $AdminUser. 1644 se mang danh tinh '$env:USERNAME'. Chay qua Invoke-ClinicNoiseSoak de co dung danh tinh IT_Admin01."
 }
 
-# 1. Truy vấn LDAP thuộc tính nhạy cảm hợp lệ (rà soát SPN, adminCount) -> 1644 khớp selection_sensitive SC1-V4.
+# 1. Truy vấn LDAP thuộc tính nhạy cảm.
 for ($r = 1; $r -le $QueryRounds; $r++) {
-    # 1a. Rà soát tài khoản có SPN (kiểm kê Kerberoastable) - việc bảo mật hợp lệ của IT.
+    # 1a. Rà soát tài khoản có SPN.
     $s1 = [adsisearcher]"(&(objectCategory=user)(servicePrincipalName=*))"
     $s1.PageSize = 10
     $res = $s1.FindAll(); $null = $res.Count; $res.Dispose()   # đọc kết quả thì truy vấn mới được gửi tới DC
     Write-Host "   [vong $r] Ra soat tai khoan co servicePrincipalName (1644, selection_sensitive)." -ForegroundColor Yellow
 
-    # 1b. Rà soát tài khoản quyền cao (adminCount=1) - kiểm kê định kỳ.
+    # 1b. Rà soát tài khoản quyền cao (adminCount=1).
     $s2 = [adsisearcher]"(&(objectCategory=user)(adminCount=1))"
     $s2.PageSize = 10
     $res = $s2.FindAll(); $null = $res.Count; $res.Dispose()
@@ -49,8 +46,7 @@ for ($r = 1; $r -le $QueryRounds; $r++) {
     Start-Sleep -Milliseconds $rng.Next(1000, 3000)
 }
 
-# 2. Reset mật khẩu nhân viên quên mật khẩu -> Event 4724 trên DC (hoạt động IT điển hình).
-#    Cần quyền Reset Password. Dùng Set-ADAccountPassword nếu có module AD; nếu không, dùng net user.
+# 2. Reset mật khẩu nhân viên -> Event 4724 trên DC. Dùng Set-ADAccountPassword nếu có module AD; nếu không, dùng net user.
 $okCount = 0
 $targets = @("YT_YTa005","LT_LeTan003","BS_BacSi012") | Select-Object -First $ResetCount
 foreach ($t in $targets) {

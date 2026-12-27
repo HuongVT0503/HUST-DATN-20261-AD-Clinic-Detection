@@ -14,8 +14,8 @@ Dau vao:
                   (Neu moi phien ban xuat 1 file rieng alerts_iteration_v*.csv thi chay script nay
                    cho tung file, truyen --force-version V1/V2/V3/V4.)
   --ground-truth  Mot hoac nhieu CSV dinh dang 'timestamp,scenario,phase' (START/END moi pha).
-                  Vi du file WS01 C:\\ground_truth.csv. Voi SC3 (ground_truth_sql.log), hay chuyen
-                  thanh CSV cung dinh dang truoc (vd: SC3-P4,START,<SYSDATETIME>).
+                  Vi du file WS01 C:\\ground_truth.csv. Voi SC3 (ground_truth_sql.log), chuyen
+                  sang CSV truoc bang convert_sqlcmd_gt_log.py.
 
 Dau ra:
   --out           CSV giong --alerts nhung them cot: label (TP/FP), matched_scenario, matched_phase.

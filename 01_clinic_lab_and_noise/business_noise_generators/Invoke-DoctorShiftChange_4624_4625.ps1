@@ -44,8 +44,7 @@ public class Win32Auth {
 "@
 Add-Type -TypeDefinition $LogonApiCode -ErrorAction SilentlyContinue
 
-# Danh sách nhân sự theo vai trò: 30 BS + 40 YT + 15 LT = 85 tài khoản có đăng nhập trên máy trạm dùng chung.
-# Các định danh còn lại trong AD không trực ca nên không đăng nhập ở đây.
+# 85 tài khoản dùng máy trạm chung WS01 (30 BS + 40 YT + 15 LT), giới hạn để giữ thời lượng soak.
 $BacSi  = 1..30 | ForEach-Object { "BS_BacSi{0:D3}" -f $_ }
 $YTa    = 1..40 | ForEach-Object { "YT_YTa{0:D3}"   -f $_ }
 $LeTan  = 1..15 | ForEach-Object { "LT_LeTan{0:D3}" -f $_ }
@@ -90,8 +89,8 @@ for ($i = 1; $i -le $Count; $i++) {
     Start-Sleep -Milliseconds $rng.Next(400, 2000)
 }
 
-# Sự cố ngẫu nhiên: 1 nhân viên dùng mật khẩu cũ (máy cache sai) -> gõ sai liên tiếp -> 4625 x N -> 4740.
-# Để ra được 4740, domain phải có Account Lockout Threshold -> đặt ở DC bootstrap (02_DC01_Stage2_ConfigureAD_Audit.ps1 mục 3b, threshold 5).
+# Sự cố ngẫu nhiên: 1 nhân viên dùng mật khẩu cũ -> gõ sai liên tiếp -> 4625 x N -> 4740.
+# Ngưỡng khóa tài khoản đặt ở 02_DC01_Stage2_ConfigureAD_Audit.ps1 mục 3b.
 if ($IncidentLockout) {
     $VictimPool = $Pool | Where-Object { $ReservedAccounts -notcontains $_ }
     if (-not $VictimPool -or $VictimPool.Count -eq 0) { $VictimPool = $Pool }

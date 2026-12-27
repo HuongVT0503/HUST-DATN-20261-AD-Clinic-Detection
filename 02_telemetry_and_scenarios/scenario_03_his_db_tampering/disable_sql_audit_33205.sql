@@ -1,7 +1,6 @@
 ﻿-- disable_sql_audit_33205.sql - Kich ban 3, pha P5: tat SQL Server Audit (anti-forensics). Lab co lap.
--- MITRE: T1562.001. Tien de: phien da o quyen sysadmin (P2).
--- Phai chay cuoi cung: lenh tat audit tu sinh 33205 (ban ghi cuoi V4 bat);
--- cac buoc doc/xoa truoc phai dien ra khi audit con ON moi co ground truth.
+-- MITRE: T1685 (ATT&CK v19; ban cu la T1562.001). Tien de: phien da o quyen sysadmin (P2).
+-- Phai chay cuoi cung: P4 can audit con bat moi co ground truth. Lenh tat audit tu sinh 33205.
 -- Telemetry: Event ID 33205, action_id = AL, class_type = A, object_name = Audit_BaoVeDuLieuBenhAn_TT13.
 -- Provenance phat hien tamper: Microsoft Learn + SigmaHQ "MSSQL Disable Audit Settings". Xem docs/PROVENANCE_detection_rules.md.
 
@@ -12,7 +11,7 @@ GO
 USE master;
 GO
 
--- Tat Server Audit -> sinh Event ID 33205 voi action_id = AL (SC3-V4 bat, muc critical)
+-- Tat Server Audit (SC3-V4 bat, muc critical)
 ALTER SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13] WITH (STATE = OFF);
 GO
 

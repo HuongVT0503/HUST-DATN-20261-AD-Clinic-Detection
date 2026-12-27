@@ -8,21 +8,16 @@
     - Cài Sysmon.
 .NOTES
     Bản tách tay của PLAY 4 trong provisioning_clinic.yml.
-    SQL cài ở Mixed Mode (/SECURITYMODE=SQL) vì SQL Express cần Mixed Mode cho setup; nhưng toàn bộ nhiễu
-    và kịch bản chỉ nối bằng Windows auth (-E), không dùng `sa`/SQL auth. Vì vậy `sa` đặt mật khẩu mạnh
-    riêng (không trùng Password123! của SVC_HIS_Database) để không tạo backdoor "sa yếu" — nhất quán với tiền đề
-    Threat Model ở scenario_03/README (điểm tựa là foothold Windows-auth + quyền local-admin, không phải sa yếu).
-    Nếu muốn full Server Audit chuẩn hơn thì cân nhắc SQL Developer Edition
-    (miễn phí cho lab) thay cho Express, xem ghi chú trong keep.md.
+    SQL cài ở Mixed Mode nhưng nhiễu và kịch bản chỉ nối bằng Windows auth (-E), không dùng `sa`.
+    Lý do chọn Express: docs/customized_goad_light/keep.md.
 #>
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 Write-Host "[*] [SRV02 - Stage 2] Repo root: $RepoRoot" -ForegroundColor Cyan
 
-# 1. Local Administrators của SRV02: chỉ SVC_HIS_Database (over-privilege có chủ đích, là điểm tựa
-#    leo thang single-user mode của Kịch bản 3 - xem scenario_03/README.md) + nhóm IT.
-#    Không thêm SVC_HIS_Sync (tài khoản đồng bộ chỉ đọc, không được là local admin - least privilege).
+# 1. Local Administrators của SRV02: SVC_HIS_Database (dư quyền có chủ đích, cần cho P2, xem scenario_03/README.md) + nhóm IT.
+#    Không thêm SVC_HIS_Sync vì tài khoản này chỉ đọc.
 Add-LocalGroupMember -Group "Administrators" -Member "CLINIC\SVC_HIS_Database", "CLINIC\GRP_IT_Admin" -ErrorAction SilentlyContinue
 
 # 2. Cài Chocolatey nếu chưa có
@@ -43,7 +38,7 @@ $SqlIni = "C:\Tools\sql_default_instance.ini"
 # SQLSVCACCOUNT phải trùng tài khoản giữ SPN MSSQLSvc/...:1433 (Import-ClinicADUsers.ps1). Bỏ trống thì dịch vụ chạy dưới
 #   NT Service\MSSQLSERVER, không giải mã được vé của SVC_HIS_Database -> client ở WS01 báo "Cannot generate SSPI context".
 #   Tài khoản này không nằm trong SQLSYSADMINACCOUNTS nên Kịch bản 3 vẫn phải leo quyền ở P2.
-# SAPWD đặt mạnh để sa không thành backdoor "sa yếu"; không kịch bản/nhiễu nào dùng sa (tất cả Windows auth -E).
+# SAPWD: mật khẩu riêng, không trùng mật khẩu của SVC_HIS_Database.
 # Không viết comment trong here-string bên dưới: mọi chữ đều ghi ra file .ini, dính vào giá trị mật khẩu.
 @"
 [OPTIONS]

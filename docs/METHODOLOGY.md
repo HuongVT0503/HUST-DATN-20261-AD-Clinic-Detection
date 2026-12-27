@@ -10,9 +10,12 @@ thế nào với các ca đó, không ước lượng tỷ lệ FP hay tỷ lệ
 **Hai khoảng trống.** Đồ án khảo sát song song hai lý do khiến luật mặc định bỏ lọt tấn công vào bệnh án: (a) kẻ tấn công lẩn tránh chữ ký ở tầng AD (dò quét ADSI, xin vé AES256)
 và (b) luật mặc định không có log ở tầng SQL Server. Hai lý do cần hai cách sửa khác nhau (viết lại luật, bật thêm nguồn log) nên kết quả luôn tách riêng (mục 3).
 
+**Tấn công lẩn tránh** trong đồ án là tấn công được làm theo cách mà bộ luật mặc định không báo. Có hai cách: né chữ ký ở tầng AD (1B, 1C, 2B, 2D), và chỉ thao tác bằng lệnh SQL dưới tài khoản dịch vụ bị chiếm, không làm SQL Server sinh tiến trình mà luật mặc định canh (P2, P4, P4C, P5). Cách thứ hai bắt được chủ yếu nhờ bật SQL Audit, nên kết quả chống né chữ ký chỉ đọc ở 4 pha đầu. Pha P3 (`xp_cmdshell`) là bản thường mà V1 bắt được.
+
 **Đóng góp.** (1) Một khung đo định lượng đánh đổi Precision và tỉ lệ pha bắt được, chấm bốn cách viết luật (V1–V4) trên cùng một tập log, tách riêng phần tăng nhờ
 bật thêm nguồn log với phần tăng nhờ cách viết luật (mục 1–3). (2) Bộ luật ngữ cảnh V4 cho AD và SQL Server của phòng khám, kèm danh sách nhánh chưa kiểm thử và
-điểm mù (mục 10). Cả hai ở mức proof-of-concept trong lab.
+điểm mù (mục 10). V4 giảm báo giả ở nhánh đọc, dò quét, xin vé của tài khoản đã khai, và giữ nguyên cảnh báo ở nhánh ghi, phá hoại; V4 không nhằm phát hiện chính tài khoản HIS bị chiếm.
+Cả hai ở mức proof-of-concept trong lab.
 
 **Giả định nền: các tài khoản dịch vụ HIS chưa bị chiếm.** Nhánh dò quét, xin vé và đọc bệnh án của V4 (SC1-V4, SC2-V4, nhánh `SELECT` của SC3-V4) miễn trừ theo danh tính tài khoản HIS. Kẻ tấn công
 chiếm được chính tài khoản đó thì làm được những việc sau mà V4 không báo:
@@ -62,18 +65,18 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
   `detection_rate` mức họ kịch bản (V1 bắt 3 pha thường → 1.0 dù bỏ lọt mọi pha ngoài V1), cũng không dùng
   `DR_NGOAI_V1_rate` (chỉ 4 mức 0/3..3/3 → các phiên bản chồng lên x=1.0, che khác biệt thật).
 - **Đánh đổi khi chọn trục này.** Trục X là một tỷ số hỗn hợp: nó gộp các pha né chữ ký với các pha chỉ cần bật SQL Audit là thấy. Nếu chỉ lấy 4 pha né chữ ký thì
-  trục khớp tên đề tài hơn, nhưng mất P4C, tức mất chỗ duy nhất thấy V4 (tối đa 7/8 theo thiết kế) khác V3+V4 (tối đa 8/8). Đồ án chọn giữ đủ mẫu số để thấy
-  chênh lệch này và chấp nhận trục X không đo riêng khả năng chống lẩn tránh.
+  trục trả lời đúng câu hỏi né chữ ký hơn, nhưng mất P4C, tức mất chỗ duy nhất thấy V4 (tối đa 7/8 theo thiết kế) khác V3+V4 (tối đa 8/8, chỉ trên tập kịch bản này, mục 10 có bốn điểm mù). Đồ án chọn giữ đủ mẫu số để thấy
+  chênh lệch này và chấp nhận trục X không đo riêng khả năng chống né chữ ký.
 - **Bảng tách nhóm pha đi liền với biểu đồ.** Ba pha P2, P4, P5 chiếm 3/8 trục X, và V2, V4 bắt được chúng chủ yếu nhờ bật thêm
   SQL Audit. Vì vậy script vẽ kèm bảng `pha_ne_chu_ky`, `pha_thieu_nguon_log`, `pha_ne_whitelist_v4` ngay dưới biểu đồ.
-  Khả năng chống lẩn tránh đọc ở cột `pha_ne_chu_ky`, không đọc ở tổng trên trục X.
-- **Hình phụ chỉ gồm 4 pha né chữ ký** (`precision_signature_evasion.png`): trục X là `pha_ne_chu_ky` (1B, 1C, 2B, 2D), trục Y là Precision tính riêng trên cảnh báo của SC1 và SC2. Không dùng
-  cột `precision` chung, vì cột này gộp cả cảnh báo SC3, khi đó hai trục nói về hai tập khác nhau. Hình này trả lời trực tiếp câu hỏi về lẩn tránh, hình chính cho bức tranh cả ba kịch bản.
+  Khả năng chống né chữ ký đọc ở cột `pha_ne_chu_ky`, không đọc ở tổng trên trục X.
+- **Hình trả lời câu hỏi lẩn tránh gồm 4 pha né chữ ký** (`precision_signature_evasion.png`): trục X là `pha_ne_chu_ky` (1B, 1C, 2B, 2D), trục Y là Precision tính riêng trên cảnh báo của SC1 và SC2. Không dùng
+  cột `precision` chung, vì cột này gộp cả cảnh báo SC3, khi đó hai trục nói về hai tập khác nhau. Khi trình bày, hình này đi trước; hình 8 pha là hình tổng quan cả ba kịch bản.
 - 4 phiên bản (+ hàng tổ hợp V3+V4) là các **mô hình đo riêng, không phải các bước tiến hóa** → vẽ scatter,
   không nối đường (đường nối hàm ý thứ tự/quỹ đạo tối ưu).
 
 ## 3. Các pha ngoài phạm vi bắt của V1
-"Pha ngoài phạm vi bắt của V1" (gọi tắt là pha ngoài V1) là pha mà luật mặc định V1 không bắt. Tên này không có nghĩa là mọi pha đều lẩn tránh V1.
+"Pha ngoài phạm vi bắt của V1" (gọi tắt là pha ngoài V1) là pha mà luật mặc định V1 không bắt. Cả 8 pha đều là tấn công lẩn tránh theo định nghĩa ở đầu file, nhưng bằng hai cách khác nhau nên kết quả luôn tách riêng.
 Tập này được chia theo hai tầng, mỗi tầng dùng một tiêu chí.
 
 **Tầng 1: vì sao V1 bỏ lọt.**
@@ -95,7 +98,7 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
 
 - Mẫu số `phase_recall_ngoai_v1` gồm cả ba cột (8 pha, giống nhau ở hai seed) để thấy được chênh lệch giữa V4 và V3+V4 ở P4C.
 - Mức tăng ở nhóm thiếu log SQL đến từ việc bật thêm SQL Audit, không phải từ cách viết luật, nên không dùng nó để nói luật V2–V4
-  chống lẩn tránh tốt hơn.
+  chống né chữ ký tốt hơn.
 - Trong code, tập này là `NGOAI_V1`, cột kết quả là `phase_recall_ngoai_v1` và `DR_NGOAI_V1`.
 
 ## 4. Ngưỡng V3 (N) và baseline
@@ -325,10 +328,26 @@ lượng, máy nguồn), đồ án chưa làm.
 | `SC3-VAR-SYNCREAD`: `SVC_HIS_Sync` bị chiếm, đọc cả bảng bằng một câu | Giới hạn của whitelist theo danh tính (giả định nền ở đầu file) | SC3-V4 và SC3-V3 **không báo**, SC3-V2 báo | Guide §8.6a, RUNBOOK mục 6c |
 | Tắt audit trước khi phá hoại | Lệnh tắt audit có tự để lại dấu vết không | SC3-V4 báo | Guide §8.6b, RUNBOOK mục 6b |
 
-Kết quả của sáu ca suy ra được từ điều kiện luật, nên giá trị của chúng là kiểm chuỗi thu thập và xử lý từ đầu đến cuối có chạy đúng như thiết kế không. Mỗi ca có điều kiện kiểm được:
-cụm báo cáo phải đủ 40 câu trong một cửa sổ 60 giây và cả 40 sự kiện 33205 có `single_record_lookup` = true sau pipeline; 2C phải ra đúng một 4769 mã hóa `0x12` và 4104 phải có tên tài khoản sau bước điền SID;
-`SC2-VAR-SPN` phải ra đúng một 4769 có `ServiceName` = `SVC_PACS_Imaging`; `SC3-VAR-UPDATE` phải ra cả `SL` và `UP`, vì `UPDATE` có `WHERE` cũng đọc bảng, nên phải nhìn đúng dòng `UP` mới kết luận được về nhánh UPDATE;
-`SC3-VAR-SYNCREAD` phải ra một `SL` có `single_record_lookup` = false, để chắc rằng luật im vì danh tính được miễn trừ chứ không phải vì thiếu log; lệnh tắt audit phải tự ra một 33205 có `action_id` = `AL`. Lệch ở bước nào thì lỗi nằm ở audit, client SQL, pipeline hay `klist purge` tương ứng, không phải ở lập luận về luật.
+Kết quả của sáu ca suy ra được từ điều kiện luật, nên các ca này dùng để kiểm chuỗi thu thập và xử lý chạy đúng thiết kế. Điều kiện phải đạt:
+- Cụm báo cáo: đủ 40 câu trong một cửa sổ 60 giây, cả 40 sự kiện 33205 có `single_record_lookup` = true sau pipeline.
+- 2C: đúng một 4769 mã hóa `0x12`; 4104 có tên tài khoản sau bước điền SID.
+- `SC2-VAR-SPN`: đúng một 4769 có `ServiceName` = `SVC_PACS_Imaging`.
+- `SC3-VAR-UPDATE`: có cả `SL` và `UP`, vì `UPDATE` có `WHERE` cũng đọc bảng. Chỉ dòng `UP` cho biết nhánh UPDATE có hoạt động.
+- `SC3-VAR-SYNCREAD`: có một `SL` với `single_record_lookup` = false, để chắc luật im vì danh tính được miễn trừ chứ không phải vì thiếu log.
+- Tắt audit: lệnh tắt tự sinh một 33205 có `action_id` = `AL`.
+
+Lệch ở bước nào thì tìm lỗi ở audit, client SQL, pipeline hay `klist purge` của bước đó.
+
+**Phần nào biết trước, phần nào phải đo.** Kịch bản và luật do cùng một người viết nên một phần kết quả suy ra được từ thiết kế. Khi trình bày phải tách hai phần:
+
+| Suy ra được từ luật | Phải chạy mới biết |
+| --- | --- |
+| Pha nào khớp điều kiện của V1, V2, V4 | Log có ghi đủ và pipeline có làm mất sự kiện không |
+| V4 bỏ lọt P4C; bốn điểm mù ở mục 10 | N thật của V3 so với mức tính trước 39/40 |
+| `SVC_Monitoring` và `IT_Admin01` sinh FP cho V4 | FP ngoài dự kiến từ hoạt động của Windows, AD và SQL Server |
+| FP = 0 của V3 trên nền seed_1 (do cách chọn N) | Nền seed_2 có chạm N của seed_1 không |
+| Kết quả của sáu ca biến thể | V3 có báo khi 1B chồng lên nền HIS không (`--overlay SC1-1B`) |
+| | Thứ tự Precision giữa các phiên bản có đổi khi gom không dùng nhãn không (`--collapse-check`) |
 
 `SC3-VAR-UPDATE` và `SC3-VAR-SYNCREAD` gửi từ WS01, để `ground_truth_drift.csv` nằm trên một máy. Vì vậy `SC3-VAR-UPDATE` kéo theo một 4769 của `SVC_HIS_Database` xin vé tới chính nó, tài khoản này không có trong whitelist nên SC2-V4 cũng báo; ghi nhận riêng,
 không tính là kết quả của nhánh UPDATE. Trong lab cả 150 hồ sơ đều đã ký nên `HoSoBenhAn` đóng vai bảng bệnh án đã ký.

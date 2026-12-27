@@ -27,10 +27,12 @@
 Các phòng khám này có vấn đề bảo mật sau:
 * **Nhân sự CNTT quá ít:** Thường chỉ có 2–3 nhân viên IT kiêm nhiệm, làm việc theo giờ hành chính, không có đội ngũ trực giám sát an ninh mạng (SOC) 24/7.
 * **Khoảng trống 1, lẩn tránh chữ ký ở tầng AD:** Các bộ luật giám sát mặc định (Out-of-the-Box) thường chỉ tìm chữ ký công cụ tĩnh. Kẻ tấn công qua mặt các luật này bằng cách dò quét qua ADSI thay cho công cụ có chữ ký, hoặc xin vé Kerberos mã hóa AES256 (0x12) thay cho RC4 (0x17) mà luật mặc định tìm.
-* **Khoảng trống 2, thiếu log ở tầng CSDL:** Luật mặc định trong đồ án không đọc log SQL Server. Kẻ tấn công chỉ cần lệnh SQL thông thường để đọc hoặc xóa bệnh án mà không bị phát hiện, không phải lẩn tránh gì.
+* **Khoảng trống 2, thiếu log ở tầng CSDL:** Luật mặc định trong đồ án không đọc log SQL Server. Kẻ tấn công dùng lệnh SQL thông thường dưới tài khoản dịch vụ bị chiếm là đọc hoặc xóa được bệnh án mà luật mặc định không báo.
 * **Quá tải cảnh báo giả (Alert Fatigue):** Nếu chỉ nới lỏng luật để bắt các hành vi trên, hệ thống sẽ báo nhầm cả hoạt động hợp lệ: HIS xin vé Kerberos, truy vấn LDAP và đọc bệnh án để xuất XML bảo hiểm y tế, giám sát SQL định kỳ, IT rà soát tài khoản. Hai, ba người IT phải xem quá nhiều cảnh báo giả thì dễ bỏ sót tấn công thật.
 
 ### 2. Giải pháp của Đồ án
+**Tấn công lẩn tránh** trong đồ án là tấn công được làm theo cách mà bộ luật mặc định không báo. Có hai cách: né chữ ký ở tầng AD (1B, 1C, 2B, 2D), và chỉ thao tác bằng lệnh SQL dưới tài khoản dịch vụ bị chiếm, không làm SQL Server sinh tiến trình mà luật mặc định canh (P2, P4, P4C, P5). Cách thứ hai bắt được chủ yếu nhờ bật SQL Audit, nên kết quả chống né chữ ký chỉ đọc ở 4 pha đầu.
+
 Đồ án xử lý song song hai khoảng trống: viết lại luật để bắt được kỹ thuật lẩn tránh ở tầng AD, và bật SQL Server Audit kèm luật để thấy được tầng CSDL. Các cơ chế luật được thiết kế và kiểm chứng có kiểm soát (proof-of-concept). Câu hỏi chính là đánh đổi giữa **khả năng phát hiện các pha mà luật mặc định bỏ lọt (Detection Rate, tỉ lệ pha bắt được)** và **độ chính xác của cảnh báo (Precision)**.
 
 **Cách làm**
@@ -40,7 +42,8 @@ Các phòng khám này có vấn đề bảo mật sau:
 - Dò quét AD có hai luật với hai vai trò khác nhau: **EP-PS-4104** (log PowerShell trên máy trạm) là luật giám sát hằng ngày; **SC1-V4** (log LDAP 1644) dùng để so sánh bốn mô hình trên cùng nguồn log và cho các đợt săn tìm ngắn hạn, không bật thường trực. EP-PS-4104 được báo cáo riêng, không gộp vào V4.
 - Giám sát cả Active Directory và SQL Server. Mỗi tầng có luật riêng, việc đối chiếu hai tầng làm thủ công theo Playbook.
 - Đóng góp chính là khung đo định lượng đánh đổi Precision và tỉ lệ pha bắt được giữa bốn cách viết luật trên cùng một tập log, kèm bộ luật ngữ cảnh V4 và danh sách điểm mù của nó, ở mức proof-of-concept.
-- Mục tiêu vận hành: nhân sự IT phòng khám rà soát hết cảnh báo trong khoảng 30 phút đầu giờ.
+- V4 giảm báo giả ở nhánh đọc, dò quét, xin vé của tài khoản đã khai, và giữ nguyên cảnh báo ở nhánh ghi, phá hoại. V4 không nhằm phát hiện chính tài khoản HIS bị chiếm.
+- Mục tiêu vận hành: nhân sự IT phòng khám rà soát hết cảnh báo trong khoảng 30 phút đầu giờ (chưa đo).
 
 **Giới hạn**
 - **Giả định nền: các tài khoản dịch vụ HIS chưa bị chiếm.** V4 miễn trừ theo danh tính `SVC_HIS_Sync` và `SVC_HIS_Report` trong phạm vi đã khai, nên kẻ chiếm được chính tài khoản đó có thể dò quét và đọc trộm bệnh án mà V4 không báo. Các nhánh xóa, sửa bệnh án, đổi role, tắt audit và `xp_cmdshell` không miễn trừ cho ai nên vẫn báo. Phạm vi từng tài khoản và ca kiểm: `docs/METHODOLOGY.md` phần đầu, mục 10, 11.
@@ -187,9 +190,10 @@ Quy trình thực nghiệm tách pha thu thập dữ liệu và pha phân tích:
    cd ~/HUST-DATN-20261-AD-Clinic-Detection
    python3 -m venv .venv && source .venv/bin/activate
    pip install pandas matplotlib
-   # Cần metrics_summary.csv từ pha phân tích (calculate_confusion_matrix.py) trước; trỏ --metrics tới đúng file:
+   # Cần metrics_summary.csv và metrics_by_scenario.csv từ pha phân tích (calculate_confusion_matrix.py) trước:
    python3 04_evaluation_and_datasets/notebooks_and_scripts/plot_precision_recall_tradeoff.py \
      --metrics 04_evaluation_and_datasets/seed_1/metrics_summary.csv \
+     --by-scenario 04_evaluation_and_datasets/seed_1/metrics_by_scenario.csv \
      --outdir 04_evaluation_and_datasets/seed_1/figures
    ```
    Mỗi seed xuất vào `$SEED/figures` để không ghi đè nhau (`REPLAY_RUNBOOK.md` §6.4).

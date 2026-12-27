@@ -6,7 +6,7 @@ Tu dong nhan dien encoding qua BOM (UTF-8 BOM, UTF-16LE BOM, UTF-16BE BOM, hoac 
 vi cac log nay duoc Windows/PowerShell/sqlcmd ghi ra o nhieu encoding khac nhau tuy cach redirect
 (Tee-Object -Encoding utf8 ra UTF-8+BOM; `> file` mac dinh PowerShell cu ra UTF-16+BOM).
 
-Vi du nhan trong file: "P3_BatDau" / "P2_P4_BatDau" (chay song song nhieu pha) / "VARIANT_BatDau".
+Vi du nhan trong file: "P3_BatDau" / "P4C_BatDau" / "VARIANT_P2_BatDau".
 
 Dung:
   python3 convert_sqlcmd_gt_log.py ground_truth_sql.log ground_truth_sql.csv
@@ -34,9 +34,8 @@ def load_text(path):
     elif raw.startswith(b'\xef\xbb\xbf'):
         text = raw.decode("utf-8-sig", errors="replace")
     else:
-        # Khong co BOM. PowerShell 5.1 Out-File/Tee-Object -Append vao file 0 byte da ton tai
-        # thuong ra UTF-16LE khong BOM -> neu decode latin-1 se de lai byte \x00 xen giua moi ky tu,
-        # regex khong khop dong nao va xuat ra 0 dong. Phat hien UTF-16 khong BOM qua ty le byte NUL.
+        # Khong co BOM. PowerShell 5.1 Out-File/Tee-Object -Append vao file 0 byte ra UTF-16LE khong BOM.
+        # Nhan ra qua ti le byte NUL.
         sample = raw[:4096]
         if sample and sample.count(0) > len(sample) * 0.25:
             nul_odd = sum(1 for i in range(1, len(sample), 2) if sample[i] == 0)   # UTF-16LE: NUL o byte le

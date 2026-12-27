@@ -15,10 +15,8 @@ Write-Host "[*] [WS01 - Stage 2] Repo root: $RepoRoot" -ForegroundColor Cyan
 Add-LocalGroupMember -Group "Remote Desktop Users" -Member "CLINIC\GRP_BacSi", "CLINIC\GRP_YTa", "CLINIC\GRP_LeTan" -ErrorAction SilentlyContinue
 Add-LocalGroupMember -Group "Users" -Member "CLINIC\GRP_BacSi", "CLINIC\GRP_YTa", "CLINIC\GRP_LeTan" -ErrorAction SilentlyContinue
 
-# 1b. Bảo đảm có setspn.exe + module ActiveDirectory cho Kịch bản 1A (dò quét SPN native).
-#     WS01 là Windows Server 2022 nên dùng Install-WindowsFeature RSAT-AD-Tools (không phải Add-WindowsCapability,
-#     vốn là cơ chế RSAT của Windows client). Cài ở bước dựng lab để script tấn công không phải cài (tránh thời
-#     gian cài lọt vào cửa sổ ground truth SC1-1A).
+# 1b. Bảo đảm có setspn.exe + module ActiveDirectory cho Kịch bản 1A. WS01 là Windows Server nên dùng Install-WindowsFeature.
+#     Cài ở bước dựng lab để thời gian cài không lọt vào cửa sổ ground truth SC1-1A.
 if (-not (Get-Command setspn.exe -ErrorAction SilentlyContinue)) {
     Write-Host "[*] Cai RSAT-AD-Tools (chua setspn.exe) tren WS01..." -ForegroundColor Cyan
     Install-WindowsFeature -Name RSAT-AD-Tools -IncludeAllSubFeature | Out-Null
@@ -49,7 +47,7 @@ if (-not (Get-Service Sysmon64 -ErrorAction SilentlyContinue)) {
     }
 }
 
-# 4. Bật PowerShell Script Block Logging (Event 4104) - telemetry endpoint cho recon ADSI/kerberoast chạy in-process (bổ trợ SC1/SC2)
+# 4. Bật PowerShell Script Block Logging (Event 4104), nguồn log của EP-PS-4104
 $SBL = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging"
 New-Item -Path $SBL -Force | Out-Null
 New-ItemProperty -Path $SBL -Name "EnableScriptBlockLogging" -Value 1 -PropertyType DWord -Force | Out-Null

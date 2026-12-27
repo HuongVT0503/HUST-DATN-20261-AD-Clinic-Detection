@@ -4,9 +4,7 @@
     Mô phỏng backup CSDL đêm hợp lệ, có sự cố ngẫu nhiên: 1 lần backup thất bại (đường dẫn hỏng)
     rồi IT chạy lại thành công. Sinh Event 33205 (nhờ BACKUP_RESTORE_GROUP trong audit spec).
 .DESCRIPTION
-    Nhiễu nền: backup đêm hợp lệ, có sự cố ngẫu nhiên rồi chạy lại.
-    33205 BACKUP không nằm trong selection_tamper của SC3-V4 (chỉ bắt ALTER ROLE/STATE=OFF/DELETE/DROP/TRUNCATE)
-    nên backup không gây FP cho SC3-V4 -> minh họa base-rate và tính chọn lọc của luật.
+    33205 do BACKUP không khớp nhánh nào của SC3-V4 và không phải đầu vào của SC3-V3, chỉ làm tăng số sự kiện nền.
 .NOTES
     Tham số tự quyết (tác giả chọn): số lần backup, có/không sự cố.
     Yêu cầu: chạy trên SRV02, dưới tài khoản có quyền BACKUP DATABASE (ví dụ SVC_HIS_Database hoặc admin).
@@ -18,13 +16,11 @@ param(
     [string]$Database     = "HIS_ClinicDB",
     [string]$BackupDir    = "C:\SQLBackup",
     [switch]$WithIncident,                     # bật: 1 lần backup lỗi rồi chạy lại
-    [int]$Seed = 1                             # seed_1 vs seed_2 -> số backup phụ khác nhau (biến thiên nền 33205 chung)
+    [int]$Seed = 1                             # driver truyền seed của đợt chạy
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-# -Seed biến thiên số lần backup phụ -> nền 33205 BACKUP (base-rate) khác nhau giữa seed_1/seed_2.
-# 33205 do BACKUP thuộc BACKUP_RESTORE_GROUP (không phải action_id='SL' trên HoSoBenhAn) nên không là đầu vào SC3-V3;
-#   ý nghĩa: tạo nền 33205 lớn minh họa base-rate fallacy. Chi tiết base-rate: docs/METHODOLOGY.md.
+# -Seed đổi số lần backup phụ nên số 33205 BACKUP khác nhau giữa hai seed.
 $rng = [System.Random]::new($Seed)
 $ExtraBackups = $rng.Next(0, 3)               # 0..2 backup phụ, tùy seed
 Write-Host "[*] Mo phong backup CSDL benh an dem (33205 BACKUP_RESTORE), Seed=$Seed, +$ExtraBackups backup phu..." -ForegroundColor Cyan
@@ -48,7 +44,7 @@ sqlcmd -S $SqlConn -E -C -b -Q $qOk 2>$null | Out-Null
 if ($LASTEXITCODE -eq 0) { Write-Host "   Backup thanh cong -> $OutBak (Event 33205 BACKUP hop le)." -ForegroundColor Green }
 else { Write-Warning "Backup loi (sqlcmd exit $LASTEXITCODE). Kiem quyen ghi $BackupDir cua tai khoan dich vu SQL." }
 
-# 3. Backup phụ ad-hoc (số lượng tùy Seed) -> nền 33205 biến thiên giữa các seed.
+# 3. Backup phụ (số lượng tùy Seed).
 for ($i = 1; $i -le $ExtraBackups; $i++) {
     Start-Sleep -Seconds $rng.Next(1, 5)
     $OutExtra = Join-Path $BackupDir ("{0}_adhoc{1}_{2:yyyyMMdd_HHmmss}.bak" -f $Database, $i, (Get-Date))

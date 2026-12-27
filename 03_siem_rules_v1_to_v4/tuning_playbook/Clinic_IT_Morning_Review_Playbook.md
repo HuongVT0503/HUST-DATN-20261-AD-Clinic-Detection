@@ -2,7 +2,7 @@
 
 > **Dành cho:** Bộ phận CNTT kiêm nhiệm (2–3 nhân sự) tại các phòng khám đa khoa và bệnh viện quy mô vừa (~200 nhân sự)  
 > **Căn cứ pháp lý:** Thông tư 13/2025/TT-BYT, Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP  
-> **Phạm vi:** đây là quy trình khuyến nghị khi triển khai. Kênh gửi cảnh báo (Telegram/SMS/Email) và luật V3 chạy trong SIEM phải tự cấu hình thêm.
+> **Phạm vi:** đây là quy trình khuyến nghị khi triển khai. Kênh gửi cảnh báo (Telegram/SMS/Email) và luật V3 chạy trong SIEM phải tự cấu hình thêm. 30 phút là mục tiêu, đồ án chưa đo thời gian xử lý thật.
 
 ---
 

@@ -19,7 +19,7 @@
 
 # ==============================================================================
 # PLAY 1: Khởi tạo forest CLINIC.LOCAL trên máy chủ DC01
-# (Kế thừa và tùy biến từ ansible/roles/domain_controller của GOAD-Light)
+# (Phần tương ứng ở GOAD-Light: ansible/roles/domain_controller; đồ án viết lại, không chép mã. Xem CREDITS.md)
 # ==============================================================================
 - name: "[PLAY 1] Cài đặt AD-Domain-Services và khởi tạo Forest clinic.local trên DC01"
   hosts: dc01
@@ -71,7 +71,7 @@
 
 # ==============================================================================
 # PLAY 2: Khởi tạo 205 định danh Y tế, lỗ hổng kerberoast & telemetry trên DC01
-# (Kế thừa từ ansible/roles/ad & vulns/kerberoast + Bổ sung Telemetry 1644/4769)
+# (Phần tương ứng ở GOAD-Light: ansible/roles/ad, vulns/kerberoast; thêm telemetry 1644/4769)
 # ==============================================================================
 - name: "[PLAY 2] Khởi tạo 205 định danh phòng khám và bật Audit 1644/4769"
   hosts: dc01
@@ -101,7 +101,7 @@
 
 # ==============================================================================
 # PLAY 3: Đưa máy chủ bệnh án (SRV02) và máy trạm (WS01) gia nhập miền
-# (Kế thừa và tùy biến từ ansible/roles/member_server của GOAD-Light)
+# (Phần tương ứng ở GOAD-Light: ansible/roles/member_server)
 # ==============================================================================
 - name: "[PLAY 3] Cấu hình DNS và đưa SRV02, WS01 gia nhập miền clinic.local"
   hosts: member
@@ -123,7 +123,7 @@
 
 # ==============================================================================
 # PLAY 4: Cấu hình máy chủ bệnh án SRV02 (SMB share BenhAn$ & MS SQL SERVER HIS)
-# (Kế thừa từ ansible/roles/smb & mssql + Bổ sung CSDL Bệnh án & SQL Audit 33205)
+# (Phần tương ứng ở GOAD-Light: ansible/roles/smb, mssql; thêm CSDL bệnh án và SQL Audit 33205)
 # ==============================================================================
 - name: "[PLAY 4] Triển khai SMB Share \\\\SRV02\\BenhAn$, MS SQL Server, CSDL HIS_ClinicDB và SQL Audit 33205"
   hosts: srv02
@@ -175,7 +175,7 @@
         wevtutil sl Application /ms:536870912
 
 # ==============================================================================
-# PLAY 5: Cấu hình máy trạm phòng khám WS01 và triển khai SYSMON trên 3 nút
+# PLAY 5: Cấu hình máy trạm phòng khám WS01. PLAY 6: cài Sysmon trên 3 nút
 # ==============================================================================
 - name: "[PLAY 5] Cấp quyền đăng nhập đổi ca cho Y Bác sĩ trên WS01 và cài công cụ kiểm thử"
   hosts: ws01

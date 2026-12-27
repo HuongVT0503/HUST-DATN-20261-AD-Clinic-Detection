@@ -35,9 +35,7 @@ wevtutil sl Security /ms:536870912
 wevtutil sl "Directory Service" /ms:536870912
 
 # 3b. Đặt ngưỡng khóa tài khoản để nhiễu sự cố (Invoke-DoctorShiftChange -IncidentLockout) sinh được Event 4740.
-#     Không đặt: gõ sai liên tiếp chỉ ra 4625 lặp lại, không có 4740. Ngưỡng 5 an toàn:
-#     giao ca chỉ gõ sai 1 lần rồi dừng ngay nên không tự khóa; chỉ sự cố >5 lần liên tiếp mới khóa.
-#     4740 là nhiễu nền (không đụng luật SC1/SC2/SC3), đặt ngưỡng để dữ liệu có cả sự kiện khóa tài khoản.
+#     Ngưỡng 5: giao ca chỉ gõ sai 1 lần nên không tự khóa.
 Set-ADDefaultDomainPasswordPolicy -Identity clinic.local `
     -LockoutThreshold 5 `
     -LockoutDuration (New-TimeSpan -Minutes 30) `

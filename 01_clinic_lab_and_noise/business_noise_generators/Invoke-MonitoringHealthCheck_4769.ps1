@@ -1,21 +1,17 @@
 <#
 .SYNOPSIS
     Invoke-MonitoringHealthCheck_4769.ps1 (chay duoi SVC_Monitoring)
-    Nen hop le cho baseline SC2-V3: client giam sat health-check 2 SQL instance, moi chu ky xin ve TGS cho
-    cac SPN MSSQLSvc :1433/:1434 (.NET native, khong tool ngoai). Moi SPN = 1 Event 4769 tren DC01.
+    Nen hop le cua SC2-V3: moi chu ky xin ve TGS cho 2 SPN MSSQLSvc :1433/:1434 (.NET native). Moi SPN = 1 Event 4769 tren DC01.
 .NOTES
-    - Khong ghi ground_truth (la nen); cac 4769 nay phai duoi nguong SC2-V3 -> mau am tinh FP.
-    - Chay duoi context SVC_Monitoring (TargetUserName = SVC_Monitoring); khong dung chung TargetUserName voi pha sweep SC2-2D.
-    - Khop SC2-V4 (:1433=SVC_HIS_Database, :1434=SVC_HIS_Report) nen sinh FP cho V4 (nhieu hop le chua khai bao trong whitelist, xem METHODOLOGY muc 5).
-    - Lap luan N=max+1, vai tro seed_1/seed_2, union cua so 10m: docs/METHODOLOGY.md muc 5.
+    Khong ghi ground truth. Hai ve nay khop SC2-V4 nen sinh FP cho V4. Vai tro va cach chon N: docs/METHODOLOGY.md muc 5.
 #>
 
 param(
-    # 2 SPN dich vu SQL ma monitoring kiem tra dinh ky (hop le). Giu <= 2 de nam duoi nguong sweep.
+    # 2 SPN dich vu SQL ma monitoring kiem tra dinh ky.
     [string[]]$Spns = @("MSSQLSvc/SRV02.clinic.local:1433", "MSSQLSvc/srv02.clinic.local:1434"),
-    [int]$Cycles = 3,              # so lan health-check trong cung mot cua so V3 (dat co chu dich, xem GapSeconds)
+    [int]$Cycles = 3,              # so lan health-check
     [int]$GapSeconds = 5,          # cac chu ky nam gon trong 1 cua so 10m cua SC2-V3 (METHODOLOGY muc 5)
-    [int]$Seed = 1                 # seed_1 (hieu chinh) vs seed_2 (kiem tra lap lai) -> chuoi ngau nhien khac nhau
+    [int]$Seed = 1                 # driver truyen seed cua dot chay
 )
 
 $ErrorActionPreference = "SilentlyContinue"

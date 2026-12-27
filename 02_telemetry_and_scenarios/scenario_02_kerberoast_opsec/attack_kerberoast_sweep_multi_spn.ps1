@@ -3,23 +3,16 @@
     attack_kerberoast_sweep_multi_spn.ps1
     Kich ban 2D (sweep): Kerberoasting quet nhieu SPN - 1 tai khoan bi chiem (vi du BS_BacSi001) xin ve TGS
     cho tat ca tai khoan dich vu co SPN trong mien, trong mot cua so ngan.
-    Day la hanh vi kerberoast dien hinh (enumerate SPN -> xin ve hang loat de crack offline).
 .NOTES
     Lab co lap. MITRE: T1558.003.
-    Vi sao co pha nay: lab co cac tai khoan dich vu RC4+AES (SVC_PACS_Imaging, SVC_HIS_Report, SVC_Backup_SQL,
-    SVC_HIS_Database) lam dich sweep. Sweep tao ra nhieu SPN rieng biet do cung 1 client xin trong cua so -> la
-    tin hieu ma SC2-V3 (value_count theo ServiceName, group-by TargetUserName) bat duoc, con HIS hop le chi xin 1 SPN.
-    Khong gom SVC_LIS_Lab (ly do: README.md cung thu muc).
-    Ky thuat: xin ve TGS cho tung SPN bang .NET native, khong can cong cu ngoai.
+    Mot client xin nhieu SPN trong mot cua so la tin hieu cua SC2-V3; HIS hop le chi xin 1 SPN.
+    Dich: SVC_PACS_Imaging, SVC_HIS_Report, SVC_Backup_SQL, SVC_HIS_Database. Khong gom SVC_LIS_Lab (ly do: README.md cung thu muc).
     Moi SPN sinh 1 Event 4769 tren DC01 (ServiceName = tai khoan dich vu, TargetUserName = client dang xin).
-    Chi tiet: xem docs/PROVENANCE_detection_rules.md.
 #>
 
 param(
-    # Nen truyen tay trong lab. Neu khong truyen, script tu quet SPN qua LDAP (ADSI):
-    #   - Truy van tim SPN sinh 1644 tren DC, co the khop SC1-V4 nhung nam ngoai cua so SC1
-    #     -> thanh FP gia cua SC1 (vi --match-scenario gan nham). Truyen -Spns thi khong quet LDAP, het van de nay.
-    #   - Truy van nay con tra ve krbtgt (kadmin/changepw); V2 loai krbtgt nen khong lam sai so dem, nhung truyen -Spns thi khoi dinh toi.
+    # Nen truyen tay. Khong truyen thi script quet SPN qua LDAP: sinh them 1644 ngoai cua so SC1 (thanh FP gia cua SC1-V4)
+    #   va ket qua co ca krbtgt.
     [string[]]$Spns = @()
 )
 
@@ -28,7 +21,7 @@ $ErrorActionPreference = "SilentlyContinue"
 $GtFile = "C:\ground_truth.csv"
 if (-not (Test-Path $GtFile)) { "timestamp,scenario,phase" | Set-Content -Path $GtFile -Encoding UTF8 }
 
-# 1. Liet ke SPN: do quet AD tim moi tai khoan user co SPN (buoc "discovery" cua kerberoast).
+# 1. Liet ke SPN: tim moi tai khoan user co SPN.
 if (-not $Spns -or $Spns.Count -eq 0) {
     $searcher = [adsisearcher]"(&(objectCategory=user)(servicePrincipalName=*))"
     $searcher.PageSize = 200

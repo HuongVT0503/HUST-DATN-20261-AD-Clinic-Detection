@@ -6,7 +6,6 @@
       - WS01 (máy trạm, cài HIS client): giao ca + đồng bộ HIS dưới SVC_HIS_Sync + IT admin.
       - SRV02 (máy chủ CSDL): backup đêm.
 .DESCRIPTION
-    Driver nén lịch ca + 2 tuần vào 1 chuỗi tất định có seed (Register-ClinicNoiseScheduledTasks.ps1 dùng khi chạy nền liên tục).
     Đồng bộ HIS chạy ở WS01, không chạy trên SRV02 (lý do: guide §6).
 .NOTES
     Chạy trước khi tấn công, bằng CLINIC\Administrator (Run as administrator). Xem guide §6.
@@ -38,9 +37,8 @@ if ($machine -eq "WS01") {
     }
 
     # 2. Đồng bộ HIS dưới danh tính CLINIC\SVC_HIS_Sync (4769 mang TargetUserName = SVC_HIS_Sync@CLINIC.LOCAL)
-    #    Start-Process -Credential = đăng nhập interactive; Domain Users mặc định được log on locally ở máy trạm
     #    -WorkingDirectory: thư mục repo (SVC_HIS_Sync đọc được), tránh lỗi "The directory name is invalid"
-    #    Output ghi ra C:\Users\Public để kiểm tra sau (cửa sổ ẩn, không thấy lỗi trên màn hình)
+    #    Cửa sổ chạy ẩn nên output ghi ra C:\Users\Public
     $syncScript = Join-Path $root "Invoke-HISXmlSync_QD130_QD4750.ps1"
     $secPass = ConvertTo-SecureString "Password123!" -AsPlainText -Force
     $cred    = New-Object System.Management.Automation.PSCredential("CLINIC\SVC_HIS_Sync", $secPass)
@@ -90,8 +88,7 @@ if ($machine -eq "WS01") {
         }
     }
 
-    # 3. IT admin hợp lệ (1644 nhạy cảm + 4724) - chạy dưới danh tính IT_Admin01, không phải Administrator,
-    #    để 1644 nhạy cảm mang đúng danh tính IT (ngoài whitelist SC1-V4), tách bạch với nhiễu/attacker.
+    # 3. IT admin hợp lệ (1644 nhạy cảm + 4724), chạy dưới IT_Admin01 để log mang đúng danh tính IT.
     if (-not $SkipITAdmin) {
         Write-Host "`n--- Hoat dong quan tri IT hop le (1644 nhay cam + 4724) duoi IT_Admin01 ---" -ForegroundColor White
         $itScript = Join-Path $root "Invoke-ITAdminActivity_1644_4724.ps1"
@@ -111,9 +108,8 @@ if ($machine -eq "WS01") {
         Write-Host "`n[bo qua] IT admin (tai khoan chua co quyen reset)." -ForegroundColor DarkGray
     }
 
-    # 4. Monitoring health-check hợp lệ dưới danh tính CLINIC\SVC_Monitoring: xin vé cho 2 SQL instance mỗi chu kỳ.
-    #    Nền đa-SPN cho ngưỡng SC2-V3 (docs/METHODOLOGY.md mục 5). Không ghi ground truth.
-    #    Vé tới :1433 và :1434 đều sinh FP cho SC2-V4 (cùng mục 5).
+    # 4. Monitoring health-check dưới CLINIC\SVC_Monitoring: xin vé cho 2 SQL instance mỗi chu kỳ. Không ghi ground truth.
+    #    Vai trò với SC2-V3 và FP của SC2-V4: docs/METHODOLOGY.md mục 5.
     if (-not $SkipMonitoring) {
         Write-Host "`n--- Monitoring health-check 2 SQL instance duoi SVC_Monitoring (nen SC2-V3) ---" -ForegroundColor White
         $monScript = Join-Path $root "Invoke-MonitoringHealthCheck_4769.ps1"

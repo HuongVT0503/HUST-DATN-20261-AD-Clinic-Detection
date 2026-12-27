@@ -277,7 +277,7 @@ python3 -I calculate_confusion_matrix.py --labeled $SEED/*_sc*_labeled.csv \
   --known-fp-accounts SVC_Monitoring \
   --out $SEED/metrics_summary.csv \
   --by-scenario-out $SEED/metrics_by_scenario.csv --by-phase-out $SEED/metrics_by_phase.csv
-# --by-scenario: vẽ thêm hình phụ chỉ gồm 4 pha né chữ ký, Precision tính riêng trên SC1 và SC2.
+# --by-scenario: vẽ thêm hình trả lời câu hỏi lẩn tránh (4 pha né chữ ký), Precision tính riêng trên SC1 và SC2.
 python3 -I plot_precision_recall_tradeoff.py --metrics $SEED/metrics_summary.csv \
   --by-scenario $SEED/metrics_by_scenario.csv --outdir $SEED/figures
 ```
@@ -287,7 +287,7 @@ python3 -I plot_precision_recall_tradeoff.py --metrics $SEED/metrics_summary.csv
 - `precision`: mức cảnh báo, số chính. `precision_event`, `TP_events`, `FP_events`: mức sự kiện, chỉ V1/V2/V4.
 - `FP_known`, `precision_excl_known`: bỏ FP của `SVC_Monitoring` (dịch vụ chưa khai báo); luôn báo song song với `precision`. FP của `IT_Admin01` vẫn tính đủ.
 - `DR_T`, `DR_NGOAI_V1`: Detection Rate theo kịch bản. `phase_recall_ngoai_v1_rate`: trục X của biểu đồ, tách tiếp thành `pha_ne_chu_ky`, `pha_thieu_nguon_log`, `pha_ne_whitelist_v4`.
-- Hình: `precision_recall_tradeoff.png` (8 pha), `precision_signature_evasion.png` (4 pha né chữ ký 1B, 1C, 2B, 2D), `false_positive_by_version.png`.
+- Hình: `precision_recall_tradeoff.png` (tổng quan, 8 pha), `precision_signature_evasion.png` (4 pha né chữ ký 1B, 1C, 2B, 2D), `false_positive_by_version.png`.
 - Hàng `V3+V4` là ước lượng, `TP_overlap_removed` là số TP trùng đã loại.
 
 `$SEED/metrics_summary.csv` + ảnh trong `$SEED/figures/` là kết quả cuối của seed đó.

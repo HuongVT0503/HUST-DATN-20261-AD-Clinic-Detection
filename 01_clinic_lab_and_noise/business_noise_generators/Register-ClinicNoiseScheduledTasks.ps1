@@ -30,15 +30,14 @@ Register-ScheduledTask -TaskName "ClinicLab_DoctorShiftChange_Noise" `
                        
 
 
-# Task sync phải chạy trên máy trạm (WS01): kết nối WS01 -> SRV02 mới đi Kerberos (sinh 4769 hợp lệ).
-# Chạy trên SRV02 là loopback -> NTLM/shared memory, không có 4769.
+# Task sync phải chạy trên WS01 (lý do: guide §6).
 if ($env:COMPUTERNAME -ne "WS01") {
     Write-Warning "Task HIS Sync phai dang ky tren WS01, khong phai $env:COMPUTERNAME. Bo qua task sync o may nay."
     return
 }
 
 # 2. Task đồng bộ XML BHYT & tra cứu HIS lẻ.
-# Chạy dưới SVC_HIS_Sync (không phải SYSTEM) để 4769/1644/33205 gán đúng danh tính HIS -> whitelist V4 theo tài khoản.
+# Chạy dưới SVC_HIS_Sync để log mang đúng danh tính HIS.
 $SyncUser = "CLINIC\SVC_HIS_Sync"
 $SyncPass = "Password123!"
 $ActionSync  = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$SyncScript`" -SyncCycles 5"
@@ -56,9 +55,7 @@ Register-ScheduledTask -TaskName "ClinicLab_HIS_XML_BHYT_Sync_Noise" `
                        -Force | Out-Null
 
 # 3. Task monitoring health-check: client hợp lệ (SVC_Monitoring) xin vé cho 2 SQL instance mỗi chu kỳ.
-#    -> baseline SC2-V3 có client đa-SPN (2 SPN) hợp lệ, để `--threshold auto` seed_1 ra N=3. (FP=0 trên nền seed_1 là hiển nhiên; tách bạch chỉ ở seed_2.)
-#    Vé tới :1433 và :1434 đều sinh FP cho SC2-V4 (docs/METHODOLOGY.md mục 5).
-#    Chạy dưới SVC_Monitoring (không phải SYSTEM) để TargetUserName = SVC_Monitoring. Cần "Log on as a batch job" cho SVC_Monitoring trên WS01.
+#    Vai trò: docs/METHODOLOGY.md mục 5. Chạy dưới SVC_Monitoring, cần "Log on as a batch job" cho tài khoản này trên WS01.
 $MonUser = "CLINIC\SVC_Monitoring"
 $MonPass = "Password123!"
 $ActionMon  = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$MonScript`" -Cycles 3"

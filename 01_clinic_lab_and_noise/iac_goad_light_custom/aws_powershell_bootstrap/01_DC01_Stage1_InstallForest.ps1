@@ -44,5 +44,4 @@ Install-ADDSForest `
     -InstallDns `
     -Force
 
-# (Không có dòng nào chạy sau đây vì máy đã Reboot. Sau khi lên lại, đăng nhập
-#  CLINIC\Administrator / P@ssw0rd123! rồi chạy tiếp 02_DC01_Stage2_ConfigureAD_Audit.ps1)
+# Máy tự reboot. Sau đó đăng nhập CLINIC\Administrator rồi chạy 02_DC01_Stage2_ConfigureAD_Audit.ps1

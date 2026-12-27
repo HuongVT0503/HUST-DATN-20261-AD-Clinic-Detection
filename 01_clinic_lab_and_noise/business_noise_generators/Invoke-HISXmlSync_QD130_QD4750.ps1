@@ -39,8 +39,7 @@ function Invoke-HisQuery([string]$Query) {
     return $false
 }
 
-# 0. Khởi động: ca kiểm thử chủ động cho whitelist SC1-V4: truy vấn LDAP tìm tài khoản giữ SPN MSSQLSvc
-#    -> 1644 có servicePrincipalName, kỳ vọng SC1-V4 không báo (docs/METHODOLOGY.md mục 6).
+# 0. Khởi động: truy vấn LDAP tìm tài khoản giữ SPN MSSQLSvc, kỳ vọng SC1-V4 không báo (docs/METHODOLOGY.md mục 6).
 # Lưu ý PowerShell: dùng ${TargetServer} vì "$TargetServer:1433" bị đọc như biến có scope/drive -> rỗng.
 $spnSearcher = [adsisearcher]"(&(objectClass=user)(servicePrincipalName=MSSQLSvc/${TargetServer}:1433))"
 $spnSearcher.PageSize = 1
@@ -80,8 +79,7 @@ for ($cycle = 1; $cycle -le $SyncCycles; $cycle++) {
 if ($EndOfDayRun) {
     Write-Host "`n=== [chu ky cuoi ngay] Bao cao BHYT: doc hang loat + xuat XML hang loat ===" -ForegroundColor Yellow
 
-    # 4a. Đồng bộ incremental cuối ngày: đọc các bệnh án cập nhật trong ngày để lập báo cáo BHYT (33205 SELECT có WHERE, hợp lệ).
-    #     SC3-V4 loại theo danh tính SVC_HIS_Sync, không xét WHERE.
+    # 4a. Đọc các bệnh án cập nhật trong ngày để lập báo cáo BHYT (33205 SELECT). SC3-V4 loại theo danh tính SVC_HIS_Sync.
     $BulkQuery = "SET NOCOUNT ON; SELECT MaBenhAn, MaTheBHYT, ChanDoanICD10, PhacDoDieuTri, DaKySoTT13 FROM HIS_ClinicDB.dbo.HoSoBenhAn WHERE NgayCapNhat >= CAST(CAST(GETDATE() AS date) AS datetime) ORDER BY NgayCapNhat;"
     if (Invoke-HisQuery $BulkQuery) { Write-Host "   Dong bo incremental cuoi ngay cac ho so cap nhat trong ngay (33205 SELECT co WHERE, hop le)." -ForegroundColor Green }
 

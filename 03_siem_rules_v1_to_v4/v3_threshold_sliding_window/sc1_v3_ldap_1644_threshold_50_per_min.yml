@@ -1,7 +1,5 @@
 # [SC1-V3] Nguong tan suat truy van LDAP 1644 (Sigma Correlation).
-# Do quet sinh nhieu 1644 tu 1 nguon trong cua so thoi gian; HIS hop le chi le te.
 # Provenance: Sigma Correlation spec (event_count/group-by/timespan); tuong duong Elastic Threshold rule.
-# Nguong 50/phut la placeholder - phai tune tu baseline 1644 that cua HIS, ghi lai so + ly do.
 # Rule nen nam ngay trong file nay va da loai DC01, correlation tham chieu rule nen theo id. Chi tiet: docs/PROVENANCE_detection_rules.md.
 title: "[SC1-V3 base] 1644 tu may tram, khong phai DC tu truy van"
 id: 11111111-0001-4003-a003-000000000031
@@ -48,7 +46,7 @@ correlation:
   # KQL va script danh gia (--exclude-source-ip) loai cung pham vi voi rule nen.
   timespan: 1m
   condition:
-    gte: 50            # placeholder - giu nguyen giua cac seed; N thuc thi truyen qua --threshold. Tune tu baseline
+    gte: 50            # placeholder, giu nguyen giua cac seed; N thuc thi truyen qua --threshold
 level: high
 tags:
   - attack.discovery

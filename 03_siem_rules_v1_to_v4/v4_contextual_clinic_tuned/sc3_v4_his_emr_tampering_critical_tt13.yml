@@ -65,7 +65,7 @@ falsepositives:
 level: critical
 tags:
   - attack.defense_evasion
-  - attack.t1562.001
+  - attack.t1562.001   # ATT&CK v19 doi thanh T1685
   - attack.t1485
   - attack.t1059.003
   - attack.t1005   # doc rong benh an = thu thap du lieu (exfil)

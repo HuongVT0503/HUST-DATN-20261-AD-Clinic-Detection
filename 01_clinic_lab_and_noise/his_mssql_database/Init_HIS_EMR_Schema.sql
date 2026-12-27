@@ -2,7 +2,6 @@
 -- Tạo HIS_ClinicDB, bảng dbo.HoSoBenhAn (150 bệnh án đã ký số theo TT13), phân quyền tối thiểu:
 --   - SVC_HIS_Database: db_datareader/writer, DENY DELETE bệnh án đã ký, không sysadmin.
 --   - SVC_HIS_Sync: Windows login chỉ db_datareader (HIS client ở WS01 nối bằng Windows auth).
--- Cả 2 không phải sysadmin nên Kịch bản 3 buộc phải leo thang -> sinh 33205 cho V4 bắt.
 
 USE [master];
 GO
@@ -21,10 +20,7 @@ BEGIN
 END
 GO
 
--- 1b. Windows Login cho SVC_HIS_Sync (tài khoản của phần mềm HIS ở máy trạm WS01).
---     HIS client nối SQL qua mạng bằng Windows auth (sqlcmd -E, tcp:FQDN) -> KDC cấp vé AES (0x12)
---     tới SPN MSSQLSvc/SRV02.clinic.local:1433 (4769 hợp lệ). Đây là traffic để kiểm whitelist SC2-V4
---     (neo danh tính SVC_HIS_Sync). Kerberoast bằng tài khoản khác không khớp whitelist.
+-- 1b. Windows Login cho SVC_HIS_Sync (HIS client ở WS01 nối SQL qua mạng bằng Windows auth, sinh 4769 hợp lệ).
 IF NOT EXISTS (SELECT name FROM sys.server_principals WHERE name = N'CLINIC\SVC_HIS_Sync')
 BEGIN
     CREATE LOGIN [CLINIC\SVC_HIS_Sync] FROM WINDOWS WITH DEFAULT_DATABASE = [HIS_ClinicDB];
@@ -61,7 +57,7 @@ BEGIN
 END
 GO
 
--- 3. Chèn tự động 150 bản ghi hồ sơ bệnh án điện tử mẫu (150 để P4C có 80 mã hồ sơ riêng BA2026_0001..0080 và Invoke-HISReportLookup có RecordMax=150; 33205 ghi theo câu lệnh, không theo số dòng)
+-- 3. Chèn 150 bệnh án mẫu (P4C cần 80 mã hồ sơ, Invoke-HISReportLookup dùng RecordMax=150)
 SET NOCOUNT ON;
 IF NOT EXISTS (SELECT 1 FROM [dbo].[HoSoBenhAn])
 BEGIN
@@ -121,7 +117,7 @@ GO
 -- ============================================================================
 
 -- 4a. SVC_HIS_Database: đọc + ghi, nhưng bị khóa quyền xóa bệnh án
--- IF NOT EXISTS: script này được chạy lại ở bước reset §7.4; không có guard thì CREATE USER báo lỗi "already exists".
+-- IF NOT EXISTS: script này được chạy lại ở bước reset §7.4.
 IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'CLINIC\SVC_HIS_Database')
     CREATE USER [CLINIC\SVC_HIS_Database] FOR LOGIN [CLINIC\SVC_HIS_Database];
 ALTER ROLE [db_datareader] ADD MEMBER [CLINIC\SVC_HIS_Database];

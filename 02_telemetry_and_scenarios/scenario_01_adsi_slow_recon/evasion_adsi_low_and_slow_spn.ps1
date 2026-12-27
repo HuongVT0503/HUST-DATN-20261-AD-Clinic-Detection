@@ -1,14 +1,12 @@
 ﻿<#
 .SYNOPSIS
     evasion_adsi_low_and_slow_spn.ps1
-    Kich ban 1B (evasion): do quet AD "low and slow" bang ADSI (.NET) co san
-    trong PowerShell. Khong goi cong cu ngoai nen vuot qua V1. Sinh Event ID
-    1644 tren DC01 (Directory Service log), khong sinh chu ky tool.
+    Kich ban 1B (evasion): do quet AD "low and slow" bang ADSI (.NET) co san trong PowerShell.
+    Khong co chu ky tool nen vuot qua V1. Sinh Event ID 1644 tren DC01 (Directory Service log).
 .NOTES
-    Lab co lap. MITRE: T1087.002, T1018, T1069.002. Lam bang .NET native, khong tool ngoai.
+    Lab co lap. MITRE: T1087.002, T1018, T1069.002.
     Event 1644 chi sinh khi da nap Enable-LDAP-1644-Diagnostics.reg tren DC01.
     4104 ghi ca comment: khong viet ten cong cu tan cong trong file nay, neu khong EP-PS-4104 khop vi chu thich.
-    Whitelist V4 neo vao danh tinh SVC_HIS_Sync (+ IP may tram HIS), khong neo vao chuoi filter (docs/PROVENANCE_detection_rules.md muc 5).
 #>
 
 param(
@@ -34,7 +32,7 @@ $Filters = @(
     "(&(objectCategory=user)(servicePrincipalName=*MSSQL*))",   # tim tai khoan SQL co SPN -> Kerberoast
     "(&(objectCategory=user)(servicePrincipalName=*))",         # moi tai khoan co SPN
     "(&(objectCategory=user)(adminCount=1))",                   # tai khoan duoc AdminSDHolder bao ve
-    "(&(objectCategory=user)(description=*Pass*))",             # lab khong plant pass (xem discard.md) nhung van sinh 1644 cho V4 bat (recon binh thuong cua ke tan cong)
+    "(&(objectCategory=user)(description=*Pass*))",             # lab khong de mat khau o day, truy van van sinh 1644
     "(&(objectCategory=computer)(operatingSystem=*Server*))"    # tim may chu; V2 bat, V4 khong (docs/METHODOLOGY.md muc 6)
 )
 
@@ -50,7 +48,7 @@ for ($i = 1; $i -le $QueryCount; $i++) {
     $results.Dispose()
     Write-Host "[$i/$QueryCount] Truy van ADSI: $filter -> $n ket qua" -ForegroundColor Gray
 
-    # Do tre lon (low and slow) de nam duoi nguong N cua SC1-V3 (N tinh tu baseline)
+    # Do tre lon (low and slow) de nam duoi nguong N cua SC1-V3 khi nen im (docs/METHODOLOGY.md muc 8)
     if ($i -lt $QueryCount) { Start-Sleep -Seconds $rng.Next($MinDelaySeconds, $MaxDelaySeconds) }   # khong cho sau truy van cuoi de moc END sat truy van
 }
 

@@ -198,7 +198,7 @@ def main():
         print(f"[!] Pha la (khong co trong BAN_THUONG/NGOAI_V1), khong tinh vao DR_T/DR_NGOAI_V1: "
               f"{', '.join(sorted(unknown_phases))}. Kiem matched_scenario / NGOAI_V1.")
 
-    # Sap theo thu tu logic (V1<V2<V3<V4<...), khong theo ASCII: "V3+V4" ('+'=0x2B) khong duoc dung truoc "V4".
+    # Sap V1, V2, V3, V4, roi hang to hop (vd V3+V4), khong theo ASCII.
     def _vkey(s):
         s = str(s)
         if "+" in s:

@@ -2,7 +2,7 @@
 .SYNOPSIS
     sharphound_setspn_default.ps1
     Kich ban 1A (DEFAULT / loud): do quet Active Directory bang chu ky cong cu mac dinh
-    de luat V1 (SC1-V1) bat trung. Day la "giai phap hien co" de so sanh.
+    de luat V1 (SC1-V1) bat.
 .DESCRIPTION
     Cach 1 (mac dinh): setspn.exe -Q */* (native RSAT, khong tool ngoai) -> SC1-V1 bat chuoi nay.
     Cach 2 (tuy chon): SharpHound.exe - binary ngoai (SpecterOps), khong co trong repo, tu dat vao C:\Tools.
@@ -18,11 +18,8 @@ if (-not (Test-Path $GtFile)) { "timestamp,scenario,phase" | Set-Content -Path $
 
 Write-Host "[*] [SC1-1A DEFAULT] Do quet AD bang chu ky mac dinh (muc tieu: V1 bat trung)." -ForegroundColor Cyan
 
-# --- Dieu kien tien quyet: setspn.exe phai co san ---
-# setspn.exe la cong cu san cua Windows Server (RSAT AD DS tools), da duoc 06_WS01_Stage2_InitWorkstation.ps1
-# bao dam cai dat o buoc dung lab. Khong cai dat trong script tan cong nay: thoi gian tai/cai RSAT (30-60s)
-# neu lot vao giua moc START/END se lam phong cua so ground truth SC1-1A va lech interval gan nhan.
-# Thieu setspn -> dung ngay, khong ghi moc ground truth (tranh tao mot cua so tan cong rong).
+# --- Dieu kien tien quyet: setspn.exe (06_WS01_Stage2_InitWorkstation.ps1 da cai) ---
+# Khong cai trong script nay: thoi gian cai se lot vao cua so ground truth SC1-1A. Thieu setspn thi dung, khong ghi moc.
 if (-not (Get-Command setspn.exe -ErrorAction SilentlyContinue)) {
     throw "Khong tim thay setspn.exe tren WS01. Chay lai 06_WS01_Stage2_InitWorkstation.ps1 de cai RSAT AD DS tools truoc khi chay kich ban nay."
 }
@@ -35,7 +32,7 @@ Write-Host "    bat dau (ghi lai lam ground truth): $(Get-Date -Format 'o')" -Fo
 Write-Host "[1] setspn -Q */* (liet ke SPN toan rung) -> chu ky SC1-V1 bat." -ForegroundColor Gray
 setspn.exe -T clinic.local -Q */* | Out-Null
 
-# Liet ke them nhom dac quyen (T1069.002), khong phai chu ky V1 nhung tao them nhieu recon native
+# Liet ke them nhom dac quyen (T1069.002), khong phai chu ky cua V1
 net group "Domain Admins" /domain | Out-Null
 
 # --- Cach 2 (tuy chon): SharpHound.exe neu ban da tu dat vao C:\Tools (docs/PROVENANCE_detection_rules.md muc 4) ---

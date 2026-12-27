@@ -4,7 +4,7 @@
 
 Đồ án làm về detection engineering, nên trọng tâm là luật phát hiện và telemetry. Script tấn công chỉ dùng để sinh log.
 
-MITRE ATT&CK (chuỗi xuyên tầng): T1558.003 (P1) -> T1078/T1098 (P2) -> T1059.003 (P3) -> T1005+T1485 (P4) -> T1562.001 (P5).
+MITRE ATT&CK (chuỗi xuyên tầng): T1558.003 (P1) -> T1078/T1098 (P2) -> T1059.003 (P3) -> T1005+T1485 (P4) -> T1685 (P5; trước ATT&CK v19 là T1562.001).
 
 ## 1. Tiền đề (cấu hình sai làm điểm tựa)
 

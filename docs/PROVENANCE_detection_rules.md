@@ -33,7 +33,7 @@ elastic.co). Chỗ luật của đồ án khác luật gốc được ghi ở d�
 - Nguồn 1 (Elastic, License v2 chỉ tham chiếu): "Execution via MSSQL xp_cmdshell Stored Procedure", logic `process.parent.name:"sqlservr.exe"` + child cmd/powershell, T1059.003. https://www.elastic.co/guide/en/security/current/execution-via-mssql-xp-cmdshell-stored-procedure.html
   Repo luật: https://github.com/elastic/detection-rules
 - Nguồn 2 (Splunk, Apache-2.0): "Windows Sqlservr Spawning Shell", id `d33aac9f-030c-4830-8701-0c2dd75bb6cb`, data source Sysmon 1 + Security 4688. https://research.splunk.com/endpoint/d33aac9f-030c-4830-8701-0c2dd75bb6cb/
-- MITRE chuỗi Kịch bản 3: T1558.003 (P1) -> T1078/T1098 (P2) -> T1059.003 (P3) -> T1005 (P4a) -> T1485 (P4b) -> T1562.001 (P5).
+- MITRE chuỗi Kịch bản 3: T1558.003 (P1) -> T1078/T1098 (P2) -> T1059.003 (P3) -> T1005 (P4a) -> T1485 (P4b) -> T1685 (P5). Từ ATT&CK v19 (04/2026) T1562.001 được thay bằng T1685 "Disable or Modify Tools"; tag trong luật SC3-V4 vẫn ghi mã cũ. Nguồn: https://attack.mitre.org/resources/updates/updates-april-2026/
 
 ## 2. Luật tự viết V2/V3/V4
 
@@ -66,7 +66,7 @@ Rule tự viết, dựa trên category `ps_script` của SigmaHQ và các từ k
 - Event 33205/15457: Microsoft Learn "SQL Server Audit Records" https://learn.microsoft.com/en-us/sql/relational-databases/security/auditing/sql-server-audit-records ; NetSPI PowerUpSQL "SQL Server Detective Control Cheat Sheet" https://github.com/NetSPI/PowerUpSQL/wiki/SQL-Server-Detective-Control-Cheat-Sheet
 - Luật công khai cùng nguồn log với SC3-V4 (SigmaHQ, DRL-1.1, Nasreddine Bencherchali, mở lại ngày 24/12/2026), dẫn làm công trình liên quan: "MSSQL Disable Audit Settings" (`350dfb37-3706-4cdc-9e2e-5e24bc3a46df`, 33205) https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/application/mssqlserver/win_mssql_disable_audit_settings.yml ; "MSSQL XPCmdshell Option Change" (`d08dd86f-681e-4a00-a92c-1db218754417`, 15457) https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/application/mssqlserver/win_mssql_xp_cmdshell_change.yml
   - Nhánh sửa/tắt audit của SC3-V4 viết khác: luật SigmaHQ khớp chuỗi `statement:ALTER SERVER AUDIT` hoặc `statement:DROP SERVER AUDIT`, SC3-V4 khớp `action_id`/`class_type`. So sánh: `docs/METHODOLOGY.md` mục 9.
-  - Nhánh `xp_cmdshell` có điều kiện giống luật SigmaHQ (Event 15457 chứa `xp_cmdshell`). Bản đầu của nhánh này (20/11/2026) chỉ lọc `EventID: 15457`, sau mới thêm điều kiện `xp_cmdshell` vì event này báo mọi thay đổi `sp_configure`. Không chép từ luật trên nên SC3-V4 giữ MIT.
+  - Nhánh `xp_cmdshell` viết theo đặc tả Event 15457 (Microsoft Learn), có cùng điều kiện với luật SigmaHQ `d08dd86f-...` (15457 chứa `xp_cmdshell`). Không chép từ luật đó nên SC3-V4 giữ MIT.
 
 ## 4. Dependency ngoài (không nằm trong repo, người dựng lab tự tải)
 - SharpHound (BloodHound): https://github.com/SpecterOps/BloodHound: chỉ cần cho SC1 bản đầy đủ; SC1 tối thiểu dùng setspn native.

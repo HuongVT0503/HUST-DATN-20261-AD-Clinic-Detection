@@ -2,13 +2,10 @@
 .SYNOPSIS
     evasion_aes256_opsec_0x12.ps1
     Kich ban 2B (evasion): Kerberoasting OpSec xin ve AES256 (0x12) nham vao SVC_HIS_Database.
-    Vi V1 chi loc TicketEncryptionType = 0x17 nen ve 0x12 vuot qua V1. Lam duoc bang .NET
-    native, khong can tool ngoai.
+    V1 chi loc TicketEncryptionType = 0x17 nen bo lot ve 0x12.
 .NOTES
     Lab co lap. MITRE: T1558.003.
-    Ky thuat: xin ve TGS cho SPN bang .NET native; KDC cap AES256 (0x12) mac dinh ->
-    ne duoc V1 (chi bat 0x17) ma khong can cong cu ngoai. Diem yeu nam o luat phu thuoc encryption-type,
-    V3/V4 moi la huong phat hien dung. Chi tiet: xem docs/PROVENANCE_detection_rules.md.
+    Xin ve bang .NET native; KDC cap AES256 mac dinh vi tai khoan ho tro AES. Nguon: docs/PROVENANCE_detection_rules.md.
 #>
 
 param(
@@ -28,7 +25,7 @@ Write-Host "    bat dau: $(Get-Date -Format 'o')" -ForegroundColor Yellow
 Add-Type -AssemblyName System.IdentityModel
 klist purge | Out-Null    # con ve cu trong cache thi khong co TGS-REQ moi -> khong co 4769
 try {
-    # Xin ve TGS cho SPN. KDC cap AES256 (0x12) vi tai khoan ho tro AES.
+    # Xin ve TGS cho SPN.
     $token = New-Object System.IdentityModel.Tokens.KerberosRequestorSecurityToken -ArgumentList $Spn
     Write-Host "    Da xin duoc ve TGS cho $Spn (du kien 0x12 AES256). Token Id: $($token.Id)" -ForegroundColor Gray
 }
@@ -37,7 +34,7 @@ catch {
 }
 $end = Get-Date
 
-# Pha 2B chi sinh 4769 de kiem thu luat; khong export ve crack pwd (do an la detection engineering)
+# Chi sinh 4769 de kiem thu luat, khong export ve de crack
 
 "$($start.ToString('o')),SC2-2B,START" | Add-Content -Path $GtFile
 "$($end.ToString('o')),SC2-2B,END"     | Add-Content -Path $GtFile
