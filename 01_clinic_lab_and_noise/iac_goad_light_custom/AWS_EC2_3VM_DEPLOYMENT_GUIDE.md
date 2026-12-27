@@ -437,18 +437,22 @@ sqlcmd -S localhost -E -C -W -Q "SELECT DISTINCT RTRIM(action_id) AS action_id, 
 | Hành vi | `action_id` | `class_type` |
 |---|---|---|
 | SELECT / UPDATE / DELETE bệnh án (TRUNCATE cũng ghi `DL`) | `SL` / `UP` / `DL` | `U` |
-| DROP TABLE | `DR` | `U` |
+| DROP TABLE | `DR`, hoặc `AL` khi bảng được khai đích danh trong audit như ở lab (ghi chú dưới bảng) | `U`, hoặc `DA` |
 | Thêm thành viên vào role (server / database) | `APRL` | `SG` / `RL` |
 | Sửa, tắt / xóa server audit, server audit spec, database audit spec | `AL` / `DR` | `A` / `SA` / `DA` |
 
-Bảng trên đã đối chiếu trên SQL Server 2022 Express (16.0.4335.5). Mã khác thì sửa `sc3_v4_...yml`, saved query và `event_count_queries.csv`, commit rồi mới thu seed_1.
+Bảng trên đã đối chiếu trên container SQL Server 2022 Express 16.0.4335.5, không phải máy SRV02 (script và output: `docs/manual_verification/`). Hai điểm cần biết khi đọc log:
+- `UPDATE` hoặc `DELETE` có `WHERE` ghi hai sự kiện: `SL` (đọc cột trong điều kiện) và `UP`/`DL`.
+- Với cấu hình audit của lab, `DROP TABLE` trên `HoSoBenhAn` ghi `AL`/`DA` (bảng bị gỡ khỏi audit specification), không thấy `DR`/`U`. SC3-V4 vẫn báo nhờ nhánh `audit_change`.
+
+Mã khác thì sửa `sc3_v4_...yml`, saved query và `event_count_queries.csv`, commit rồi mới thu seed_1.
 
 ### 8.6. Hai đợt biến thể (chỉ seed_2, không cần soak lại)
 Hai đợt này kiểm riêng từng cơ chế, ghi ra `.evtx` và ground truth riêng, không cộng vào Precision và tỉ lệ pha của tập chính (`docs/METHODOLOGY.md` mục 11).
 
 **Chuẩn bị chung:** đã xuất 9 `.evtx` chính ở §8 và đã copy `C:\evtx` cùng ground truth ra khỏi máy. Sau đó làm phần SQL của §7.4 trên SRV02 (DROP sysadmin, tắt `xp_cmdshell`, nạp lại bệnh án, bật lại audit), không làm phần xóa log và `C:\evtx`. Bỏ bước này thì audit vẫn tắt từ P5 và bảng bệnh án vẫn trống, đợt 8.6a không có 33205. Làm một lần cho cả hai đợt; chạy 8.6a trước vì 8.6b tắt audit.
 
-#### 8.6a. Cụm báo cáo 40 câu và pha 2C (WS01, khoảng 10 phút)
+#### 8.6a. Cụm báo cáo 40 câu, pha 2C và ba ca tài khoản dịch vụ bị chiếm (WS01, khoảng 15 phút)
 ```powershell
 # 1. Xóa log cũ (CLINIC\Administrator, từng máy)
 wevtutil cl Security                                    # DC01
@@ -464,7 +468,15 @@ icacls C:\ground_truth_drift.csv /grant "CLINIC\Domain Users:(M)"
 cd ...\scenario_02_kerberoast_opsec
 .\variant_lowslow_single_ticket_0x12.ps1
 
-# 4. Kiểm mốc (WS01), rồi xuất log
+# 4. WS01, CLINIC\Administrator: ba ca tài khoản dịch vụ bị chiếm. Mỗi lệnh mở một cửa sổ và hỏi mật khẩu
+#    (xem Import-ClinicADUsers.ps1); chờ cửa sổ hiện dòng [+] rồi mới chạy lệnh sau.
+$R = "C:\HUST-DATN-20261-AD-Clinic-Detection\02_telemetry_and_scenarios"
+$PS = "powershell -NoExit -ExecutionPolicy Bypass -File"
+runas /user:CLINIC\SVC_HIS_Report   "$PS $R\scenario_02_kerberoast_opsec\variant_whitelisted_account_other_spn.ps1"
+runas /user:CLINIC\SVC_HIS_Database "$PS $R\scenario_03_his_db_tampering\variant_service_account_abuse.ps1 -Case UPDATE"
+runas /user:CLINIC\SVC_HIS_Sync     "$PS $R\scenario_03_his_db_tampering\variant_service_account_abuse.ps1 -Case SYNCREAD"
+
+# 5. Kiểm mốc (WS01), rồi xuất log
 cd ...\02_telemetry_and_scenarios
 .\Test-GroundTruth.ps1 -Path C:\ground_truth_drift.csv
 wevtutil epl Security                                 "C:\evtx\dc01_security_variant_drift.evtx"            # DC01
@@ -477,12 +489,20 @@ Kiểm trước khi chuyển sang 8.6b:
 ```powershell
 (Get-WinEvent -FilterHashtable @{LogName='Application'; Id=33205} | Where-Object { $_.Message -match 'server_principal_name:CLINIC\\SVC_HIS_Report' -and $_.Message -match "MaBenhAn = 'BA" }).Count   # 40
 ```
-- DC01: đúng 1 vé của 2C.
+- DC01: đúng 1 vé của 2C và 1 vé của `SVC_HIS_Report` tới `SVC_PACS_Imaging`.
 ```powershell
 Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4769} | ForEach-Object {
     $d = @{}; ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }
     [pscustomobject]@{ Time=$_.TimeCreated; User=$d.TargetUserName; Service=$d.ServiceName; Enc=$d.TicketEncryptionType }
-} | Where-Object { $_.Service -eq 'SVC_HIS_Database' -and $_.User -like 'BS_BacSi001*' }   # đúng 1 dòng, Enc = 0x12
+} | Where-Object { ($_.Service -eq 'SVC_HIS_Database' -and $_.User -like 'BS_BacSi001*') -or $_.Service -eq 'SVC_PACS_Imaging' }
+# đúng 2 dòng, Enc = 0x12: BS_BacSi001 -> SVC_HIS_Database (2C) và SVC_HIS_Report -> SVC_PACS_Imaging
+```
+- SRV02: hai câu SQL của tài khoản dịch vụ bị chiếm.
+```powershell
+Get-WinEvent -FilterHashtable @{LogName='Application'; Id=33205} |
+    Where-Object { $_.Message -match 'SET BacSiDieuTri' -or $_.Message -match 'SELECT \* FROM HIS_ClinicDB' } |
+    ForEach-Object { ($_.Message -split "`n" | Select-String '^(action_id|server_principal_name):') -join ' ' }
+# 3 dòng: SVC_HIS_Database với SL và UP (UPDATE có WHERE ghi cả hai), SVC_HIS_Sync với SL
 ```
 
 #### 8.6b. Tắt audit trước (SRV02)
@@ -500,7 +520,7 @@ wevtutil epl Application "C:\evtx\srv02_application_variant_audit_first.evtx"
 ---
 
 ## 9. Hủy hạ tầng
-Xác nhận đủ 9 `.evtx` (gồm `ws01_powershell_4104.evtx`) + 2 ground truth (`ground_truth.csv`, `ground_truth_sql.log`) + **`sid_samaccountname_map.csv`** (bắt buộc cho enrich 4104 lúc replay) đọc được. **seed_2 (có hai đợt biến thể §8.6):** thêm 3 tệp `*_variant_drift.evtx` + `ground_truth_drift.csv` của 8.6a, và `srv02_application_variant_audit_first.evtx` + `ground_truth_variant.log` của 8.6b — phải copy hết ra ngoài (và chạy `Test-GroundTruth.ps1 -Path C:\ground_truth_variant.log -Expected SC3-VAR-P2,SC3-VAR-AUDITOFF`) trước khi Terminate, nếu không mất dữ liệu biến thể. Xong mới EC2 -> chọn 3 máy -> Instance state -> **Terminate**.
+Xác nhận đủ 9 `.evtx` (gồm `ws01_powershell_4104.evtx`) + 2 ground truth (`ground_truth.csv`, `ground_truth_sql.log`) + **`sid_samaccountname_map.csv`** (bắt buộc cho enrich 4104 lúc replay) đọc được. **seed_2 (có hai đợt biến thể §8.6):** đủ 13 `.evtx`, tức thêm 3 tệp `*_variant_drift.evtx` + `ground_truth_drift.csv` của 8.6a, và `srv02_application_variant_audit_first.evtx` + `ground_truth_variant.log` của 8.6b — phải copy hết ra ngoài (và chạy `Test-GroundTruth.ps1 -Path C:\ground_truth_variant.log -Expected SC3-VAR-P2,SC3-VAR-AUDITOFF`) trước khi Terminate, nếu không mất dữ liệu biến thể. Xong mới EC2 -> chọn 3 máy -> Instance state -> **Terminate**.
 
 ---
 

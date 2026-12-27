@@ -12,11 +12,11 @@
 | 5 | WS01: join + quyền + Sysmon | WS01 | guide §5 |
 | 6 | Bật sinh nhiễu: driver `Invoke-ClinicNoiseSoak.ps1` (giao ca + đồng bộ HIS + IT admin trên WS01, backup trên SRV02) ~30–60 phút; xong cả hai máy thì chạy `Invoke-ReportBurstCluster.ps1` trên WS01 để ghi mốc baseline | WS01 + SRV02 | guide §6, §6.1 |
 | 7 | Chạy 3 kịch bản tấn công (ghi ground truth) | WS01 (Kịch bản 1, 2), SRV02 (Kịch bản 3) | guide §7 |
-| 8 | Xuất đủ `.evtx` (Sysmon, Security, Application, Directory Service, PowerShell/Operational) + 2 file ground truth + `sid_samaccountname_map.csv`. Riêng seed_2 chạy thêm hai đợt biến thể, xuất log riêng (guide §8.6) | 3 máy | guide §8 + bảng §11 |
+| 8 | Xuất đủ `.evtx` (Sysmon, Security, Application, Directory Service, PowerShell/Operational) + 2 file ground truth + `sid_samaccountname_map.csv`. Riêng seed_2 chạy thêm hai đợt biến thể, xuất log riêng (guide §8.6): 8.6a gồm cụm báo cáo 40 câu, pha 2C, ba ca tài khoản dịch vụ bị chiếm; 8.6b đổi thứ tự tắt audit | 3 máy | guide §8 + bảng §11 |
 | 9 | Terminate EC2 -> bật ELK trên WSL2, nạp `.evtx`, chạy luật V1->V4, xuất CSV | WSL2/Docker | `04_.../REPLAY_RUNBOOK.md` |
 | 10 | Gán nhãn + tính Precision, tỉ lệ pha bắt được + vẽ biểu đồ | `notebooks_and_scripts/` | `REPLAY_RUNBOOK.md` §6 |
 
-**Kết quả cuối:** `metrics_summary.csv` + `figures/precision_recall_tradeoff.png` + `figures/false_positive_by_version.png`.
+**Kết quả cuối:** `metrics_summary.csv` + `figures/precision_recall_tradeoff.png` + `figures/precision_signature_evasion.png` + `figures/false_positive_by_version.png`.
 
 **4 điểm dễ lỗi:**
 1. WS01 không đúng IP 172.31.10.30 -> whitelist V4 sai (guide §1.2). Đồng bộ HIS chạy trên SRV02 (loopback) -> không có 4769 hợp lệ (guide §6, §8.2).

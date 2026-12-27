@@ -14,8 +14,16 @@ và (b) luật mặc định không có log ở tầng SQL Server. Hai lý do c�
 bật thêm nguồn log với phần tăng nhờ cách viết luật (mục 1–3). (2) Bộ luật ngữ cảnh V4 cho AD và SQL Server của phòng khám, kèm danh sách nhánh chưa kiểm thử và
 điểm mù (mục 10). Cả hai ở mức proof-of-concept trong lab.
 
+**Giả định nền: các tài khoản dịch vụ HIS chưa bị chiếm.** Nhánh dò quét, xin vé và đọc bệnh án của V4 (SC1-V4, SC2-V4, nhánh `SELECT` của SC3-V4) miễn trừ theo danh tính tài khoản HIS. Kẻ tấn công
+chiếm được chính tài khoản đó thì làm được những việc sau mà V4 không báo:
+- `SVC_HIS_Sync` từ WS01: dò LDAP, xin vé tới `SVC_HIS_Database`. Từ bất kỳ máy nào: đọc cả bảng bệnh án, vì 33205 không ghi IP nguồn nên SC3-V4 không xét được máy.
+- `SVC_HIS_Report`: xin vé tới `SVC_HIS_Database` từ WS01, đọc lặp từng hồ sơ đúng mẫu tra cứu lẻ (pha P4C).
+
+Các nhánh `DELETE`, `UPDATE`, `DROP`, `TRUNCATE`, đổi role, sửa hoặc tắt audit, `xp_cmdshell` không miễn trừ cho ai nên vẫn báo. Phát hiện lạm dụng chính tài khoản trong whitelist (bất thường về giờ, khối lượng, máy nguồn)
+nằm ngoài phạm vi. Đường chiếm tài khoản và các ca kiểm liên quan: mục 10, 11.
+
 **Cố định thiết kế.** Whitelist, cỡ cụm báo cáo, cửa sổ gom cảnh báo và cách tính ngưỡng được chọn trước khi thu log và dùng chung cho cả hai seed. seed_2 chỉ
-khác seed_1 ở lần rút ngẫu nhiên. Cụm báo cáo (mục 9) và pha 2C chạy ở một đợt biến thể riêng sau khi thu xong seed_2 (mục 11). Các mục sau không nhắc lại điều này.
+khác seed_1 ở lần rút ngẫu nhiên. Cụm báo cáo (mục 9), pha 2C và ba ca tài khoản dịch vụ bị chiếm chạy ở một đợt biến thể riêng sau khi thu xong seed_2 (mục 11). Các mục sau không nhắc lại điều này.
 
 **Đánh giá offline và khuyến nghị vận hành là hai phần riêng.** Kết quả đo đến từ replay `.evtx` trên ELK cục bộ (tắt bảo mật,
 không có kênh gửi cảnh báo), V3 chạy bằng script đánh giá. Playbook, luồng cảnh báo khẩn qua Telegram/SMS/Email và lịch rà
@@ -59,6 +67,8 @@ soát 30 phút đầu giờ là khuyến nghị kiến trúc khi triển khai, r
 - **Bảng tách nhóm pha đi liền với biểu đồ.** Ba pha P2, P4, P5 chiếm 3/8 trục X, và V2, V4 bắt được chúng chủ yếu nhờ bật thêm
   SQL Audit. Vì vậy script vẽ kèm bảng `pha_ne_chu_ky`, `pha_thieu_nguon_log`, `pha_ne_whitelist_v4` ngay dưới biểu đồ.
   Khả năng chống lẩn tránh đọc ở cột `pha_ne_chu_ky`, không đọc ở tổng trên trục X.
+- **Hình phụ chỉ gồm 4 pha né chữ ký** (`precision_signature_evasion.png`): trục X là `pha_ne_chu_ky` (1B, 1C, 2B, 2D), trục Y là Precision tính riêng trên cảnh báo của SC1 và SC2. Không dùng
+  cột `precision` chung, vì cột này gộp cả cảnh báo SC3, khi đó hai trục nói về hai tập khác nhau. Hình này trả lời trực tiếp câu hỏi về lẩn tránh, hình chính cho bức tranh cả ba kịch bản.
 - 4 phiên bản (+ hàng tổ hợp V3+V4) là các **mô hình đo riêng, không phải các bước tiến hóa** → vẽ scatter,
   không nối đường (đường nối hàm ý thứ tự/quỹ đạo tối ưu).
 
@@ -92,12 +102,12 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
 - N = max baseline + 1. Baseline là các sự kiện trước mốc `BASELINE,MARK` trong ground truth. Mốc do
   `Invoke-ReportBurstCluster.ps1` ghi sau khi nhiễu nền chạy xong trên cả WS01 và SRV02.
 - Thứ tự chạy: nhiễu nền -> mốc -> chờ -> tấn công. Thiếu mốc thì script gán nhãn dừng và báo lỗi.
-- seed_1 dùng để hiệu chỉnh (`--threshold auto`), seed_2 dùng để kiểm chứng với đúng N đó. FP = 0 trên nền seed_1 là hệ quả của
-  cách chọn N, không phải bằng chứng. Hai seed nhằm tách tập hiệu chỉnh khỏi tập kiểm chứng.
+- seed_1 dùng để hiệu chỉnh (`--threshold auto`), seed_2 dùng để **kiểm tra lặp lại, cùng phân phối**, với đúng N đó. FP = 0 trên nền seed_1 là hệ quả của
+  cách chọn N, không phải bằng chứng. N không tính lại ở seed_2, nên nền seed_2 vẫn có thể sinh FP.
 - Giá trị seed: seed_1 = `20225135`, seed_2 = `20260002`. Hai số cách xa nhau vì phần giao ca dùng `seed + số tuần`, seed liền nhau sẽ trùng một phần nhiễu. Seed điều khiển bộ sinh nhiễu
   và khoảng nghỉ của pha 1B, 1C; các pha còn lại không có yếu tố ngẫu nhiên.
 - seed_2 cùng phân phối với seed_1 (cùng bộ pha, lịch ca, 300 chu kỳ sync, khoảng nghỉ 0,8–2,5 giây, 2 SQL instance của
-  `SVC_Monitoring`), chỉ khác lần rút ngẫu nhiên. Vì vậy seed_2 kiểm tính tái lập, không kiểm khả năng chịu biến động hành vi
+  `SVC_Monitoring`), chỉ khác lần rút ngẫu nhiên. Vì vậy seed_2 cho biết kết quả có lặp lại được không, không phải tập kiểm định độc lập và không kiểm khả năng chịu biến động hành vi
   (ngày cao điểm, thêm máy trạm, đổi lịch HIS). Biến động duy nhất được thử là cụm báo cáo 40 câu của `SVC_HIS_Report` ở đợt
   biến thể (mục 9, 11).
 - `apply_threshold()` là cửa sổ trượt có nén cảnh báo: khi chạm ngưỡng thì sinh 1 cảnh báo rồi nhảy qua hết cửa sổ.
@@ -106,7 +116,8 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   nhất 39 câu (seed_1) và 40 câu (seed_2) mỗi phút. Hai số này chưa phải số đo trên lab: chúng tính được trước vì chuỗi `[System.Random]` của mỗi seed cố định. Cách tính là phát lại
   chuỗi rút của `Invoke-HISXmlSync_QD130_QD4750.ps1` (mã hồ sơ `Next(1,151)`, khoảng nghỉ `Next(800,2500)` ms, 300 chu kỳ), coi mỗi câu chạy xong tức thì, rồi lấy số câu nhiều nhất
   trong một cửa sổ 60 giây. Đây là cận trên theo cấu hình: chạy thật còn tốn thời gian mở `sqlcmd` nên thưa hơn. N dùng để chấm lấy từ log thu được, không lấy từ hai số này.
-  Mức cao nhất của hai seed chỉ lệch nhau khoảng một câu, nên nền của seed_2 có thể chạm đúng N của seed_1 và sinh vài FP cho V3. Nếu xảy ra thì đó là kết quả đánh giá thật, giữ nguyên N.
+  Mức cao nhất của hai seed chỉ lệch nhau khoảng một câu, nên nền của seed_2 có thể chạm đúng N của seed_1 và sinh vài FP cho V3. Nếu xảy ra thì đó là kết quả thật, giữ nguyên N.
+  Khi có log, ghi N thật cạnh hai số tính trước 39/40 (RUNBOOK mục 6.3).
 - **Cỡ cụm báo cáo được chọn theo cấu hình đó.** Mức cao nhất của nền seed_1 không quá 39 câu nên N không quá 40; cụm 40 câu luôn chạm ngưỡng, và khoảng nghỉ 150–500 ms giúp cả cụm nằm gọn trong 1 phút, để
   chắc chắn kích hoạt V3 (mục 9). P4C chạy 80 câu nên cũng vượt ngưỡng.
 - **Điểm yếu:** ngưỡng chung cho hai tài khoản có nhịp khác nhau. `SVC_HIS_Report` bình thường đọc thưa hơn nhiều, nên kẻ chiếm
@@ -136,7 +147,7 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   quên khi lập whitelist. Đây vẫn là giả định của tác giả, và số FP của SC2-V4 phụ thuộc giả định này.
 - **Whitelist của SC2-V4 chỉ miễn trừ vé tới `SVC_HIS_Database`**, vì hai tài khoản này chỉ cần nối SQL của HIS. Kẻ chiếm một trong hai tài khoản rồi
   xin vé tới bốn tài khoản dịch vụ còn lại vẫn bị báo. Điểm mù còn lại là vé tới chính `SVC_HIS_Database` xin từ WS01: 4769 giống hệt kết nối
-  hợp lệ nên không phân biệt được ở tầng này. Chưa có pha nào thử trường hợp tài khoản trong whitelist đi Kerberoast (mục 10).
+  hợp lệ nên không phân biệt được ở tầng này. Ca `SC2-VAR-SPN` (mục 11) thử tài khoản trong whitelist xin vé tới SPN khác.
 - 2A, 2B và 2D cách nhau hơn 10 phút (guide §7.2, `Test-GroundTruth.ps1` kiểm lại) để cửa sổ của V3 không cộng SPN của nhiều pha.
 
 ## 6. SC1-V4: ca kiểm thử whitelist
@@ -210,7 +221,7 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   thay vì chạy trong SIEM. Truy vấn viết khác mẫu (`sp_executesql`, `[dbo].`, `TOP 1`) làm `single_record_lookup` = false, tức là
   báo thừa chứ không bỏ lọt. Đội IT 2–3 người cần bản cài đặt đóng gói sẵn mới vận hành được: luật V4 dễ đọc và dễ giải thích từng cảnh báo, nhưng phần hạ tầng bên dưới vẫn phải có người bảo trì.
 - **Hướng thay cho so mẫu câu lệnh.** Nếu HIS dùng ORM, `JOIN` hay câu có tham số thì nên bỏ `single_record_lookup` và chuyển ràng buộc xuống tầng CSDL: chỉ cho `SVC_HIS_Report` quyền `EXECUTE` trên một stored
-  procedure trả về đúng một hồ sơ, không cấp `SELECT` trên bảng, và thêm `EXECUTE` của procedure đó vào audit. Đã thử trên SQL Server 2022: gọi procedure thì 33205 có hai sự kiện, `EX` ghi nguyên lệnh gọi kèm mã hồ sơ và
+  procedure trả về đúng một hồ sơ, không cấp `SELECT` trên bảng, và thêm `EXECUTE` của procedure đó vào audit. Đã thử trên container SQL Server 2022, không phải lab (`docs/manual_verification/`): gọi procedure thì 33205 có hai sự kiện, `EX` ghi nguyên lệnh gọi kèm mã hồ sơ và
   `SL` ghi câu bên trong với `@Ma`; `SELECT` thẳng vào bảng bị từ chối và vẫn được ghi (`succeeded` = false). Không giữ nguyên luật được: câu `SL` không còn mã hồ sơ nên `single_record_lookup` = false và SC3-V4 báo giả ở
   mọi lượt tra cứu. Phải viết lại phần miễn trừ theo tên procedure đã duyệt. Tên này nằm trong `additional_information` của `SL` (thẻ `tsql_stack`, thuộc tính `object_name`), còn V3 đếm `EX`. Đồ án chưa đổi sang cách này.
 
@@ -227,8 +238,8 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   `SVC_HIS_Report` khi câu lệnh đúng mẫu tra cứu một hồ sơ. Pipeline `clinic-classic-fields` so cả câu với mẫu
   `SELECT <cột> FROM HoSoBenhAn WHERE MaBenhAn = '<một mã>'` rồi ghi `single_record_lookup`. Câu có `>=`, `OR 1=1`, `LIKE`,
   `UNION` hay nhiều lệnh đều không khớp nên vẫn bị báo.
-- **SC3-V4 xét lệnh ghi như thế nào.** Nhánh UPDATE là yêu cầu tuân thủ, chưa được kích hoạt bởi kịch bản hay nhiễu trong lab
-  (mục 10), nên không đóng góp vào số TP/FP thực nghiệm. Nhánh này vẫn được giữ vì Điều 7 khoản 10 Luật 15/2023/QH15 cấm sửa hồ sơ làm sai lệch thông tin; luật chỉ canh DELETE thì bỏ sót đúng hành vi này. Bộ sinh nhiễu chỉ có SELECT, không có INSERT/UPDATE
+- **SC3-V4 xét lệnh ghi như thế nào.** Nhánh UPDATE là yêu cầu tuân thủ. Nó chỉ được thử ở ca biến thể `SC3-VAR-UPDATE` (mục 11), không có trong tập chính nên không đóng góp vào
+  số TP/FP thực nghiệm. `SVC_HIS_Database` có quyền ghi và chỉ bị cấm xóa, nên chiếm được tài khoản này là sửa được bệnh án đã ký mà chưa cần leo quyền. Nhánh này được giữ vì Điều 7 khoản 10 Luật 15/2023/QH15 cấm sửa hồ sơ làm sai lệch thông tin; luật chỉ canh DELETE thì bỏ sót đúng hành vi này. Bộ sinh nhiễu chỉ có SELECT, không có INSERT/UPDATE
   của nghiệp vụ khám bệnh, nên Precision của SC3-V4 không phản ánh lưu lượng cập nhật hồ sơ nháp và có thể cao hơn thực tế. Nếu phần mềm HIS lưu chung hồ sơ nháp chưa ký và
   hồ sơ đã ký trong cùng một bảng, Event 33205 không thể phân biệt trạng thái từng dòng — khi đó việc chặn sửa hồ sơ đã ký phải giải
   quyết ở tầng CSDL: chặn bằng tách bảng nháp/chính thức hoặc `TRIGGER` chặn sửa khi `DaKySoTT13 = 1`;
@@ -238,16 +249,17 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
 - **Sửa hoặc tắt audit:** luật bắt mọi `AL`/`DR` trên server audit và audit specification.
   - Khi audit đang bật, SQL Server từ chối đổi đích ghi log (`TO FILE`), `ON_FAILURE`, bộ lọc `WHERE` hay tên audit (Msg 33071) và từ
     chối sửa audit specification (Msg 33229). Muốn sửa phải chạy `STATE = OFF` trước, và lệnh đó sinh 33205 `action_id = AL` nên SC3-V4
-    bắt được. Lệnh bị từ chối cũng được ghi 33205. Đã thử trên SQL Server 2022. Nguồn: Microsoft Learn, *ALTER SERVER AUDIT
+    bắt được. Lệnh bị từ chối cũng được ghi, với `succeeded` = true. Đã thử trên container SQL Server 2022, không phải lab (`docs/manual_verification/`). Nguồn: Microsoft Learn, *ALTER SERVER AUDIT
     (Transact-SQL)*, mục Remarks.
   - Neo theo `action_id` để không khớp nhầm chữ nằm trong literal hay comment của câu SQL, và để cùng cách làm với nhóm `SL`/`UP`/`DL`.
   - **Lập luận trên chỉ đúng khi pipeline không để câu SQL ghi đè trường của audit.** `param1` là các dòng `khóa:giá trị`, và `statement` ghi nguyên văn cả xuống dòng, nên câu lệnh có thể
     chèn dòng giả như `action_id:SL` hoặc `server_principal_name:CLINIC\SVC_HIS_Sync`. `clinic-classic-fields` vì vậy chỉ đọc khóa trước dòng `statement:`, giữ khóa gặp trước, và lấy
-    toàn bộ phần còn lại tới dòng `additional_information:` cuối cùng làm `statement`. Đã thử trên Elasticsearch 8.12.2 với câu DELETE, SELECT chèn dòng giả và câu dài 4000 ký tự.
+    toàn bộ phần còn lại tới dòng `additional_information:` cuối cùng làm `statement`. Đã thử trên container Elasticsearch 8.12.2 với câu DELETE, SELECT chèn dòng giả và câu dài 4000 ký tự (`docs/manual_verification/`).
+    Việc tách `param1` đặt ở ingest pipeline thay vì Winlogbeat vì thử được bằng `_simulate` và sửa mẫu câu không phải đổi cấu hình trên máy nguồn.
     Script lỗi thì sự kiện có `error.classic_fields` và luật không thấy nó, nên RUNBOOK mục 4.1 kiểm số này bằng 0.
   - **So với luật công khai.** SigmaHQ "MSSQL Disable Audit Settings" (`350dfb37-...`) khớp chuỗi `statement:ALTER SERVER AUDIT` hoặc
     `statement:DROP SERVER AUDIT`. 33205 ghi nguyên văn câu lệnh, nên chuỗi này không khớp khi câu có chú thích hay thừa khoảng trắng ở giữa
-    (`ALTER /* x */ SERVER AUDIT`, `ALTER  SERVER   AUDIT`), và không gồm `ALTER/DROP DATABASE AUDIT SPECIFICATION`. Thử trên SQL Server 2022, cả
+    (`ALTER /* x */ SERVER AUDIT`, `ALTER  SERVER   AUDIT`), và không gồm `ALTER/DROP DATABASE AUDIT SPECIFICATION`. Thử trên container SQL Server 2022, cả
     bốn trường hợp vẫn sinh `action_id` `AL` hoặc `DR` với `class_type` `A` hoặc `DA`, tức vẫn khớp điều kiện của SC3-V4. Đổi lại, SC3-V4 cần
     pipeline tách trường từ `param1`. Pha P5 trong lab dùng câu lệnh viết thường quy nên cả hai luật đều bắt được: đây là khác biệt về thiết kế,
     không phải kết quả đo của đồ án.
@@ -261,30 +273,40 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   còn FP ở đây. Vì là ca tự đặt nên nó chỉ minh họa cơ chế, không cộng vào Precision (mục 11).
 
 ## 10. Nhánh luật và điểm mù chưa được kiểm thử
-Các nhánh dưới đây có trong luật nhưng không pha tấn công hay bộ nhiễu nào kích hoạt, nên không có TP/FP thực nghiệm. Kết quả đo không
-cho biết chúng có hoạt động đúng hay không.
+Các nhánh dưới đây có trong luật nhưng không pha nào của tập chính kích hoạt, nên không có TP/FP thực nghiệm. Hai nhánh có ca kiểm riêng ở đợt biến thể (mục 11) được ghi rõ ở cột cuối, các ca này chưa chạy trong lab.
+Với các nhánh còn lại, kết quả đo không cho biết chúng có hoạt động đúng hay không.
 
 | Luật | Nhánh chưa kiểm thử | Ghi chú |
 | --- | --- | --- |
 | SC1-V1 | `SharpHound`, `--CollectionMethods`, `-c All`, `Invoke-BloodHound` | Pha 1A chạy `setspn`; chỉ kích hoạt nếu tự cài SharpHound |
 | SC1-V4 | `4194304` (AS-REP roasting) | Kịch bản AS-REP đã bỏ (`docs/customized_goad_light/discard.md`) |
-| SC2-V4 | `SVC_HIS_Sync`/`SVC_HIS_Report` bị chiếm rồi xin vé tới bốn tài khoản ngoài `SVC_HIS_Database` | Luật có báo theo điều kiện viết ra, chưa có pha tấn công nào thử |
+| SC2-V4 | `SVC_HIS_Sync`/`SVC_HIS_Report` bị chiếm rồi xin vé tới bốn tài khoản ngoài `SVC_HIS_Database` | Có ca kiểm `SC2-VAR-SPN` (`SVC_HIS_Report` tới `SVC_PACS_Imaging`), chưa chạy. Các cặp khác không thử |
 | SC2-V4 | `0x17` tới bốn tài khoản ngoài `SVC_LIS_Lab` | Bốn tài khoản này bật AES nên KDC cấp vé `0x12` |
-| SC3-V4 | `UP` (UPDATE), `DR` trên bảng (DROP TABLE), TRUNCATE (ghi `DL`), `APRL` mức database, `AL`/`DR` trên audit specification và `DR` trên server audit | Mã đã đối chiếu trên SQL Server 2022 (guide §8.5), chưa chạy trong lab |
+| SC3-V4 | `UP` (UPDATE) | Có ca kiểm `SC3-VAR-UPDATE`, chưa chạy. Mã đã đối chiếu trên container SQL Server 2022 (`docs/manual_verification/`) |
+| SC3-V4 | `DR` trên bảng (DROP TABLE), TRUNCATE (ghi `DL`), `APRL` mức database, `AL`/`DR` trên audit specification và `DR` trên server audit | Mã đã đối chiếu trên container SQL Server 2022 (`docs/manual_verification/`), chưa chạy trong lab. Với cấu hình audit của lab, `DROP TABLE` ghi `AL`/`DA` thay cho `DR`/`U`, nên nhánh `audit_change` báo chứ không phải `ddl_drop_hoso` |
 | EP-PS-4104 | `Rubeus`, `Invoke-Kerberoast`, `FromBase64String`, `DirectorySearcher` | Script của lab chỉ dùng `[adsisearcher]`, `servicePrincipalName`, `KerberosRequestorSecurityToken` và `setspn` (chỉ pha 1A). 4104 ghi cả comment nên script tấn công không được nhắc tên công cụ khác |
 
 ### Điểm mù biết trước nhưng không có pha tấn công
-Tập kịch bản có một pha nhắm vào điểm mù của V4 (P4C) nhưng không có pha nào nhắm vào các điểm mù dưới đây. Nếu V3+V4 đạt `8/8` thì chỉ có nghĩa là đủ
+Tập kịch bản có một pha nhắm vào điểm mù của V4 (P4C) nhưng không có pha nào nhắm vào các điểm mù dưới đây; riêng dòng cuối có ca kiểm `SC3-VAR-SYNCREAD` ở đợt biến thể (mục 11). Nếu V3+V4 đạt `8/8` thì chỉ có nghĩa là đủ
 trên tập kịch bản này, không phải phát hiện được mọi tấn công. Bảng dưới đi kèm mọi con số đó.
 
 | Đường đi | Luật bỏ lọt | Lý do |
 | --- | --- | --- |
-| Chiếm `SVC_HIS_Sync` trên WS01 rồi dò LDAP chậm | SC1-V4, SC1-V3 | Đúng danh tính và IP trong whitelist, dưới ngưỡng |
+| Chiếm `SVC_HIS_Sync` trên WS01 rồi dò LDAP chậm | SC1-V4, SC1-V3, EP-PS-4104 | Đúng danh tính và IP trong whitelist, dưới ngưỡng; EP-PS-4104 loại sẵn tài khoản này |
 | Chiếm `SVC_HIS_Sync` hoặc `SVC_HIS_Report` trên WS01 rồi xin vé tới `SVC_HIS_Database` | SC2-V4, SC2-V3 | 4769 giống hệt kết nối hợp lệ, chỉ 1 SPN |
-| Chiếm `SVC_HIS_Report` rồi đọc từng hồ sơ chậm, dưới N câu/phút | SC3-V4, SC3-V3 | Đúng mẫu tra cứu lẻ, dưới ngưỡng |
-| Chiếm `SVC_HIS_Sync` rồi đọc cả bảng bằng một câu | SC3-V4, SC3-V3 | Miễn trừ theo danh tính, chỉ 1 sự kiện 33205 |
+| Chiếm `SVC_HIS_Report` rồi đọc từng hồ sơ chậm, dưới N câu/phút | SC3-V4 (chỉ nhánh `SELECT`), SC3-V3 | Đúng mẫu tra cứu lẻ, dưới ngưỡng |
+| Chiếm `SVC_HIS_Sync` rồi đọc cả bảng bằng một câu | SC3-V4 (chỉ nhánh `SELECT`), SC3-V3 | Miễn trừ theo danh tính, chỉ 1 sự kiện 33205 |
 
-Các đường này suy ra trực tiếp từ điều kiện luật nên biết trước là lọt. Hướng xử lý là giám sát bất thường của chính tài khoản trong whitelist (giờ chạy, khối
+**Chỉ nhánh đọc bị lọt.** Cùng các tài khoản đó mà xóa, sửa bệnh án, đổi role hay tắt audit thì SC3-V4 vẫn báo; xin vé tới bốn tài khoản dịch vụ khác thì SC2-V4 vẫn báo.
+
+**Kẻ tấn công chiếm hai tài khoản này bằng cách nào.**
+- `SVC_HIS_Sync` không giữ SPN (`Import-ClinicADUsers.ps1`) nên không Kerberoast được. Nó chỉ mất khi lộ mật khẩu: tác vụ đồng bộ chạy bằng Scheduled Task trên WS01, Windows cất mật khẩu của task trong LSA Secrets
+  và người có quyền admin cục bộ trên WS01 lấy ra được; hoặc mật khẩu ghi rõ trong script triển khai.
+- `SVC_HIS_Report` có giữ SPN nên Kerberoast được, nhưng vé tới tài khoản này bị SC2-V4 báo.
+
+Bước lấy mật khẩu là lập luận, lab không thử. Các ca biến thể bắt đầu từ lúc kẻ tấn công đã có mật khẩu.
+
+Các đường trong bảng suy ra trực tiếp từ điều kiện luật nên biết trước là lọt. Hướng xử lý là giám sát bất thường của chính tài khoản trong whitelist (giờ chạy, khối
 lượng, máy nguồn), đồ án chưa làm.
 
 ## 11. Trình bày kết quả hai seed và các đợt biến thể
@@ -298,10 +320,17 @@ lượng, máy nguồn), đồ án chưa làm.
 | --- | --- | --- | --- |
 | Cụm báo cáo 40 câu của `SVC_HIS_Report` | Nghiệp vụ hợp lệ không có trong baseline thì ngưỡng N của seed_1 phản ứng ra sao | SC3-V3 báo (FP), SC3-V4 không báo | Guide §8.6a, RUNBOOK mục 6c |
 | Pha 2C, xin đúng một vé AES256 | Kerberoast dưới mọi ngưỡng đếm thì luật nào còn thấy | SC2-V1 và SC2-V3 không báo, SC2-V4 và EP-PS-4104 báo | Guide §8.6a, RUNBOOK mục 6c |
+| `SC2-VAR-SPN`: `SVC_HIS_Report` bị chiếm, từ WS01 xin vé tới `SVC_PACS_Imaging` | Whitelist của SC2-V4 có mù với vé ngoài phạm vi đã khai không | SC2-V4 báo; SC2-V3 không báo (tối đa 2 SPN trong 10 phút, N dự kiến là 3) | Guide §8.6a, RUNBOOK mục 6c |
+| `SC3-VAR-UPDATE`: `SVC_HIS_Database` bị chiếm, chưa leo quyền, sửa bệnh án đã ký | Nhánh UPDATE có hoạt động không | SC3-V4 báo ở nhánh `UP` | Guide §8.6a, RUNBOOK mục 6c |
+| `SC3-VAR-SYNCREAD`: `SVC_HIS_Sync` bị chiếm, đọc cả bảng bằng một câu | Giới hạn của whitelist theo danh tính (giả định nền ở đầu file) | SC3-V4 và SC3-V3 **không báo**, SC3-V2 báo | Guide §8.6a, RUNBOOK mục 6c |
 | Tắt audit trước khi phá hoại | Lệnh tắt audit có tự để lại dấu vết không | SC3-V4 báo | Guide §8.6b, RUNBOOK mục 6b |
 
-Kết quả của ba ca suy ra được từ điều kiện luật, nên giá trị của chúng là kiểm chuỗi thu thập và xử lý từ đầu đến cuối có chạy đúng như thiết kế không. Mỗi ca có điều kiện kiểm được:
+Kết quả của sáu ca suy ra được từ điều kiện luật, nên giá trị của chúng là kiểm chuỗi thu thập và xử lý từ đầu đến cuối có chạy đúng như thiết kế không. Mỗi ca có điều kiện kiểm được:
 cụm báo cáo phải đủ 40 câu trong một cửa sổ 60 giây và cả 40 sự kiện 33205 có `single_record_lookup` = true sau pipeline; 2C phải ra đúng một 4769 mã hóa `0x12` và 4104 phải có tên tài khoản sau bước điền SID;
-lệnh tắt audit phải tự ra một 33205 có `action_id` = `AL`. Lệch ở bước nào thì lỗi nằm ở audit, client SQL, pipeline hay `klist purge` tương ứng, không phải ở lập luận về luật.
+`SC2-VAR-SPN` phải ra đúng một 4769 có `ServiceName` = `SVC_PACS_Imaging`; `SC3-VAR-UPDATE` phải ra cả `SL` và `UP`, vì `UPDATE` có `WHERE` cũng đọc bảng, nên phải nhìn đúng dòng `UP` mới kết luận được về nhánh UPDATE;
+`SC3-VAR-SYNCREAD` phải ra một `SL` có `single_record_lookup` = false, để chắc rằng luật im vì danh tính được miễn trừ chứ không phải vì thiếu log; lệnh tắt audit phải tự ra một 33205 có `action_id` = `AL`. Lệch ở bước nào thì lỗi nằm ở audit, client SQL, pipeline hay `klist purge` tương ứng, không phải ở lập luận về luật.
 
-Hai ca đầu không chạy chung với seed_2, để chênh lệch giữa hai seed chỉ do lần rút ngẫu nhiên.
+`SC3-VAR-UPDATE` và `SC3-VAR-SYNCREAD` gửi từ WS01, để `ground_truth_drift.csv` nằm trên một máy. Vì vậy `SC3-VAR-UPDATE` kéo theo một 4769 của `SVC_HIS_Database` xin vé tới chính nó, tài khoản này không có trong whitelist nên SC2-V4 cũng báo; ghi nhận riêng,
+không tính là kết quả của nhánh UPDATE. Trong lab cả 150 hồ sơ đều đã ký nên `HoSoBenhAn` đóng vai bảng bệnh án đã ký.
+
+Năm ca của §8.6a không chạy chung với seed_2, để chênh lệch giữa hai seed chỉ do lần rút ngẫu nhiên.

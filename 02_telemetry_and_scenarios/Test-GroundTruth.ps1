@@ -70,9 +70,11 @@ for ($i = 0; $i -lt $lines.Count; $i++) {
         if ($time) { $marks += [pscustomobject]@{ Phase = $phase; Kind = $kind; Time = $time } }
     }
 }
+# File của đợt biến thể §8.6a: có mốc DRIFT, 2C hoặc một trong ba ca tài khoản dịch vụ bị chiếm.
+$isDrift = $driftMarks.Count -gt 0 -or @($marks.Phase | Where-Object { $_ -in 'SC2-2C', 'SC2-VAR-SPN', 'SC3-VAR-UPDATE', 'SC3-VAR-SYNCREAD' }).Count -gt 0
 if (-not $Expected) {
     $variantPhases = @($marks.Phase | Where-Object { $_ -like 'SC3-VAR-*' } | Select-Object -Unique)
-    if ($driftMarks.Count -or ($marks.Phase -contains 'SC2-2C')) { $Expected = @('SC2-2C') }   # đợt biến thể: cụm báo cáo + 2C
+    if ($isDrift) { $Expected = 'SC2-2C', 'SC2-VAR-SPN', 'SC3-VAR-UPDATE', 'SC3-VAR-SYNCREAD' }   # đợt biến thể §8.6a
     elseif ($variantPhases.Count) { $Expected = $variantPhases }   # biến thể SC3 "tắt audit trước": SC3-VAR-P2 + SC3-VAR-AUDITOFF
     elseif ($marks.Phase -like 'SC3-*') { $Expected = 'SC3-P2', 'SC3-P3', 'SC3-P4', 'SC3-P4C', 'SC3-P5' }
     else { $Expected = 'SC1-1A', 'SC1-1B', 'SC1-1C', 'SC2-2A', 'SC2-2B', 'SC2-2D' }
@@ -145,7 +147,7 @@ foreach ($pair in @('SC3-P3', 'SC3-P4C'), @('SC3-P4C', 'SC3-P4')) {
 
 # Mốc kết thúc baseline (BASELINE,MARK): V3 (--threshold auto/--sweep) tính ngưỡng chỉ trên sự kiện trước mốc này.
 # File WS01 (có pha SC1/SC2) phải có mốc, và mốc phải nằm trước pha tấn công đầu tiên (soak -> mốc -> tấn công).
-$hasWs01Phase = @($marks.Phase | Where-Object { $_ -like 'SC1-*' -or ($_ -like 'SC2-*' -and $_ -ne 'SC2-2C') }).Count -gt 0
+$hasWs01Phase = @($marks.Phase | Where-Object { $_ -like 'SC1-*' -or ($_ -like 'SC2-*' -and $_ -notin 'SC2-2C', 'SC2-VAR-SPN') }).Count -gt 0
 if ($baselineMarks.Count) {
     $firstStart = if ($spans.Count) { $spans[0].Start } else { $null }
     foreach ($bm in $baselineMarks) {
@@ -160,9 +162,9 @@ if ($baselineMarks.Count) {
 }
 
 # Đợt biến thể (guide §8.6a): đúng một cặp DRIFT, ở file riêng, cụm nằm gọn trong 1 phút (cửa sổ của SC3-V3).
-if ($driftMarks.Count -or ($marks.Phase -contains 'SC2-2C')) {
+if ($isDrift) {
     $ds = @($driftMarks | Where-Object Kind -eq 'START'); $de = @($driftMarks | Where-Object Kind -eq 'END')
-    if ($baselineMarks.Count -or $hasWs01Phase) { $errors += "Cum bao cao hoac 2C nam chung file voi tap chinh. Dot bien the phai ghi vao ground_truth_drift.csv (guide 8.6a)." }
+    if ($baselineMarks.Count -or $hasWs01Phase) { $errors += "Ca cua dot bien the nam chung file voi tap chinh. Dot bien the phai ghi vao ground_truth_drift.csv (guide 8.6a)." }
     if ($ds.Count -ne 1 -or $de.Count -ne 1) { $errors += "DRIFT: $($ds.Count) START va $($de.Count) END (can dung 1 cap)." }
     elseif ($de[0].Time -le $ds[0].Time) { $errors += "DRIFT: END <= START." }
     else {

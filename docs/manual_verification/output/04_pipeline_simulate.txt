@@ -1,0 +1,24 @@
+Elasticsearch 8.12.2
+
+--- 1, 2. clinic-classic-fields
+[tra cuu mot ho so]
+   action_id=SL, object_name=HoSoBenhAn, server_principal_name=CLINIC\SVC_HIS_Report, single_record_lookup=True, do dai statement=69
+[tra cuu them OR 1=1]
+   action_id=SL, object_name=HoSoBenhAn, server_principal_name=CLINIC\SVC_HIS_Report, single_record_lookup=False, do dai statement=76
+[SELECT * ca bang, SVC_HIS_Sync]
+   action_id=SL, object_name=HoSoBenhAn, server_principal_name=CLINIC\SVC_HIS_Sync, single_record_lookup=False, do dai statement=24
+[UPDATE ho so da ky]
+   action_id=UP, object_name=HoSoBenhAn, server_principal_name=CLINIC\SVC_HIS_Database, single_record_lookup=False, do dai statement=61
+[DELETE chen dong gia truong audit]
+   action_id=DL, object_name=HoSoBenhAn, server_principal_name=CLINIC\SVC_HIS_Database, single_record_lookup=False, do dai statement=126
+[DELETE chen statement gia]
+   action_id=DL, object_name=HoSoBenhAn, server_principal_name=CLINIC\SVC_HIS_Database, single_record_lookup=False, do dai statement=145
+[SELECT ca bang, chen statement gia]
+   action_id=SL, object_name=HoSoBenhAn, server_principal_name=CLINIC\SVC_HIS_Report, single_record_lookup=False, do dai statement=107
+[SELECT dai 4000 ky tu]
+   action_id=SL, object_name=HoSoBenhAn, server_principal_name=CLINIC\SVC_HIS_Report, single_record_lookup=False, do dai statement=4000
+
+--- 3. Mau CCCD va GUID toan so 0
+mau don gian \b0\d{11}\b : Logon GUID: {00000000-0000-0000-0000-<CCCD_REDACTED>} CCCD <CCCD_REDACTED>
+mau trong pipeline       : Logon GUID: {00000000-0000-0000-0000-000000000000} CCCD <CCCD_REDACTED>
+4624 qua pipeline        : Logon GUID: {00000000-0000-0000-0000-000000000000} CCCD 001204100001

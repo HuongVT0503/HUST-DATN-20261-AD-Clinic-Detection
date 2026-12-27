@@ -35,7 +35,7 @@ Các phòng khám này có vấn đề bảo mật sau:
 
 **Cách làm**
 - Kiểm thử tất định (Deterministic Log Replay) trên tập nhật ký tĩnh `.evtx`.
-- Báo cáo riêng phần cải thiện nhờ cách viết luật và phần cải thiện nhờ bật thêm log SQL.
+- Báo cáo riêng phần tăng nhờ cách viết luật và phần tăng nhờ bật thêm log SQL.
 - So sánh 4 mô hình luật, mỗi mô hình đo riêng: **V1** (mặc định), **V2** (nới lỏng), **V3** (ngưỡng tần suất), **V4** (ngữ cảnh).
 - Dò quét AD có hai luật với hai vai trò khác nhau: **EP-PS-4104** (log PowerShell trên máy trạm) là luật giám sát hằng ngày; **SC1-V4** (log LDAP 1644) dùng để so sánh bốn mô hình trên cùng nguồn log và cho các đợt săn tìm ngắn hạn, không bật thường trực. EP-PS-4104 được báo cáo riêng, không gộp vào V4.
 - Giám sát cả Active Directory và SQL Server. Mỗi tầng có luật riêng, việc đối chiếu hai tầng làm thủ công theo Playbook.
@@ -43,6 +43,7 @@ Các phòng khám này có vấn đề bảo mật sau:
 - Mục tiêu vận hành: nhân sự IT phòng khám rà soát hết cảnh báo trong khoảng 30 phút đầu giờ.
 
 **Giới hạn**
+- **Giả định nền: các tài khoản dịch vụ HIS chưa bị chiếm.** V4 miễn trừ theo danh tính `SVC_HIS_Sync` và `SVC_HIS_Report` trong phạm vi đã khai, nên kẻ chiếm được chính tài khoản đó có thể dò quét và đọc trộm bệnh án mà V4 không báo. Các nhánh xóa, sửa bệnh án, đổi role, tắt audit và `xp_cmdshell` không miễn trừ cho ai nên vẫn báo. Phạm vi từng tài khoản và ca kiểm: `docs/METHODOLOGY.md` phần đầu, mục 10, 11.
 - Đánh giá offline trên log replay. V3 chạy bằng script Python, chưa phải luật trên ELK; không có luật tương quan tự động AD–SQL.
 - Ngưỡng LDAP 1644 = 1 sinh quá nhiều log, chỉ dùng được trong lab hoặc đợt săn tìm ngắn hạn.
 - Các ca hợp lệ khó do tác giả đặt ra và V4 chỉ có cỡ chục cảnh báo, nên kết quả trình bày theo từng cảnh báo kèm nguyên nhân từng FP, không dùng riêng % Precision.
@@ -139,7 +140,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 │   ├── v1_default_ootb/                      # Luật V1: Mặc định (Out-of-the-Box) dựa trên chữ ký tĩnh
 │   ├── v2_widened_evasion/                   # Luật V2: Nới lỏng điều kiện để bắt kỹ thuật lẩn tránh
 │   ├── v3_threshold_sliding_window/          # Luật V3: Tinh chỉnh ngưỡng thời gian (Sliding Window) & tần suất
-│   ├── v4_contextual_clinic_tuned/           # Luật V4: Tối ưu ngữ cảnh y tế & ràng buộc bảo vệ bệnh án
+│   ├── v4_contextual_clinic_tuned/           # Luật V4: Bộ lọc ngữ cảnh phòng khám & ràng buộc bảo vệ bệnh án
 │   ├── endpoint_powershell_4104/             # Lớp endpoint bổ trợ: luật 4104 (PowerShell Script Block) cho recon/kerberoast in-process
 │   ├── _upstream_reference/                  # Bản gốc 4 luật kế thừa (SigmaHQ/Splunk) + NOTICE, phục vụ đối chiếu & attribution
 │   ├── kql_queries/                          # Các saved query KQL đóng gói sẵn (.ndjson) để import vào Kibana
@@ -154,6 +155,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 └── docs/                                     # Tài liệu căn cứ pháp lý (2025-2026), trích dẫn học thuật & Playbook
     ├── legal_compliance_2025_2026/           # Tóm tắt yêu cầu kỹ thuật từ luật BVDLCN 2025, NĐ 356, TT 13/2025/TT-BYT
     ├── academic_references/                  # Cơ sở lý thuyết: Base-Rate Fallacy (Axelsson), GHOSTS/ATLASv2/HIKARI (sinh nhiễu)
+    ├── manual_verification/                  # Phép thử trên container SQL Server 2022, Elasticsearch 8.12.2 (script + output), không phải số đo của lab
     └── customized_goad_light/                # Đối chiếu GOAD-Light gốc: giữ/sửa/bỏ gì (keep.md, discard.md)
 
 ```

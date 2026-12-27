@@ -15,7 +15,7 @@ param(
     [string[]]$Spns = @("MSSQLSvc/SRV02.clinic.local:1433", "MSSQLSvc/srv02.clinic.local:1434"),
     [int]$Cycles = 3,              # so lan health-check trong cung mot cua so V3 (dat co chu dich, xem GapSeconds)
     [int]$GapSeconds = 5,          # cac chu ky nam gon trong 1 cua so 10m cua SC2-V3 (METHODOLOGY muc 5)
-    [int]$Seed = 1                 # seed_1 (hieu chinh) vs seed_2 (danh gia) -> chuoi ngau nhien khac nhau
+    [int]$Seed = 1                 # seed_1 (hieu chinh) vs seed_2 (kiem tra lap lai) -> chuoi ngau nhien khac nhau
 )
 
 $ErrorActionPreference = "SilentlyContinue"

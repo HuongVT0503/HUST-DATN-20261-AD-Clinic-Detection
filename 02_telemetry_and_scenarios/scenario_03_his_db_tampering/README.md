@@ -62,6 +62,17 @@ Nguồn quy trình single-user mode: Microsoft Learn "Connect to SQL Server When
 
 Mỗi pha, ghi lại mốc thời gian bắt đầu/kết thúc (dùng `SELECT SYSUTCDATETIME();` trước và sau — phải là UTC để khớp `.evtx` và bước convert cộng `+00:00`/`Z`; không dùng `SYSDATETIME()` giờ địa phương) để gán nhãn tĩnh cho .evtx.
 
-## 5. Lưu ý
+## 5. Biến thể: lạm dụng tài khoản dịch vụ, không leo quyền
+
+`variant_service_account_abuse.ps1` chạy từ WS01 ở đợt biến thể của seed_2 (guide §8.6a), không thuộc chuỗi P1–P5.
+
+| Ca | Tài khoản bị chiếm | Hành vi | Dự kiến với SC3-V4 |
+| --- | --- | --- | --- |
+| `SC3-VAR-UPDATE` | `SVC_HIS_Database`, chưa là sysadmin | `UPDATE` mọi bệnh án đã ký | Báo (`action_id` `UP`) |
+| `SC3-VAR-SYNCREAD` | `SVC_HIS_Sync` | `SELECT *` cả bảng bằng một câu | Không báo: tài khoản được miễn trừ theo danh tính |
+
+`SVC_HIS_Database` có `db_datawriter` và chỉ bị `DENY DELETE`, nên chiếm được tài khoản này là sửa được bệnh án đã ký mà không cần P2. Cách ghi kết quả: `docs/METHODOLOGY.md` mục 11.
+
+## 6. Lưu ý
 
 Các script giả định SQL là default instance trên cổng 1433 (lý do và cách cài: `docs/customized_goad_light/keep.md`, phần "Ghi chú SQL Server Edition & Audit").

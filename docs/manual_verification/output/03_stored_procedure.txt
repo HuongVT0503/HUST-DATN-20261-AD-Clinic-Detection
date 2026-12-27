@@ -1,0 +1,18 @@
+Changed database context to 'KiemThu3'.
+--- 1. Goi procedure
+MaBenhAn|HoTen
+--------|-----
+BA2026_0001|A
+--- 2. SELECT thang vao bang (du kien Msg 229)
+Msg 229, Level 14, State 5, Server kt-sql, Line 1
+The SELECT permission was denied on the object 'HoSoBenhAn', database 'KiemThu3', schema 'dbo'.
+Changed database context to 'master'.
+--- 3. Su kien audit da ghi
+action_id|succeeded|object_name|statement|additional_information
+---------|---------|-----------|---------|----------------------
+AUSC|1|||<action_info xmlns="http://schemas.microsoft.com/sqlserver/2008/sqlaudit_data"><session><![CDATA[KT3$A]]></session><action>event enabled</action><startup_type>manual</startup_type><object><![CDATA[audit_event]]></object></action_info>
+EX|1|TraCuuMotHoSo|EXEC dbo.TraCuuMotHoSo @Ma = 'BA2026_0001'|
+SL|1|HoSoBenhAn|SELECT MaBenhAn, HoTen FROM dbo.HoSoBenhAn WHERE MaBenhAn = @Ma|<tsql_stack><frame nest_level = '1' database_name = 'KiemThu3' schema_name = 'dbo' object_name = 'TraCuuMotHoSo'/></tsql_stack>
+SL|0|HoSoBenhAn|SELECT * FROM dbo.HoSoBenhAn|
+AUSC|1|||<action_info xmlns="http://schemas.microsoft.com/sqlserver/2008/sqlaudit_data"><session><![CDATA[KT3$A]]></session><action>destroyed</action></action_info>
+AUSC|1|||<action_info xmlns="http://schemas.microsoft.com/sqlserver/2008/sqlaudit_data"><session><![CDATA[KT3$A]]></session><action>event disabled</action><object><![CDATA[audit_event]]></object></action_info>

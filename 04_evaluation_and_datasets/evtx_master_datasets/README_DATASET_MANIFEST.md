@@ -6,7 +6,7 @@
 Mỗi seed một thư mục con: `seed_1/` (9 tệp chính) và `seed_2/` (9 tệp chính cùng tên, cộng 4 tệp biến thể). Ground truth và bảng SID nằm ở `04_evaluation_and_datasets/seed_1/`, `seed_2/`.
 Giá trị seed của bộ sinh nhiễu và pha 1B, 1C: seed_1 = `20225135`, seed_2 = `20260002`.
 
-## 1. Danh mục `.evtx` (9 tệp chính khớp AWS_EC2_3VM_DEPLOYMENT_GUIDE.md §8, cộng 4 tệp của hai đợt biến thể ở cuối bảng)
+## 1. Danh mục `.evtx` (9 tệp chính khớp AWS_EC2_3VM_DEPLOYMENT_GUIDE.md §8, cộng 4 tệp của hai đợt biến thể ở cuối bảng: 3 tệp của §8.6a, 1 tệp của §8.6b)
 
 Xuất thiếu bất kỳ tệp nào dưới đây sẽ làm kịch bản tương ứng bị bỏ lọt tấn công oan (xem bảng Event ID -> log ở guide §11).
 
@@ -22,9 +22,9 @@ Xuất thiếu bất kỳ tệp nào dưới đây sẽ làm kịch bản tươn
 | `ws01_sysmon_setspn.evtx` | WS01 | Sysmon/Operational | 1 | SC1-1A (setspn/SharpHound) |
 | `ws01_powershell_4104.evtx` | WS01 | PowerShell/Operational | 4104 | lớp endpoint bổ trợ SC1/SC2 (EP-PS-4104) |
 | `srv02_application_variant_audit_first.evtx` | SRV02 | Application | 33205, 15457 | biến thể SC3 tắt audit trước (guide §8.6b, chỉ seed_2) |
-| `dc01_security_variant_drift.evtx` | DC01 | Security | 4769 | biến thể 2C (guide §8.6a, chỉ seed_2) |
-| `srv02_application_variant_drift.evtx` | SRV02 | Application | 33205 | biến thể cụm báo cáo 40 câu (guide §8.6a, chỉ seed_2) |
-| `ws01_powershell_4104_variant_drift.evtx` | WS01 | PowerShell/Operational | 4104 | biến thể 2C, lớp EP-PS-4104 (guide §8.6a, chỉ seed_2) |
+| `dc01_security_variant_drift.evtx` | DC01 | Security | 4769 | biến thể 2C, `SC2-VAR-SPN` (guide §8.6a, chỉ seed_2) |
+| `srv02_application_variant_drift.evtx` | SRV02 | Application | 33205 | biến thể cụm báo cáo 40 câu, `SC3-VAR-UPDATE`, `SC3-VAR-SYNCREAD` (guide §8.6a, chỉ seed_2) |
+| `ws01_powershell_4104_variant_drift.evtx` | WS01 | PowerShell/Operational | 4104 | biến thể 2C, `SC2-VAR-SPN`, lớp EP-PS-4104 (guide §8.6a, chỉ seed_2) |
 
 ## 2. Khử nhận dạng
 Tệp `.evtx` phát hành là log gốc, **không** qua bước khử nhận dạng. Điều này chấp nhận được vì toàn bộ bệnh nhân, nhân viên, mật khẩu trong lab là giả lập. `01_clinic_lab_and_noise/log_anonymizer/`
@@ -38,7 +38,7 @@ Thứ duy nhất có thể là thông tin thật: IP công cộng và tên máy 
 | `ground_truth.csv` | WS01 | `timestamp,scenario,phase` (SC1/SC2, START/END) | khoảng tấn công SC1, SC2 |
 | `ground_truth_sql.log` | SRV02 | output sqlcmd chứa `SYSUTCDATETIME()` (P2/P3/P4/P4C/P5) | khoảng tấn công SC3 |
 | `ground_truth_variant.log` | SRV02 | như trên, cho biến thể tắt audit trước | mục 6b của RUNBOOK |
-| `ground_truth_drift.csv` | WS01 | `DRIFT` (cụm báo cáo, hợp lệ) và `SC2-2C`, START/END | mục 6c của RUNBOOK |
+| `ground_truth_drift.csv` | WS01 | `DRIFT` (cụm báo cáo, hợp lệ), `SC2-2C`, `SC2-VAR-SPN`, `SC3-VAR-UPDATE`, `SC3-VAR-SYNCREAD`, START/END | mục 6c của RUNBOOK |
 
 `ground_truth.csv` còn có dòng `BASELINE,MARK` (hết nhiễu nền, dùng tính ngưỡng V3). Kèm theo là `sid_samaccountname_map.csv` (DC01, cột `SID,SamAccountName`), cần cho RUNBOOK mục 4.3; bảng chỉ chứa tài khoản giả lập của lab.
 

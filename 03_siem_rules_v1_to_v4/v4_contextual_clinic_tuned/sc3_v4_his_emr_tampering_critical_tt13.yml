@@ -27,7 +27,7 @@ detection:
     EventID: 33205
     action_id: 'UP'
     object_name: 'HoSoBenhAn'
-  ddl_drop_hoso:              # DROP TABLE
+  ddl_drop_hoso:              # DROP TABLE; bang co ten trong database audit spec thi ghi AL/DA, vao nhanh audit_change
     EventID: 33205
     action_id: 'DR'
     object_name: 'HoSoBenhAn'

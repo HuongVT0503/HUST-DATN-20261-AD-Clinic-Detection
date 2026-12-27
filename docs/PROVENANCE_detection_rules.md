@@ -80,7 +80,9 @@ Nguyên tắc tham khảo (Kerckhoffs): luật nên còn tác dụng khi kẻ t�
 - SC2-V4 (4769, do KDC sinh): `TargetUserName` là tài khoản đã được KDC xác thực khi xin vé, kẻ tấn công không tự khai được. Whitelist "bỏ qua khi người xin vé là `SVC_HIS_Sync@` hoặc `SVC_HIS_Report@` từ WS01 và vé tới `SVC_HIS_Database`" vẫn có tác dụng khi kẻ tấn công biết luật, trừ khi họ chiếm được chính tài khoản này; khi đó vé tới các SPN khác vẫn bị báo. Điều kiện IP chỉ thu hẹp: mật khẩu `SVC_HIS_Sync` bị dùng từ máy khác vẫn bị bắt.
 - SC1-V4 (1644): tài khoản gọi LDAP nằm ở `param17` (pipeline `clinic-classic-fields` đổi thành `SubjectUserName`), do DC ghi theo phiên đã xác thực. Áp cùng nguyên tắc với SC2-V4.
 - SC3-V4: các nhánh thao túng neo theo `action_id`/`class_type` do SQL Audit sinh (guide §8.5). Ngoại lệ của `SVC_HIS_Report` gồm danh tính và mẫu câu lệnh (`single_record_lookup`), nên vẫn phụ thuộc một phần vào nội dung.
-- Giới hạn khi chính tài khoản trong whitelist bị chiếm: `docs/METHODOLOGY.md` mục 10.
+- Hai vai trò của một tài khoản trong 4769, không được lẫn: `ServiceName` là tài khoản **giữ SPN** (đích của vé, tức mục tiêu Kerberoast), `TargetUserName` là tài khoản **xin vé**. Whitelist miễn trừ theo `TargetUserName`. `SVC_HIS_Sync` chỉ xuất hiện ở vai xin vé vì không có SPN.
+- Đường chiếm tài khoản trong whitelist: `SVC_HIS_Sync` không có SPN nên không Kerberoast được, tức whitelist này không mở thêm đường cho chính kiểu tấn công mà SC2 canh. Tài khoản chỉ mất khi lộ mật khẩu, là một mối đe dọa khác: cần quyền admin cục bộ trên WS01 để lấy mật khẩu của Scheduled Task từ LSA Secrets, hoặc mật khẩu ghi rõ trong script. `SVC_HIS_Report` có SPN, nhưng xin vé tới nó thì SC2-V4 báo. Đây là lập luận, lab không thử bước lấy mật khẩu.
+- Đồ án đánh giá V4 dưới giả định các tài khoản dịch vụ HIS chưa bị chiếm. Giới hạn khi chính tài khoản trong whitelist bị chiếm: `docs/METHODOLOGY.md` mục 10.
 
 ## 6. Kiểm tra Event 1644 có lộ danh tính không
 Làm 1 lần sau khi có 1644 thật. Cách kiểm và cách chọn whitelist: Playbook rà soát đầu giờ, Bước 0 (`03_siem_rules_v1_to_v4/tuning_playbook/Clinic_IT_Morning_Review_Playbook.md`). Trong lab chạy ở guide §8.1.

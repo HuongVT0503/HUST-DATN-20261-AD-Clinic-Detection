@@ -1,0 +1,49 @@
+version|edition
+-------|-------
+16.0.4335.5|Express Edition (64-bit)
+Changed database context to 'KiemThu1'.
+Changed database context to 'master'.
+--- 1. Audit dang bat: doi dich ghi, ON_FAILURE, WHERE, ten, DROP (du kien Msg 33071)
+Msg 33071, Level 16, State 1, Server kt-sql, Line 1
+This command requires audit to be disabled. Disable the audit and rerun this command.
+Msg 33071, Level 16, State 1, Server kt-sql, Line 1
+This command requires audit to be disabled. Disable the audit and rerun this command.
+Msg 33071, Level 16, State 1, Server kt-sql, Line 1
+This command requires audit to be disabled. Disable the audit and rerun this command.
+Msg 33071, Level 16, State 1, Server kt-sql, Line 1
+This command requires audit to be disabled. Disable the audit and rerun this command.
+Msg 33071, Level 16, State 1, Server kt-sql, Line 1
+This command requires audit to be disabled. Disable the audit and rerun this command.
+--- 2. Specification dang bat: bo nhom su kien, DROP (du kien Msg 33229)
+Msg 33229, Level 16, State 1, Server kt-sql, Line 1
+Changes to an audit specification must be done while the audit specification is disabled.
+Msg 33071, Level 16, State 3, Server kt-sql, Line 1
+This command requires audit specification to be disabled. Disable the audit specification and rerun this command.
+--- 3. Lenh viet khac chuoi "ALTER SERVER AUDIT", va lenh tren database audit specification
+Changed database context to 'KiemThu1'.
+Changed database context to 'master'.
+--- 4. Su kien audit da ghi
+action_id|class_type|succeeded|object_name|statement
+---------|----------|---------|-----------|---------
+AUSC|A|1||
+CR|DA|1|KT1_Db|CREATE DATABASE AUDIT SPECIFICATION KT1_Db FOR SERVER AUDIT KT1 ADD (SCHEMA_OBJECT_CH
+AL|A|1|KT1|ALTER SERVER AUDIT KT1 TO FILE (FILEPATH = '/tmp/'); 
+AL|A|1|KT1|ALTER SERVER AUDIT KT1 WITH (ON_FAILURE = SHUTDOWN); 
+AL|A|1|KT1|ALTER SERVER AUDIT KT1 WHERE server_principal_name <> 'x'; 
+AL|A|1|KT1|ALTER SERVER AUDIT KT1 MODIFY NAME = KT1_moi; 
+DR|A|1|KT1|DROP SERVER AUDIT KT1; 
+AL|SA|1|KT1_Srv|ALTER SERVER AUDIT SPECIFICATION KT1_Srv DROP (SERVER_ROLE_MEMBER_CHANGE_GROUP); 
+DR|SA|1|KT1_Srv|DROP SERVER AUDIT SPECIFICATION KT1_Srv; 
+AL|A|1|KT1|ALTER /* x */ SERVER AUDIT KT1 WITH (STATE = OFF); 
+AUSC|A|1||
+AUSC|A|1||
+AUSC|A|1||
+AL|A|1|KT1|ALTER  SERVER   AUDIT KT1 WITH (STATE = OFF); 
+AUSC|A|1||
+AUSC|A|1||
+AUSC|A|1||
+AL|DA|1|KT1_Db|ALTER DATABASE AUDIT SPECIFICATION KT1_Db WITH (STATE = OFF); 
+DR|DA|1|KT1_Db|DROP DATABASE AUDIT SPECIFICATION KT1_Db; 
+AL|A|1|KT1|ALTER SERVER AUDIT KT1 WITH (STATE = OFF); 
+AUSC|A|1||
+AUSC|A|1||

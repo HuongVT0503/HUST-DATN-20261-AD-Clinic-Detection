@@ -7,10 +7,12 @@ Doc metrics_summary.csv (dau ra cua calculate_confusion_matrix.py) va ve 2 bieu 
   1) Precision vs phase-level recall (pha ngoai V1) cua cac phien ban luat - scatter, cac mo hinh do rieng
      (khong noi duong). Truc X = phase_recall_ngoai_v1_rate. Bang duoi bieu do tach so pha bat duoc theo ly do V1 bo lot (METHODOLOGY muc 3).
   2) Cot FP theo phien ban, dat canh nhau muc canh bao (FP) va muc su kien (FP_events, chi V1/V2/V4).
+  3) Khi co --by-scenario: hinh phu chi gom 4 pha ne chu ky (1B, 1C, 2B, 2D), precision_signature_evasion.png. Precision tinh rieng tren
+     canh bao SC1 va SC2 de hai truc cung noi ve mot tap (METHODOLOGY muc 2).
   V3 va hang to hop co V3 ve diem vuong, diem rong = 0 canh bao: cach gom canh bao khac V1/V2/V4 (docs/METHODOLOGY.md muc 1).
 
 Vi du:
-  python3 -I plot_precision_recall_tradeoff.py --metrics metrics_summary.csv --outdir ../figures
+  python3 -I plot_precision_recall_tradeoff.py --metrics metrics_summary.csv --by-scenario metrics_by_scenario.csv --outdir ../figures
 
 """
 import argparse
@@ -25,14 +27,66 @@ from matplotlib.lines import Line2D
 plt.rcParams["font.family"] = "DejaVu Sans"  # co san trong matplotlib, du dau tieng Viet
 
 
-def frac(g, x):
+def frac(g, x, col):
     """Nhan truc X dang phan so k/n (mau so khac nhau giua 2 seed); file cu khong co cot nay thi ghi so thap phan."""
-    return str(g["phase_recall_ngoai_v1"].iloc[0]) if "phase_recall_ngoai_v1" in g.columns else f"{x:.2f}"
+    return str(g[col].iloc[0]) if col in g.columns else f"{x:.2f}"
+
+
+def scatter(ax, d, xcol, fraccol):
+    """Ve diem (xcol, y) cua tung phien ban, khong noi duong. Can cot y va empty (empty = 0 canh bao, Precision khong xac dinh)."""
+    for (x, y, empty), g in d.groupby([xcol, "y", "empty"]):
+        has_v3 = g["rule_version"].astype(str).str.contains("V3").any()
+        ax.plot(x, y, "s" if has_v3 else "o", ms=9, mec="#2563eb", mfc="white" if empty else "#2563eb", zorder=3)
+        name = ", ".join(g["rule_version"].astype(str))   # cac phien ban trung toa do -> gop nhan
+        label = f"{name} (0 cảnh báo)" if empty else f"{name} ({frac(g, x, fraccol)}; {y:.4g})"
+        left = x > 0.6   # nua phai: nhan ve ben trai diem; x = 1 dat cao hon, con lai dat thap hon de hai nhan canh nhau khong de len nhau
+        ax.annotate(label, (x, y), textcoords="offset points", ha="right" if left else "left",
+                    xytext=(10, -14) if empty else (-8, 8 if x >= 1 else -16) if left else (10, 8),
+                    color="#111827", zorder=4)
+
+    def mk(marker, face, text):
+        return Line2D([], [], ls="", marker=marker, ms=8, mec="#2563eb", mfc=face, label=text)
+    ax.legend(handles=[mk("o", "#2563eb", "V1, V2, V4 (gom cảnh báo 5 phút)"),
+                       mk("s", "#2563eb", "V3 hoặc tổ hợp có V3 (cửa sổ trượt)"),
+                       mk("o", "white", "Ký hiệu rỗng: 0 cảnh báo, Precision không xác định")],
+              fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=1, frameon=False)
+    ax.set_xlim(-0.05, 1.08); ax.set_ylim(-0.08, 1.12)
+    ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
+    ax.grid(True, alpha=0.3)
+
+
+def plot_signature_evasion(df, by_scenario, outdir):
+    """Hinh phu: truc X = ti le bat 4 pha ne chu ky, truc Y = Precision chi tren canh bao SC1 va SC2."""
+    if "pha_ne_chu_ky" not in df.columns:
+        sys.exit("[!] metrics_summary thieu cot 'pha_ne_chu_ky'. Chay lai calculate_confusion_matrix.py ban moi.")
+    bs = pd.read_csv(by_scenario)
+    for c in ("rule_version", "scenario", "TP", "FP"):
+        if c not in bs.columns:
+            sys.exit(f"[!] {by_scenario} thieu cot '{c}'.")
+    s = bs[bs["scenario"].isin(["SC1", "SC2"])].groupby("rule_version")[["TP", "FP"]].sum()
+    d = df[["rule_version", "pha_ne_chu_ky"]].copy()
+    k = d["pha_ne_chu_ky"].astype(str).str.extract(r"^(\d+)/(\d+)$").astype(float)
+    d["x"] = k[0] / k[1]
+    if d["x"].isna().any():
+        sys.exit("[!] Cot 'pha_ne_chu_ky' khong dung dang k/n.")
+    tp = d["rule_version"].map(s["TP"]).fillna(0)
+    total = tp + d["rule_version"].map(s["FP"]).fillna(0)
+    d["empty"] = total == 0
+    d["y"] = (tp / total.where(total > 0)).fillna(0)
+    fig, ax = plt.subplots(figsize=(7, 5.5))
+    scatter(ax, d, "x", "pha_ne_chu_ky")
+    ax.set_xlabel("Tỉ lệ phát hiện pha né chữ ký của V1 (1B, 1C, 2B, 2D)")
+    ax.set_ylabel("Precision (chỉ cảnh báo của SC1 và SC2)")
+    ax.set_title("Precision và tỉ lệ phát hiện pha né chữ ký của V1")
+    p = os.path.join(outdir, "precision_signature_evasion.png")
+    fig.tight_layout(); fig.savefig(p, dpi=300, bbox_inches="tight"); plt.close(fig)
+    return p
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--metrics", default="metrics_summary.csv")
+    ap.add_argument("--by-scenario", default=None, help="metrics_by_scenario.csv: ve them hinh phu 4 pha ne chu ky")
     ap.add_argument("--outdir", default="../figures")
     args = ap.parse_args()
 
@@ -59,27 +113,10 @@ def main():
     df["y"] = df["precision"].fillna(0)   # 0 canh bao: Precision khong xac dinh -> diem rong o y=0
     fig, ax = plt.subplots(figsize=(7, 5.5))
     df["empty"] = df["precision"].isna()   # tach khoi Precision = 0 (co canh bao nhung khong co TP) khi trung toa do
-    for (x, y, empty), g in df.groupby(["phase_recall_ngoai_v1_rate", "y", "empty"]):
-        has_v3 = g["rule_version"].astype(str).str.contains("V3").any()
-        ax.plot(x, y, "s" if has_v3 else "o", ms=9, mec="#2563eb", mfc="white" if empty else "#2563eb", zorder=3)
-        name = ", ".join(g["rule_version"].astype(str))   # cac phien ban trung toa do -> gop nhan
-        label = f"{name} (0 cảnh báo)" if empty else f"{name} ({frac(g, x)}; {y:.4g})"
-        left = x > 0.6   # nua phai: nhan ve ben trai diem; x = 1 dat cao hon, con lai dat thap hon de hai nhan canh nhau khong de len nhau
-        ax.annotate(label, (x, y), textcoords="offset points", ha="right" if left else "left",
-                    xytext=(10, -14) if empty else (-8, 8 if x >= 1 else -16) if left else (10, 8),
-                    color="#111827", zorder=4)
-    def mk(marker, face, text):
-        return Line2D([], [], ls="", marker=marker, ms=8, mec="#2563eb", mfc=face, label=text)
-    ax.legend(handles=[mk("o", "#2563eb", "V1, V2, V4 (gom cảnh báo 5 phút)"),
-                       mk("s", "#2563eb", "V3 hoặc tổ hợp có V3 (cửa sổ trượt)"),
-                       mk("o", "white", "Ký hiệu rỗng: 0 cảnh báo, Precision không xác định")],
-              fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=1, frameon=False)
+    scatter(ax, df, "phase_recall_ngoai_v1_rate", "phase_recall_ngoai_v1")
     ax.set_xlabel("Tỉ lệ phát hiện pha ngoài phạm vi bắt của V1 (số pha bắt được / tổng số pha)")
     ax.set_ylabel("Precision")
     ax.set_title("Precision và tỉ lệ phát hiện pha ngoài phạm vi bắt của V1")
-    ax.set_xlim(-0.05, 1.08); ax.set_ylim(-0.08, 1.12)
-    ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
-    ax.grid(True, alpha=0.3)
     p1 = os.path.join(args.outdir, "precision_recall_tradeoff.png")
     fig.tight_layout()
     # Mot phan truc X den tu viec bat them SQL Audit, nen bang tach nhom pha di lien voi bieu do.
@@ -119,6 +156,12 @@ def main():
     fig.tight_layout(); fig.savefig(p2, dpi=300); plt.close(fig)
 
     print(f"[+] Da luu:\n    {p1}\n    {p2}")
+
+    # --- Bieu do 3 (tuy chon): chi 4 pha ne chu ky ---
+    if args.by_scenario:
+        if not os.path.exists(args.by_scenario):
+            sys.exit(f"[!] Khong thay {args.by_scenario}. Chay calculate_confusion_matrix.py voi --by-scenario-out truoc.")
+        print(f"    {plot_signature_evasion(df, args.by_scenario, args.outdir)}")
 
 
 if __name__ == "__main__":

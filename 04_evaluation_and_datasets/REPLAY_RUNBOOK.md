@@ -2,7 +2,7 @@
 
 > Pha phân tích offline (sau khi đã có `.evtx` + ground truth từ AWS). Máy 8GB RAM, ELK trên WSL2 Docker.
 > Mọi lệnh gõ tuần tự từ trên xuống. Kết quả mỗi seed ghi vào thư mục riêng (`seed_1/`, `seed_2/`) để không ghi đè nhau.
-> Giá trị seed: seed_1 = `20225135` (hiệu chỉnh ngưỡng), seed_2 = `20260002` (đánh giá).
+> Giá trị seed: seed_1 = `20225135` (hiệu chỉnh ngưỡng), seed_2 = `20260002` (kiểm tra lặp lại, cùng phân phối).
 
 ## 0. Yêu cầu trước
 - Đã có các `.evtx` trong `04_evaluation_and_datasets/evtx_master_datasets/seed_1/` và `seed_2/` (danh sách đầy đủ ở `AWS_EC2_3VM_DEPLOYMENT_GUIDE.md` mục 8). Mỗi seed phải đủ **9 nguồn**: Sysmon (DC01/SRV02/WS01), Security (DC01/SRV02/WS01), Directory Service (DC01, chứa 1644), Application (SRV02, chứa 33205/15457) và **PowerShell/Operational (WS01, chứa 4104)** — thiếu kênh 4104 thì lớp bổ trợ `EP-PS-4104` không có log để chạy.
@@ -35,7 +35,7 @@ copy ..\..\02_telemetry_and_scenarios\telemetry_configs\winlogbeat_evtx_replay.y
 ```
 **Đường dẫn `.evtx`:** hai seed có tên tệp giống nhau nên mỗi seed một thư mục, ở cả `evtx_master_datasets/` lẫn `C:\evtx\`. Đặt biến `$E` một lần cho seed đang nạp (mở cửa sổ mới phải đặt lại):
 ```powershell
-$S = "seed_1"                 # seed đánh giá: "seed_2"
+$S = "seed_1"                 # seed kiểm tra lặp lại: "seed_2"
 $E = "C:\evtx\$S"
 mkdir $E 2>$null
 copy ..\..\04_evaluation_and_datasets\evtx_master_datasets\$S\*.evtx $E\
@@ -127,7 +127,7 @@ Regex CCCD trên `message` chỉ chạy với 33205 và 1644 vì mẫu này kh�
 4104 chỉ ghi SID. Máy phân tích ngoài miền không đổi được SID ra tên, nên `winlog.user.name` trống và bộ lọc tài khoản dịch vụ của `EP-PS-4104` không có tác dụng. Pipeline dưới điền tên từ bảng xuất ở guide §8, chỉ điền chỗ còn trống nên chạy lại không sao:
 ```bash
 cd 04_evaluation_and_datasets/notebooks_and_scripts
-export SEED=../seed_1               # seed đánh giá: ../seed_2
+export SEED=../seed_1               # seed kiểm tra lặp lại: ../seed_2
 python3 -I build_sid_enrich_pipeline.py $SEED/sid_samaccountname_map.csv \
 | curl -s -X PUT "localhost:9200/_ingest/pipeline/clinic-sid-enrich" -H 'Content-Type: application/json' --data-binary @-
 curl -s -X POST "localhost:9200/winlogbeat-clinic-replay-*/_update_by_query?pipeline=clinic-sid-enrich&conflicts=proceed&refresh=true&q=event.code:4104"
@@ -197,7 +197,7 @@ pip install pandas matplotlib
 
 ```bash
 cd 04_evaluation_and_datasets/notebooks_and_scripts
-export SEED=../seed_1               # đổi thành ../seed_2 khi chạy seed đánh giá (xem 6.5)
+export SEED=../seed_1               # đổi thành ../seed_2 khi chạy seed kiểm tra lặp lại (xem 6.5)
 # ground_truth_sql.log (UTF-8/UTF-16, có/không BOM) -> CSV bằng script, không sửa tay:
 python3 -I convert_sqlcmd_gt_log.py $SEED/ground_truth_sql.log $SEED/ground_truth_sql.csv
 GT="$SEED/ground_truth.csv $SEED/ground_truth_sql.csv"
@@ -264,6 +264,8 @@ python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/
   --force-version V3 --scenario SC3 --match-scenario --pad 5s --threshold auto --window 1min \
   --group-col winlog.event_data.server_principal_name --ground-truth $GT --out $SEED/v3_sc3_labeled.csv
 ```
+**Ghi N thật của SC3-V3** (seed_1, script in ở dòng `V3 nguong auto`) vào `README_seed.md`, cạnh số tính trước: mức đọc cao nhất 39 câu/phút ở seed_1 và 40 ở seed_2 (`docs/METHODOLOGY.md` mục 4), tức N không quá 40. N thật thấp hơn là bình thường vì `sqlcmd` mở chậm. N thật lớn hơn 40 thì cụm 40 câu không chạm ngưỡng, phải tìm nguyên nhân trước khi chạy mục 6c.
+
 DC01 bị loại khỏi SC1-V3 ở cả luật, KQL và `--exclude-source-ip` (IP riêng, loopback, `fe80::`, dòng không có IP). Giới hạn của V3: `docs/METHODOLOGY.md` mục 9 và 10.
 
 ### 6.4. Tính chỉ số theo cảnh báo, sự kiện, pha + đồ thị
@@ -275,7 +277,9 @@ python3 -I calculate_confusion_matrix.py --labeled $SEED/*_sc*_labeled.csv \
   --known-fp-accounts SVC_Monitoring \
   --out $SEED/metrics_summary.csv \
   --by-scenario-out $SEED/metrics_by_scenario.csv --by-phase-out $SEED/metrics_by_phase.csv
-python3 -I plot_precision_recall_tradeoff.py --metrics $SEED/metrics_summary.csv --outdir $SEED/figures
+# --by-scenario: vẽ thêm hình phụ chỉ gồm 4 pha né chữ ký, Precision tính riêng trên SC1 và SC2.
+python3 -I plot_precision_recall_tradeoff.py --metrics $SEED/metrics_summary.csv \
+  --by-scenario $SEED/metrics_by_scenario.csv --outdir $SEED/figures
 ```
 `calculate_confusion_matrix.py` xuất 3 file (phải truyền đủ `--out`, `--by-scenario-out`, `--by-phase-out` vào `$SEED/`, nếu không 2 file sau rơi vào thư mục mã nguồn và bị ghi đè giữa các seed): `metrics_summary.csv`, `metrics_by_scenario.csv`, `metrics_by_phase.csv`.
 
@@ -283,14 +287,15 @@ python3 -I plot_precision_recall_tradeoff.py --metrics $SEED/metrics_summary.csv
 - `precision`: mức cảnh báo, số chính. `precision_event`, `TP_events`, `FP_events`: mức sự kiện, chỉ V1/V2/V4.
 - `FP_known`, `precision_excl_known`: bỏ FP của `SVC_Monitoring` (dịch vụ chưa khai báo); luôn báo song song với `precision`. FP của `IT_Admin01` vẫn tính đủ.
 - `DR_T`, `DR_NGOAI_V1`: Detection Rate theo kịch bản. `phase_recall_ngoai_v1_rate`: trục X của biểu đồ, tách tiếp thành `pha_ne_chu_ky`, `pha_thieu_nguon_log`, `pha_ne_whitelist_v4`.
+- Hình: `precision_recall_tradeoff.png` (8 pha), `precision_signature_evasion.png` (4 pha né chữ ký 1B, 1C, 2B, 2D), `false_positive_by_version.png`.
 - Hàng `V3+V4` là ước lượng, `TP_overlap_removed` là số TP trùng đã loại.
 
 `$SEED/metrics_summary.csv` + ảnh trong `$SEED/figures/` là kết quả cuối của seed đó.
 
 ### 6.5. Chạy nhiều seed (tránh ghi đè, giữ seed độc lập)
 - Mỗi seed: một index sạch (hai lệnh xóa ở mục 2), ground truth/CSV để riêng trong `seed_1/`, `seed_2/`, `.evtx` để riêng trong `evtx_master_datasets/seed_1/`, `seed_2/`. Ground truth (`ground_truth.csv`, `ground_truth_sql.log`) của mỗi seed phải nằm trong `$SEED/` (mục 6.2 đã trỏ `$SEED/`). Toàn bộ mục 6 ghi vào `$SEED/` nên **đổi `export SEED=../seed_2` là đủ**, không ghi đè seed_1.
-- **Hai seed chạy cùng bộ pha** nên cùng mẫu số 8 pha ngoài V1, so trực tiếp được. Cụm báo cáo 40 câu và pha 2C chỉ có ở đợt biến thể của seed_2, chấm riêng ở mục 6c.
-- **Ngưỡng V3:** seed_1 dùng `--threshold auto`, ghi lại N in ra. **Seed_2 dùng đúng N đó: thay `--threshold auto` bằng `--threshold <N>`** — không chạy `auto` lại trên tập test (tránh rò rỉ dữ liệu).
+- **Hai seed chạy cùng bộ pha** nên cùng mẫu số 8 pha ngoài V1, so trực tiếp được. Cụm báo cáo 40 câu, pha 2C và ba ca tài khoản dịch vụ bị chiếm chỉ có ở đợt biến thể của seed_2, chấm riêng ở mục 6c.
+- **Ngưỡng V3:** seed_1 dùng `--threshold auto`, ghi lại N in ra. **Seed_2 dùng đúng N đó: thay `--threshold auto` bằng `--threshold <N>`** — không chạy `auto` lại, vì seed_2 dùng để kiểm tra lặp lại, cùng phân phối, với ngưỡng đã chốt.
 - **Không sửa `gte` trong file luật V3 giữa 2 seed** (nếu sửa, `save_rule_version.py --compare` ở seed_2 báo lệch hash và dừng). Giữ `gte` là placeholder; ngưỡng thực thi do `--threshold` quyết định (script không đọc `gte` từ yml). Ghi N đã chốt vào **ghi chú seed của bạn** (ví dụ `seed_1/README_seed.md`) — **không ghi tay vào `RULE_VERSION.txt`** (file checksum do `save_rule_version.py` tự sinh/đọc; gõ nhầm dấu cách có thể hỏng parser `--compare`).
 
 Các thông báo lỗi thường gặp của `label_alerts_from_ground_truth.py`:
@@ -333,8 +338,8 @@ python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/
 curl -s -X DELETE "localhost:9200/_data_stream/winlogbeat-clinic-replay-variant-*"
 ```
 
-## 6c. Biến thể cụm báo cáo 40 câu và pha 2C (đánh giá riêng, chỉ seed_2)
-Mục đích: kiểm hai cơ chế của ngưỡng mà không trộn vào số chính. Mỗi ô kết quả chỉ ghi "báo" hoặc "không báo", dùng đúng N đã chốt ở seed_1 (`docs/METHODOLOGY.md` mục 11). Làm sau khi đã xuất đủ CSV ở mục 5 và đếm ở 4.4, và sau khi đã xóa index của 6b.
+## 6c. Biến thể cụm báo cáo 40 câu, pha 2C và ba ca tài khoản dịch vụ bị chiếm (đánh giá riêng, chỉ seed_2)
+Mục đích: kiểm từng cơ chế của ngưỡng và whitelist mà không trộn vào số chính. Mỗi ô kết quả chỉ ghi "báo" hoặc "không báo", dùng đúng N đã chốt ở seed_1 (`docs/METHODOLOGY.md` mục 11). Làm sau khi đã xuất đủ CSV ở mục 5 và đếm ở 4.4, và sau khi đã xóa index của 6b.
 
 1. Copy `ground_truth_drift.csv` vào `../seed_2/`. Nạp 3 tệp vào index riêng (PowerShell, cùng thư mục với mục 2; nạp lại thì xóa `evtx-registry-drift.yml` trước):
 ```powershell
@@ -352,7 +357,7 @@ curl -s -X POST "$D/_update_by_query?pipeline=clinic-sid-enrich&conflicts=procee
 curl -s "$D/_count?q=_exists_:error.classic_fields"; echo                                                     # = 0
 curl -s "$D/_count?q=winlog.event_data.single_record_lookup:true"; echo                                      # = 40
 ```
-3. Kibana: tạo data view `winlogbeat-clinic-replay-drift-*`, chạy 6 saved query trong bảng dưới trên data view đó. Với V3, xuất CSV (`alerts_drift_v3_sc3.csv`, `alerts_drift_v3_sc2.csv`, cột như mục 5) rồi áp N của seed_1:
+3. Kibana: tạo data view `winlogbeat-clinic-replay-drift-*`, chạy 7 saved query trong bảng dưới trên data view đó. Với V3, xuất CSV (`alerts_drift_v3_sc3.csv`, `alerts_drift_v3_sc2.csv`, cột như mục 5) rồi áp N của seed_1:
 ```bash
 cd 04_evaluation_and_datasets/notebooks_and_scripts
 export SEED=../seed_2
@@ -375,6 +380,14 @@ python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/
 | | `SC2_V3` | Script in số cảnh báo của `BS_BacSi001` | Không báo |
 | | `SC2_V4` | Số hit của `BS_BacSi001` | Báo |
 | | `EP_PS_ScriptBlock_Recon_Kerberoast_4104` | Số hit của `BS_BacSi001` trong cửa sổ `SC2-2C` | Báo |
+| `SC2-VAR-SPN` (tấn công) | `SC2_V4` | Hit có `TargetUserName: SVC_HIS_Report@*` và `ServiceName: "SVC_PACS_Imaging"` | Báo |
+| | `SC2_V3` | Script in số cảnh báo của `SVC_HIS_Report` | Không báo |
+| `SC3-VAR-UPDATE` (tấn công) | `SC3_V4` | Hit có `action_id: "UP"`. Câu này còn sinh một `SL` cũng bị báo, không dùng `SL` để kết luận | Báo |
+| `SC3-VAR-SYNCREAD` (tấn công) | `SC3_V2` | Hit của `SVC_HIS_Sync` có `statement: SELECT*` (chứng minh log có sự kiện) | Báo |
+| | `SC3_V4` | Hit của `SVC_HIS_Sync` | **Không báo** (điểm mù) |
+| | `SC3_V3` | Script in số cảnh báo của `SVC_HIS_Sync` | Không báo |
+
+Ngoài bảng: `SC2_V4` còn báo vé của `SVC_HIS_Database` tới chính nó (sinh khi ca UPDATE nối SQL từ WS01), và `EP_PS_ScriptBlock_Recon_Kerberoast_4104` báo script của `SC2-VAR-SPN`. Ghi nhận, không tính vào kết quả của ca nào ở trên.
 
 5. Xóa index:
 ```bash
