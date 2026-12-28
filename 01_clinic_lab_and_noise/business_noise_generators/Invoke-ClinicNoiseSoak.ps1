@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
     Invoke-ClinicNoiseSoak.ps1  (driver capture nhiễu)
-    Chạy 1 đợt soak nhiễu tất định, nén các ca sáng/chiều/đêm và 2 tuần vào 1 lần capture (~30-45 phút).
+    Chạy 1 đợt soak nhiễu tất định, nén các ca sáng/chiều/đêm và 2 tuần vào 1 lần capture (khoảng 20 phút).
     Tự nhận máy:
       - WS01 (máy trạm, cài HIS client): giao ca + đồng bộ HIS dưới SVC_HIS_Sync + IT admin.
       - SRV02 (máy chủ CSDL): backup đêm.

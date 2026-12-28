@@ -192,7 +192,7 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   lab không ghi giá trị lâm sàng vào câu lệnh.
 
 ## 8. Threats to Validity
-- **Nén thời gian:** 6 ca và 300 chu kỳ HIS dồn vào khoảng 30–45 phút nên mật độ nền 1644/4769/33205 cao hơn thật nhiều lần, còn tấn
+- **Nén thời gian:** 6 ca và 300 chu kỳ HIS dồn vào khoảng 20 phút nên mật độ nền 1644/4769/33205 cao hơn thật nhiều lần, còn tấn
   công chạy tốc độ thật. Ngưỡng N lấy từ tập này chỉ dùng được trong lab.
 - **`klist purge` mỗi chu kỳ:** buộc có 4769 mới để đo nền SC2, nhưng làm tăng FP của SC2-V2, nên mức giảm FP của V4 so với V2
   trông tốt hơn thật. HIS thật dùng lại vé trong cache.

@@ -68,7 +68,7 @@ curl -s "localhost:9200/winlogbeat-clinic-replay-*/_mapping/field/source.ip,winl
 ```
 Nạp lại từ đầu: xóa dữ liệu cũ và `evtx-registry.yml` (registry nhớ vị trí đã đọc). Template của Winlogbeat 8 tạo data stream nên xóa bằng `_data_stream`; dữ liệu nạp từ trước khi có template này là index thường nên chạy cả hai lệnh (ES 8 không cho xóa index bằng `*`, phải xóa theo tên):
 ```bash
-curl -s -X DELETE "localhost:9200/_data_stream/winlogbeat-clinic-replay-*"
+curl -s -X DELETE "localhost:9200/_data_stream/winlogbeat-clinic-replay*"
 for i in $(curl -s "localhost:9200/_cat/indices/winlogbeat-clinic-replay-*?h=index"); do curl -s -X DELETE "localhost:9200/$i"; done
 ```
 Nếu ES ngắt giữa chừng (Winlogbeat báo `retry`), event gửi lại có thể trùng → nạp lại từ đầu, kiểm trùng ở mục 3.

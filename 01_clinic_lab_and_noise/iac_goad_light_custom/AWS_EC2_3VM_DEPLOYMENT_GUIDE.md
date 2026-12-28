@@ -181,7 +181,7 @@ Báo `Cannot generate SSPI context` -> xem §4.1(g). Ra `NTLM` -> SPN chưa có 
 
 ---
 
-## 6. Sinh nhiễu (chạy trước khi tấn công; ~30–60 phút)
+## 6. Sinh nhiễu (chạy trước khi tấn công; khoảng 20 phút trên t3.medium)
 
 > **Trước đợt soak đầu tiên (seed_1) phải xóa log dựng lab.** Các bước §3–§5 (tạo 205 user, join domain, cài SQL/Sysmon, bật audit) sinh rất nhiều sự kiện (4720 tạo user, 4624/4672 đăng nhập cài đặt, 4769 lúc join…) đọng trong Security/Sysmon/Directory Service/Application. Nếu không xóa, chúng lọt vào cửa sổ baseline của seed_1 và làm sai ngưỡng `auto` của V3 cùng số FP nền. Chạy trên đúng máy có kênh đó, bằng `CLINIC\Administrator`, ngay trước khi chạy `Invoke-ClinicNoiseSoak.ps1`:
 > ```powershell
@@ -372,12 +372,19 @@ New-Item C:\evtx -ItemType Directory -Force | Out-Null
 wevtutil epl Application                           "C:\evtx\srv02_application_33205_15457.evtx"
 wevtutil epl Security                              "C:\evtx\srv02_security_5140_5145.evtx"
 wevtutil epl Microsoft-Windows-Sysmon/Operational  "C:\evtx\srv02_sysmon_sqlservr.evtx"
-# WS01
+```
+WS01: chạy riêng khối 1, xong mới dán khối 2. 4104 ghi lại cả lệnh gõ tay, nên nếu tên tệp `ws01_sysmon_setspn.evtx` vào log trước khi xuất kênh PowerShell thì luật EP-PS-4104 báo nhầm (FP).
+```powershell
+# WS01, khối 1
 New-Item C:\evtx -ItemType Directory -Force | Out-Null
+wevtutil epl Microsoft-Windows-PowerShell/Operational "C:\evtx\ws01_powershell_4104.evtx"   # lớp 4104 (EP-PS) bổ trợ SC1/SC2
+```
+```powershell
+# WS01, khối 2
 wevtutil epl Security                              "C:\evtx\ws01_security.evtx"
 wevtutil epl Microsoft-Windows-Sysmon/Operational  "C:\evtx\ws01_sysmon_setspn.evtx"
-wevtutil epl Microsoft-Windows-PowerShell/Operational "C:\evtx\ws01_powershell_4104.evtx"   # lớp 4104 (EP-PS) bổ trợ SC1/SC2
-
+```
+```powershell
 # DC01: bảng SID -> tên tài khoản, cần cho Event 4104 (REPLAY_RUNBOOK mục 4.3). Phải xuất trước khi Terminate DC01.
 Get-ADUser -Filter * -Properties objectSid |
   Select-Object @{N='SID';E={$_.SID.Value}}, SamAccountName |

@@ -14,7 +14,7 @@ winlogbeat.registry_file: evtx-registry.yml
 
 setup.ilm.enabled: false
 setup.template.name: "winlogbeat-clinic-replay"
-setup.template.pattern: "winlogbeat-clinic-replay-*"
+setup.template.pattern: "winlogbeat-clinic-replay*"
 setup.template.settings:
   index.number_of_shards: 1
 # Them 2 truong chu thuong kieu wildcard (khong bi ignore_above cat) vao chinh template cua Winlogbeat. Khong tao index
