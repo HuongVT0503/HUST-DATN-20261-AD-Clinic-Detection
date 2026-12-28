@@ -1,0 +1,12 @@
+== alerts_v4_sc1_labeled.csv 6 FP
+   | 2026-12-28 15:18:19.528+00:00 | 172.31.10.30 | IT_Admin01 | ( &  (objectCategory=CN=Person,CN=Schema,CN=Configuration,DC=clinic,DC=local)  (servicePrincipalName=*) ) | n=6
+   | 2026-12-28 15:02:41.821+00:00 | ANONYMOUS LOGON | UNAVAILABLE | (servicePrincipalName=host/SRV02.clinic.local) | n=15
+   | 2026-12-28 15:07:45.475+00:00 | ANONYMOUS LOGON | UNAVAILABLE | (servicePrincipalName=host/SRV02.clinic.local) | n=1
+   | 2026-12-28 15:17:38.422+00:00 | ANONYMOUS LOGON | UNAVAILABLE | (servicePrincipalName=host/SRV02.clinic.local) | n=2
+   | 2026-12-28 15:34:28.813+00:00 | ANONYMOUS LOGON | UNAVAILABLE | (servicePrincipalName=host/DC01.clinic.local) | n=1
+   | 2026-12-28 16:15:08.697+00:00 | UNAVAILABLE | ( |  (servicePrincipalName=MSSQLSvc/SRV02.clinic.local:1433)  (servicePrincipalName=MSSQLSvc/SRV02.clinic.loca | n=2
+== alerts_v4_sc2_labeled.csv 1 FP
+   | 2026-12-28 15:18:53.765+00:00 | 172.31.10.30 | SVC_Monitoring@CLINIC.LOCAL | SVC_HIS_Database | n=5
+== alerts_v4_sc3_labeled.csv 0 FP
+== ep_ps_4104_labeled.csv 1 FP
+   | 2026-12-28 15:18:19.471+00:00 | IT_Admin01 | n=1

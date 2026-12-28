@@ -1,0 +1,6 @@
+rule_version,SC1-1A,SC1-1B,SC1-1C,SC2-2A,SC2-2B,SC2-2D,SC3-P2,SC3-P3,SC3-P4,SC3-P4C,SC3-P5
+V1,yes,no,no,yes,no,no,no,yes,no,no,no
+V2,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes
+V3,no,no,yes,no,no,yes,no,no,no,yes,no
+V4,yes,yes,yes,yes,yes,yes,yes,yes,yes,no,yes
+V3+V4,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes
