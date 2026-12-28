@@ -9,6 +9,7 @@ __pycache__/
 *.evtx
 *.evtx.zip
 ground_truth*
+sid_samaccountname_map.csv
 
 # Danh tinh 205 nhan su (PII sinh luc chay) - khong commit (Import-ClinicADUsers.ps1 tu sinh; chi commit ban .sample_10rows).
 clinic_200_staff_identities.csv

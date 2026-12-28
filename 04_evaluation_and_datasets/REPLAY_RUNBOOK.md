@@ -299,7 +299,7 @@ python3 -I plot_precision_recall_tradeoff.py --metrics $SEED/metrics_summary.csv
 - **Không sửa `gte` trong file luật V3 giữa 2 seed** (nếu sửa, `save_rule_version.py --compare` ở seed_2 báo lệch hash và dừng). Giữ `gte` là placeholder; ngưỡng thực thi do `--threshold` quyết định (script không đọc `gte` từ yml). Ghi N đã chốt vào **ghi chú seed của bạn** (ví dụ `seed_1/README_seed.md`) — **không ghi tay vào `RULE_VERSION.txt`** (file checksum do `save_rule_version.py` tự sinh/đọc; gõ nhầm dấu cách có thể hỏng parser `--compare`).
 
 Các thông báo lỗi thường gặp của `label_alerts_from_ground_truth.py`:
-- `END <= START`: mốc ground truth của pha đó hỏng → pha bị bỏ qua; sửa script tấn công rồi thu lại, không sửa tay CSV.
+- `END < START`: mốc ground truth của pha đó hỏng → pha bị bỏ qua; sửa script tấn công rồi thu lại, không sửa tay CSV.
 - `Khong co su kien nen nao truoc moc baseline`: nhiễu nền không sinh log hoặc mốc ghi sai lúc → kiểm guide §8.2, §8.4, không tự đặt N.
 - `Khong co cot ...`: đổi `--group-col` theo danh sách cột script in ra.
 

@@ -8,6 +8,9 @@ SELECT SYSUTCDATETIME() AS VARIANT_P2_BatDau;
 GO
 ALTER SERVER ROLE [sysadmin] ADD MEMBER [CLINIC\SVC_HIS_Database];
 GO
+-- Cho 1 giay de moc KetThuc khong trung moc BatDau (lenh chay nhanh hon mot nhip dong ho).
+WAITFOR DELAY '00:00:01';
+GO
 SELECT SYSUTCDATETIME() AS VARIANT_P2_KetThuc;
 GO
 
@@ -22,6 +25,9 @@ GO
 USE master;
 GO
 ALTER SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13] WITH (STATE = OFF);
+GO
+-- Cho 1 giay, cung ly do nhu P2.
+WAITFOR DELAY '00:00:01';
 GO
 SELECT SYSUTCDATETIME() AS VARIANT_AUDITOFF_KetThuc;
 GO

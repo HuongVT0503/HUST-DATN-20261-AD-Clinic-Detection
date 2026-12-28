@@ -332,7 +332,7 @@ cd ...\02_telemetry_and_scenarios
 .\Test-GroundTruth.ps1 -Path C:\ground_truth.csv        # WS01
 .\Test-GroundTruth.ps1 -Path C:\ground_truth_sql.log    # SRV02
 ```
-Ra `[LOI]` (thiếu pha, END <= START, 2 pha cách nhau < 1 giây, 2B/2D cách pha SC2 trước < 600 giây, 1C cách 1B < 60 giây, thiếu mốc `BASELINE,MARK`) thì chưa Stop máy: làm §7.4 rồi thu lại. `[CANH BAO]` thì xem lại, không bắt buộc thu lại (pha P5 thường chỉ dài vài ms).
+Ra `[LOI]` (thiếu pha, END < START, 2 pha cách nhau < 1 giây, 2B/2D cách pha SC2 trước < 600 giây, 1C cách 1B < 60 giây, thiếu mốc `BASELINE,MARK`) thì chưa Stop máy: làm §7.4 rồi thu lại. `[CANH BAO]` thì xem lại, không bắt buộc thu lại (ví dụ pha 2A, 2B chỉ dài vài chục ms).
 
 ### 7.4 Đưa lab về trạng thái sạch trước khi chạy lại
 Sau một lần tấn công, bệnh án đã bị xóa, audit đã tắt, `SVC_HIS_Database` vẫn là sysadmin. Phải trả lại trước mỗi lần thu mới. **Copy `C:\evtx` và ground truth cũ ra khỏi máy trước, vì các lệnh dưới xóa log.**

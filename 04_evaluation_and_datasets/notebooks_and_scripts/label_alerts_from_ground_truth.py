@@ -91,8 +91,8 @@ def build_intervals(gt_files, pad="0s"):
             if en is None:
                 print(f"[i] {scen}: START khong co END tuong ung (bo qua khoang {st}).")
                 continue
-            if en <= st:
-                print(f"[!] {scen}: END <= START ({st}) -> moc ground truth loi, bo qua pha nay. Kiem tra lai script tan cong.")
+            if en < st:   # en == st la pha ngan hon mot nhip dong ho, van hop le; --pad noi khoang ra
+                print(f"[!] {scen}: END < START ({st}) -> moc ground truth loi, bo qua pha nay. Kiem tra lai script tan cong.")
                 continue
             intervals.append((scen, st - pd.Timedelta(pad), en + pd.Timedelta(pad)))
     if not intervals:

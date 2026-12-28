@@ -15,6 +15,9 @@ GO
 DELETE FROM HIS_ClinicDB.dbo.HoSoBenhAn
 WHERE DaKySoTT13 = 1;
 GO
+-- Cho 1 giay de moc KetThuc khong trung moc BatDau neu may chay qua nhanh.
+WAITFOR DELAY '00:00:01';
+GO
 
 SELECT SYSUTCDATETIME() AS P4_KetThuc;
 GO

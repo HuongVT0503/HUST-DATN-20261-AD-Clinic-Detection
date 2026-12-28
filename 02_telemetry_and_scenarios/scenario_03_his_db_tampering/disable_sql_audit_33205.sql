@@ -14,6 +14,9 @@ GO
 -- Tat Server Audit (SC3-V4 bat, muc critical)
 ALTER SERVER AUDIT [Audit_BaoVeDuLieuBenhAn_TT13] WITH (STATE = OFF);
 GO
+-- Cho 1 giay de moc KetThuc khong trung moc BatDau: lenh tat audit chay nhanh hon mot nhip dong ho.
+WAITFOR DELAY '00:00:01';
+GO
 
 SELECT SYSUTCDATETIME() AS P5_KetThuc;
 GO
