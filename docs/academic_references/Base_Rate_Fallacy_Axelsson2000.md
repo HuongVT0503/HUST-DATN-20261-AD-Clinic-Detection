@@ -1,7 +1,7 @@
 # Base-Rate Fallacy và bài toán báo động giả trong phát hiện xâm nhập
 
 > Phần nền lý thuyết cho lập luận "tại sao phải tinh chỉnh luật cho chặt thay vì cứ nới rộng để bắt cho hết".
-> Bảng ở mục 4 mới là khung, số điền sau khi replay và đếm TP/FP/FN.
+> Bảng ở mục 4 là số của seed_1; seed_2 chưa chạy.
 
 ## 1. Nguồn gốc và cách trích dẫn
 
@@ -40,8 +40,8 @@ Theo Bayes, độ chính xác của cảnh báo đẩy lên màn hình SOC chín
 
 Điểm mấu chốt: vì P(không I) rất lớn, chỉ cần FPR nhỉnh lên một chút là FP sẽ áp đảo TP, khiến Precision rất thấp. Đó là lý do nới luật để tăng Recall gần như luôn phải trả giá bằng Precision.
 
-## 4. Khung bảng kết quả (chưa có số, điền sau khi replay)
-Số thật sẽ đếm từ `04_evaluation_and_datasets/seed_1/` và `seed_2/` sau khi replay .evtx qua từng phiên bản luật. Ở đây chỉ dựng sẵn khung và công thức.
+## 4. Bảng kết quả seed_1
+Số lấy từ `04_evaluation_and_datasets/seed_1/metrics_summary.csv`, sau khi replay .evtx qua từng phiên bản luật. seed_2 chưa chạy.
 
 Ký hiệu khớp với cột của `calculate_confusion_matrix.py` (không tự chế số):
 - N: tổng số sự kiện của các kênh có luật đọc (mẫu số base-rate, `docs/METHODOLOGY.md` mục 1).
@@ -53,13 +53,13 @@ Ký hiệu khớp với cột của `calculate_confusion_matrix.py` (không tự
 
 | Phiên bản | TP | FP | FP_events | precision | FP_known | precision_excl_known | DR_T / DR_NGOAI_V1 | phase_recall_ngoai_v1 | Kỳ vọng định tính |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| V1 mặc định | | | | | | | | | Bắt bản thường, bỏ lọt pha ngoài V1 |
-| V2 nới lỏng | | | | | | | | | DR cao, FP cao nhất (nhiều cảnh báo nhất) |
-| V3 ngưỡng   | | | (không có) | | | | | | FP giảm nhờ ngưỡng / cửa sổ trượt |
-| V4 ngữ cảnh | | | | | | | | | FP thấp nhờ whitelist, mẫu số nhỏ |
-| V3+V4       | | | (không có) | | | | | | Ước lượng, xem METHODOLOGY mục 1 |
+| V1 mặc định | 3 | 0 | 0 | 1,0000 | 0 | 1,0000 | 3/3, 0/3 | 0/8 | Bắt bản thường, bỏ lọt pha ngoài V1 |
+| V2 nới lỏng | 12 | 104 | 2906 | 0,1034 | 1 | 0,1043 | 3/3, 3/3 | 8/8 | DR cao, FP cao nhất (nhiều cảnh báo nhất) |
+| V3 ngưỡng   | 3 | 0 | (không có) | 1,0000 | 0 | 1,0000 | 0/3, 3/3 | 3/8 | FP giảm nhờ ngưỡng / cửa sổ trượt |
+| V4 ngữ cảnh | 10 | 7 | 32 | 0,5882 | 1 | 0,6250 | 3/3, 3/3 | 7/8 | FP thấp nhờ whitelist, mẫu số nhỏ |
+| V3+V4       | 11 | 7 | (không có) | 0,6111 | 1 | 0,6471 | 3/3, 3/3 | 8/8 | Ước lượng, xem METHODOLOGY mục 1 |
 
-Giả thuyết cần kiểm chứng bằng số thật: nới luật để tăng Detection Rate (V2) thì Precision tụt mạnh do FP tăng (base-rate); V3, V4 kéo FP xuống để Precision tăng mà Detection Rate giữ gần nguyên.
+Đối chiếu với giả thuyết ban đầu, chỉ trên seed_1: nới luật (V2) bắt đủ 8/8 pha ngoài V1 nhưng Precision tụt còn 0,1034, đúng như bài toán base-rate. V4 giảm FP từ 104 xuống 7 (93,3%) và còn giữ 7/8 pha. V3 không có FP nhưng chỉ bắt 3/8 pha, nên không giữ được Detection Rate theo pha như giả thuyết. FP = 0 của V3 là hệ quả của cách chọn N (`docs/METHODOLOGY.md` mục 4).
 
 ## 5. Đọc thêm
 

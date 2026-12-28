@@ -47,6 +47,7 @@ Lớp này chỉ thấy PowerShell trên máy đã bật Script Block Logging; c
 **Trong đợt săn tìm (SC1-V4):** luật này cần 1644 ghi đủ, tức phải hạ ngưỡng LDAP trên DC, nên không chạy thường trực được (mục 3). Bật theo cửa sổ ngắn 15–30 phút trong giờ làm việc, lúc kẻ chiếm tài khoản dễ trà trộn nhất, theo lịch định kỳ hoặc khi Bước 2 hay EP-PS-4104 có nghi vấn. Theo dõi I/O đĩa và dung lượng log của DC trong lúc bật, xong trả ngưỡng về như cũ.
 1. Mở Kibana Saved Query **`SC1_V4_Tuned_LDAP_1644_Clinic`**, giới hạn thời gian đúng đợt săn tìm.
 2. Xem trường `winlog.event_data.SearchFilter` (sau pipeline `clinic-classic-fields`). Nếu xuất hiện bộ lọc tìm kiếm `(servicePrincipalName=*)` hoặc `(adminCount=1)` từ một tài khoản bác sĩ/y tá (`BS_`, `YT_`, `LT_`) -> Nghi tài khoản đó bị chiếm để dò quét mạng nội bộ, đối chiếu 4624 của ca trực rồi khóa tài khoản.
+3. Bộ lọc tra đúng một SPN (ví dụ `servicePrincipalName=host/SRV02...`), không có IP nguồn và tài khoản là `UNAVAILABLE` hoặc tài khoản dịch vụ -> thường là truy vấn nội bộ của DC hoặc của SQL Server lúc khởi động (`docs/METHODOLOGY.md` mục 6). Đối chiếu với giờ khởi động dịch vụ, để xử lý sau các cảnh báo quét `*`.
 
 ---
 

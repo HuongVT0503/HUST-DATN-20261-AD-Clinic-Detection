@@ -1,7 +1,7 @@
 # METHODOLOGY: cơ sở phương pháp luận và giới hạn thiết kế
 
 File này gom các lập luận phương pháp, quy ước đo và giới hạn thiết kế. Code, luật và các tài liệu khác chỉ nói ngắn
-rồi trỏ về đây. Số TP/FP/Precision/Recall để trống cho tới khi replay thật.
+rồi trỏ về đây. Số của seed_1 đã có (`04_evaluation_and_datasets/seed_1/`, tóm tắt ở mục 11); seed_2 và các ca biến thể chưa chạy.
 
 **Phạm vi kết luận.** Đây là kiểm thử cơ chế có kiểm soát: các ca hợp lệ khó (`SVC_Monitoring`, `IT_Admin01`, cụm báo cáo 40 câu ở đợt biến thể, truy
 vấn SPN của `SVC_HIS_Sync`) và các pha tấn công đều do tác giả đặt ra để thử từng cơ chế của luật. Kết quả cho biết luật phản ứng
@@ -120,7 +120,7 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   chuỗi rút của `Invoke-HISXmlSync_QD130_QD4750.ps1` (mã hồ sơ `Next(1,151)`, khoảng nghỉ `Next(800,2500)` ms, 300 chu kỳ), coi mỗi câu chạy xong tức thì, rồi lấy số câu nhiều nhất
   trong một cửa sổ 60 giây. Đây là cận trên theo cấu hình: chạy thật còn tốn thời gian mở `sqlcmd` nên thưa hơn. N dùng để chấm lấy từ log thu được, không lấy từ hai số này.
   Mức cao nhất của hai seed chỉ lệch nhau khoảng một câu, nên nền của seed_2 có thể chạm đúng N của seed_1 và sinh vài FP cho V3. Nếu xảy ra thì đó là kết quả thật, giữ nguyên N.
-  Khi có log, ghi N thật cạnh hai số tính trước 39/40 (RUNBOOK mục 6.3).
+  Đo thật ở seed_1: tối đa 34 câu mỗi phút nên N = 35, thấp hơn cận trên 39 như dự kiến.
 - **Cỡ cụm báo cáo được chọn theo cấu hình đó.** Mức cao nhất của nền seed_1 không quá 39 câu nên N không quá 40; cụm 40 câu luôn chạm ngưỡng, và khoảng nghỉ 150–500 ms giúp cả cụm nằm gọn trong 1 phút, để
   chắc chắn kích hoạt V3 (mục 9). P4C chạy 80 câu nên cũng vượt ngưỡng.
 - **Điểm yếu:** ngưỡng chung cho hai tài khoản có nhịp khác nhau. `SVC_HIS_Report` bình thường đọc thưa hơn nhiều, nên kẻ chiếm
@@ -165,6 +165,13 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   thường của cùng tài khoản.
 - `Invoke-ITAdminActivity_1644_4724.ps1` sinh 1644 nhạy cảm dưới `IT_Admin01`, ngoài whitelist nên V4 báo FP. FP này giữ lại để
   thấy whitelist theo danh tính không tự loại mọi việc quản trị hợp lệ.
+- **Hạn chế: SC1-V4 báo cả khi truy vấn chỉ tra đúng một SPN.** Luật tìm chuỗi `servicePrincipalName` trong bộ lọc, không phân biệt quét (`servicePrincipalName=*`) với tra một giá trị cụ thể.
+  Ở seed_1, 5 trong 6 FP của SC1-V4 thuộc loại này và không được dự kiến trước:
+  - 4 cảnh báo do chính DC01 tra `host/SRV02` hoặc `host/DC01` (client `Internal`, không có IP, tài khoản `UNAVAILABLE`). Các truy vấn này nằm sát sự kiện Kerberos 4768/4769, nên nhiều khả năng DC tự tra SPN
+    khi xử lý đăng nhập. Đây là suy luận từ mốc giờ, chưa kiểm chứng riêng.
+  - 1 cảnh báo do tài khoản chạy SQL Server tra `MSSQLSvc/SRV02` của chính nó khi dịch vụ khởi động lại ở pha P2. 1644 này không có IP nên script tính là FP.
+  - Luật giữ nguyên cho seed_2. Sửa luật theo FP vừa thấy rồi chấm lại trên cùng log thì số đẹp lên nhưng không còn khách quan.
+  - Hướng cải tiến, chưa thử: chỉ báo khi giá trị SPN có ký tự `*`, hoặc loại truy vấn nội bộ của DC. Cách đầu có cái giá là bỏ lọt kẻ tấn công tra từng SPN cụ thể.
 - **`TP_events` của V4 thấp hơn V2 ở SC1.** 1B và 1C dùng 5 bộ lọc LDAP, trong đó `operatingSystem=*Server*` không nằm trong `selection_sensitive`. V2 đếm
   mọi 1644 nên có cả bộ lọc này, V4 thì không. Các bộ lọc chạy xoay vòng nên phần V4 không tính là 1/8 truy vấn ở 1B (8 truy vấn) và 16/80 (1/5)
   ở 1C (80 truy vấn). Đây là phạm vi của luật, không phải rơi log. Tỉ lệ tính theo sự kiện có thể khác, vì một truy vấn có phân trang có thể sinh nhiều 1644. Số pha bắt được không đổi.
@@ -177,7 +184,7 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
 - Lý do neo whitelist vào danh tính: `docs/PROVENANCE_detection_rules.md` mục 5.
 
 ## 6b. SC1: hai mặt của ngưỡng V3
-- 1B (chậm) nằm dưới ngưỡng nên V3 bỏ lọt, V4 bắt. Kết luận này đo khi nhiễu nền đã dừng; phép chồng log ở mục 8 kiểm trường hợp HIS chạy cùng lúc. 1C (`burst_adsi_fast_spn_enum.ps1`, khoảng 80 truy vấn trong dưới 1 phút) nhằm
+- Khi nền im, 1B (chậm) nằm dưới ngưỡng nên V3 bỏ lọt, V4 bắt. Khi HIS chạy cùng lúc thì V3 báo ở phần lớn vị trí chồng log (109/168 ở seed_1, mục 8). 1C (`burst_adsi_fast_spn_enum.ps1`, khoảng 80 truy vấn trong dưới 1 phút) nhằm
   vượt ngưỡng để V3 bắt. Cả hai đều vượt qua V1.
 - 1C cách 1B ít nhất 60 giây để không chung cửa sổ. Guide §7.1 chờ 90 giây, `Test-GroundTruth.ps1` kiểm lại.
 
@@ -198,13 +205,13 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   trông tốt hơn thật. HIS thật dùng lại vé trong cache.
 - **Gán nhãn theo cửa sổ:** `--attack-ip` loại nhiễu từ máy khác, nhưng nhiễu hợp lệ từ chính WS01 rơi vào lúc tấn công vẫn bị tính
   TP. Đây là giới hạn của cách gán nhãn theo thời gian.
-- **Tấn công chạy lúc nhiễu nền đã dừng.** Nhờ vậy nhãn TP/FP không lẫn nhiễu từ WS01, nhưng V3 đếm theo `source.ip` nên kết luận "V3 bỏ lọt 1B" có thể chỉ đúng khi nền im: truy vấn của 1B
+- **Tấn công chạy lúc nhiễu nền đã dừng.** Nhờ vậy nhãn TP/FP không lẫn nhiễu từ WS01, nhưng V3 đếm theo `source.ip` nên kết luận "V3 bỏ lọt 1B" chỉ đúng khi nền im: truy vấn của 1B
   cộng với truy vấn của HIS trên cùng WS01 có thể vượt N. `label_alerts_from_ground_truth.py --overlay SC1-1B` kiểm điều này trên log đã thu: trượt các sự kiện 1B trên
   baseline (bước 5 giây) và đếm số vị trí V3 báo động (RUNBOOK mục 6.3). Kết quả được báo cạnh kết quả của 1B.
   - Nền chạy 300 chu kỳ (khoảng 500 giây chưa kể thời gian truy vấn) để dài hơn 1B (261 giây ở seed_1, 312 giây ở seed_2). Các vị trí cách nhau 5 giây gần như trùng nhau nên tỉ lệ chỉ mô tả
     tập log này, không phải xác suất; dưới 30 vị trí thì script chỉ in số đếm.
-  - **Dự kiến V3 báo ở hầu hết vị trí.** N = max baseline + 1 nên chỉ cần thêm một truy vấn vào cửa sổ dày nhất là chạm ngưỡng. Phát lại chuỗi ngẫu nhiên của hai seed (truy vấn chạy xong tức thì) cho
-    kết quả V3 báo ở mọi vị trí. Số thật lấy từ log. Nếu đúng vậy thì phải viết là "V3 bỏ lọt 1B khi nền im", không viết "V3 bỏ lọt dò quét chậm" cho mọi trường hợp.
+  - **Kết quả seed_1: V3 báo ở 109/168 vị trí (64,9%).** Nền WS01 có lúc đã tới 71 truy vấn mỗi phút, N = 72, nên chỉ cần thêm một truy vấn vào cửa sổ dày nhất là chạm ngưỡng. Tính trước bằng cách phát lại chuỗi
+    ngẫu nhiên thì V3 báo ở mọi vị trí; đo thật thấp hơn. Vì vậy phải viết là "V3 bỏ lọt 1B khi nền im", không viết "V3 bỏ lọt dò quét chậm" cho mọi trường hợp. seed_2 chưa đo.
   - Cảnh báo sinh ra như vậy gộp cả truy vấn của HIS nên người xử lý vẫn phải tách tài khoản mới thấy kẻ dò quét. Phép chồng giả định hai luồng không ảnh hưởng lẫn nhau.
 - **Gom cảnh báo có dùng nhãn (`collapse_to_alerts`):** script gán nhãn trước rồi mới gom theo `(label, matched_scenario, nhóm)`,
   trong khi SIEM thật không có nhãn. Hệ quả: (1) một dòng nhiễu kéo dài qua lúc tấn công có thể bị tách thành 2 FP; (2) hai pha
@@ -315,6 +322,21 @@ lượng, máy nguồn), đồ án chưa làm.
 ## 11. Trình bày kết quả hai seed và các đợt biến thể
 **Tập chính.** seed_1 và seed_2 chạy cùng bộ pha, cùng quy trình, chỉ khác lần rút ngẫu nhiên, nên cùng mẫu số 8 pha ngoài V1 và so trực tiếp được. Mẫu số nhỏ nên kết quả ghi dạng phân số
 `k/8` (cột `phase_recall_ngoai_v1`).
+
+**Kết quả seed_1** (cảnh báo gom 5 phút; `seed_1/metrics_summary.csv`, `metrics_by_phase.csv`). seed_2 chưa chạy nên chưa nói được kết quả có lặp lại không.
+
+| Phiên bản | TP | FP | Precision | Pha ngoài V1 | Pha né chữ ký |
+| --- | --- | --- | --- | --- | --- |
+| V1 | 3 | 0 | 1,0000 | 0/8 | 0/4 |
+| V2 | 12 | 104 | 0,1034 | 8/8 | 4/4 |
+| V3 | 3 | 0 | 1,0000 | 3/8 | 2/4 |
+| V4 | 10 | 7 | 0,5882 | 7/8 | 4/4 |
+| V3+V4 (ước lượng) | 11 | 7 | 0,6111 | 8/8 | 4/4 |
+
+- N đã chốt cho seed_2: SC1 = 72, SC2 = 3, SC3 = 35. FP = 0 của V3 là hệ quả của cách chọn N (mục 4).
+- V4 có 7 FP: 2 cái đặt ra có chủ đích (`IT_Admin01`, `SVC_Monitoring`), 5 cái ngoài dự kiến đều do tra đúng một SPN (mục 6).
+- V4 chỉ có 17 cảnh báo, thêm hoặc bớt một FP là Precision đổi khoảng 3 điểm phần trăm.
+- Gom không dùng nhãn: Precision của V1, V2, V4 là 1,0000, 0,0877, 0,5333. Thứ tự V1 > V4 > V2 không đổi (`collapse_check.csv`).
 
 **Đợt biến thể.** Hai đợt dưới đây chạy sau khi đã xuất log chính của seed_2, ghi ra `.evtx` riêng và nạp vào index riêng. Chúng là ca tự đặt để kiểm một cơ chế, nên chỉ ghi "báo" hoặc
 "không báo", không cộng vào Precision hay tỉ lệ pha.

@@ -42,7 +42,7 @@ Mức phạt cụ thể cho từng hành vi nằm ở Nghị định 330/2026/N�
 | Khử nhận dạng và bảo vệ dữ liệu nhạy cảm khi lưu trữ, truyền đưa, phân tích | Bật SQL Server Audit (Event ID 33205) để bắt SELECT/DELETE trái phép thì trường statement trong .evtx có thể lưu lại CCCD, họ tên, chẩn đoán thật, biến SIEM thành điểm rò rỉ mới | (a) Đường nạp ELK — Ingest Pipeline `emr-anonymize-postingest` redact định danh trực tiếp (CCCD, BHYT, họ tên) và chẩn đoán, phác đồ dạng `Cột = 'giá trị'` ngay trong index (PoC theo lược đồ lab); (b) `anonymize_sensitive_emr_logs.py` — băm một chiều (SHA-256 kèm salt)/che mặt nạ PII/PHI gồm cả trường lâm sàng (CCCD, thẻ BHYT, họ tên; `ChanDoanICD10` và `PhacDoDieuTri` qua `REGEX_CLINICAL` khi câu lệnh ghi dạng `Cột='giá trị'`) cho file log/dataset dạng văn bản trước khi công khai. Không phát hành `ground_truth_sql.log` (lý do: `docs/METHODOLOGY.md` mục 7). Giữ nguyên các trường phục vụ logic phát hiện. Không tuyên bố tuân thủ đầy đủ — là cơ chế minh họa cho dữ liệu giả lập. |
 | Phân quyền giới hạn truy cập và biện pháp bảo mật khi xử lý dữ liệu nhạy cảm (Điều 4 Khoản 2 Nghị định 356/2025) | Tài khoản `SVC_HIS_Database` có quyền đọc ghi toàn bộ bảng bệnh án; kẻ tấn công chiếm nó qua Kerberoasting để vượt phân quyền CSDL | Giám sát cả tầng AD (4769) và tầng SQL (15457, 33205) bằng các luật riêng; người rà soát đối chiếu hai tầng thủ công theo Playbook. Không miễn trừ tài khoản nào với hành vi tắt Audit hoặc xóa bệnh án |
 
-Mức giảm cảnh báo giả chưa có số, chờ kết quả replay.
+Số đo seed_1 trong lab: V2 có 104 FP, V4 còn 7 FP (`docs/METHODOLOGY.md` mục 11). Số này không ước lượng mức giảm ở phòng khám thật.
 
 ## 4. Nguồn tra cứu
 

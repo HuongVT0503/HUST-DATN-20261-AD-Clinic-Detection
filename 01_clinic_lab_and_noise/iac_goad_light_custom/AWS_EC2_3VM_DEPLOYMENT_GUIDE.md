@@ -250,7 +250,7 @@ Chạy §7.1 và §7.2 trong cửa sổ mới (gõ `whoami` phải ra `clinic\bs
 ```powershell
 cd ...\scenario_01_adsi_slow_recon
 .\sharphound_setspn_default.ps1      # 1A (V1 bắt) - Sysmon 1 trên WS01
-.\evasion_adsi_low_and_slow_spn.ps1  # 1B (V1 bỏ lọt; V3 bỏ lọt vì low-and-slow) - 1644 trên DC01. seed_2: thêm -Seed 20260002
+.\evasion_adsi_low_and_slow_spn.ps1  # 1B (V1 bỏ lọt; V3 bỏ lọt khi nền im vì low-and-slow) - 1644 trên DC01. seed_2: thêm -Seed 20260002
 Start-Sleep 90                       # tách 1C khỏi 1B, dài hơn cửa sổ 1 phút của V3
 .\burst_adsi_fast_spn_enum.ps1       # 1C (V1 bỏ lọt; V3 bắt theo tần suất) - cụm 1644 dày < 1 phút trên DC01. seed_2: thêm -Seed 20260002
 ```

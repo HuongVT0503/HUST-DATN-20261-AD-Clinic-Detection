@@ -173,8 +173,8 @@ HUST-DATN-20261-AD-Clinic-Detection/
 | 1. Lab và nhiễu nền | Script dựng 3 máy, 205 định danh, CSDL bệnh án, SQL Audit, bộ sinh nhiễu, script khử nhận dạng | Xong phần code |
 | 2. Kịch bản và telemetry | 3 kịch bản (bảng ký hiệu ở cuối file), cấu hình Sysmon, LDAP 1644, Winlogbeat replay | Xong phần code |
 | 3A. Luật | 12 luật V1–V4, 1 luật endpoint 4104, saved query KQL, Playbook | Xong phần code |
-| Thu log và replay | Chạy lab hai seed (`20225135`, `20260002`), nạp `.evtx` vào ELK | Chưa làm |
-| 3B. Kết quả | Bảng TP/FP, Precision, Detection Rate và biểu đồ | Script xong, chưa có số |
+| Thu log và replay | Chạy lab hai seed (`20225135`, `20260002`), nạp `.evtx` vào ELK | Xong seed_1, chưa làm seed_2 |
+| 3B. Kết quả | Bảng TP/FP, Precision, Detection Rate và biểu đồ | Có số seed_1 (`04_evaluation_and_datasets/seed_1/`, tóm tắt ở `docs/METHODOLOGY.md` mục 11), chưa có seed_2 |
 | Demo | Luồng demo 15 phút trên Kibana | Chưa làm |
 
 `clinic_200_staff_identities.csv` do `Import-ClinicADUsers.ps1` sinh tại chỗ và nằm trong `.gitignore`.
@@ -252,7 +252,7 @@ Bảng đối chiếu các ký hiệu dùng trong repo.
 | **V1 / V2 / V3 / V4** | Luật mặc định (OOTB) / nới lỏng / ngưỡng cửa sổ trượt / ngữ cảnh phòng khám. |
 | **OOTB** | Out-of-the-Box: luật có sẵn, chưa tinh chỉnh. |
 | **EP-PS-4104** | Lớp endpoint bổ trợ, luật trên PowerShell Script Block Logging (Event 4104). |
-| **1A / 1B / 1C** | Dò SPN: `setspn` mặc định / ADSI chậm dưới ngưỡng V3 / ADSI dồn dập khoảng 80 truy vấn. |
+| **1A / 1B / 1C** | Dò SPN: `setspn` mặc định / ADSI chậm, dưới ngưỡng V3 khi nền im / ADSI dồn dập khoảng 80 truy vấn. |
 | **2A / 2B / 2C / 2D** | Kerberoast: RC4 `0x17` tới tài khoản legacy / AES `0x12` / một vé AES (chỉ ở đợt biến thể, chấm riêng) / quét nhiều SPN. |
 | **P2 / P3 / P4C / P4 / P5** | SQL: leo quyền sysadmin / `xp_cmdshell` / đọc lặp từng hồ sơ dưới `SVC_HIS_Report` / đọc và xóa bệnh án / tắt audit. |
 | **pha ngoài V1** | Pha nằm ngoài phạm vi bắt của V1, vì né chữ ký của V1 hoặc vì V1 thiếu log SQL; trong nhóm sau, P4C tách riêng để thử whitelist của V4 (`docs/METHODOLOGY.md` mục 3; cột `phase_recall_ngoai_v1_rate`). |
