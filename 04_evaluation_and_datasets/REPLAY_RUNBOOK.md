@@ -401,14 +401,56 @@ wsl --shutdown
 
 ---
 
-## Phụ lục A. Khử nhận dạng ngay khi nạp (chỉ dùng khi nạp log trực tiếp từ DC/SQL Server thật)
-Dành cho triển khai thật ở phòng khám (Winlogbeat chạy ngay trên DC/SRV02, `message` có sẵn). Không áp dụng cho dataset replay trên máy phân tích — bước ẩn danh của đồ án là mục 4.2. Nếu dùng ở đây: PUT `clinic-classic-fields` (lệnh ở mục 4.1) rồi PUT `emr-anonymize` (bỏ các khóa `_comment_*`), rồi trong `winlogbeat_evtx_replay.yml` đổi dòng `pipeline:` sang `"emr-anonymize"`. `emr-anonymize` gọi `clinic-classic-fields` trước để có `statement`, `SearchFilter`, `single_record_lookup`, và gọi `winlogbeat-8.12.2-routing` ở cuối để giữ trường ECS.
+## Phụ lục A. Khử nhận dạng ngay khi nạp (nạp log trực tiếp từ DC/SQL Server thật)
+Dành cho triển khai thật ở phòng khám: Winlogbeat chạy ngay trên DC, máy chủ SQL và máy trạm, Elasticsearch che dữ liệu bệnh nhân rồi mới lưu vào index. Không dùng cho dataset replay, bước khử nhận dạng của replay là mục 4.2.
+
+**Đã thử tới đâu:** phần từ Elasticsearch trở đi (HTTPS, quyền tài khoản, template, pipeline) đã thử trên container Elasticsearch 8.12.2, gửi bằng Filebeat 8.12.2 với dữ liệu giả. Chưa chạy Winlogbeat trên máy chủ thật. Phạm vi che và chỗ còn lọt: `docs/METHODOLOGY.md` mục 7, đọc trước khi dùng với dữ liệu thật.
+
+**Bước 1. Elasticsearch phải bật bảo mật.** `docker-compose.yml` trong repo tắt bảo mật nên chỉ dùng cho lab. Bản cài mặc định của Elasticsearch 8 tự bật HTTPS và tạo `http_ca.crt`; copy tệp này ra để dùng ở các bước sau.
+
+**Bước 2. Cài hai pipeline** (thứ tự này, vì `emr-anonymize` gọi `clinic-classic-fields`):
 ```bash
 cd 03_siem_rules_v1_to_v4/elk_docker_wsl2
-python3 -I -c "import json,sys;d=json.load(open(sys.argv[1]));[d.pop(k) for k in list(d) if k.startswith('_comment')];print(json.dumps(d))" \
-  emr_anonymize_ingest_pipeline.json \
-| curl -X PUT "http://localhost:9200/_ingest/pipeline/emr-anonymize" -H 'Content-Type: application/json' --data-binary @-
+ES="https://siem.phongkham.local:9200"
+put() { python3 -I -c "import json,sys;d=json.load(open(sys.argv[1]));[d.pop(k) for k in list(d) if k.startswith('_comment')];print(json.dumps(d))" "$1" \
+  | curl --cacert http_ca.crt -u elastic -X PUT "$ES/_ingest/pipeline/$2" -H 'Content-Type: application/json' --data-binary @-; echo; }
+put clinic_classic_fields_pipeline.json clinic-classic-fields
+put emr_anonymize_ingest_pipeline.json emr-anonymize
 ```
+
+**Bước 3. Nạp template và pipeline của Winlogbeat, tạo tài khoản gửi log.** Copy `02_telemetry_and_scenarios/telemetry_configs/winlogbeat_live_example.yml` vào thư mục Winlogbeat 8.12.2, đổi tên thành `winlogbeat.yml`, sửa `hosts` và đường dẫn `http_ca.crt`. Chạy một lần, trên một máy:
+```powershell
+$env:ES_PWD = Read-Host "Mat khau elastic"
+.\winlogbeat.exe setup --index-management --pipelines -E output.elasticsearch.username=elastic -E setup.template.enabled=true
+Remove-Item Env:ES_PWD
+```
+```bash
+curl --cacert http_ca.crt -u elastic -X PUT "$ES/_security/role/winlogbeat_writer" -H 'Content-Type: application/json' -d '{
+  "cluster": ["monitor", "read_pipeline"],
+  "indices": [{"names": ["winlogbeat-clinic-live*"], "privileges": ["create_doc", "auto_configure"]}]}'
+curl --cacert http_ca.crt -u elastic -X PUT "$ES/_security/user/winlogbeat_writer" -H 'Content-Type: application/json' -d '{"password": "<mật khẩu riêng>", "roles": ["winlogbeat_writer"]}'
+```
+Thiếu quyền `auto_configure` thì Elasticsearch trả 403 và Winlogbeat bỏ sự kiện, chỉ để lại dòng `Cannot index event (status=403)` trong log của nó.
+
+**Bước 4. Trên từng máy** (DC, máy chủ SQL, máy trạm), PowerShell quyền quản trị, trong thư mục Winlogbeat có `winlogbeat.yml` ở trên:
+```powershell
+$D = "$env:ProgramData\winlogbeat"          # service đọc keystore ở đây, phải ghi rõ --path.data
+.\winlogbeat.exe keystore create --path.data $D
+.\winlogbeat.exe keystore add ES_PWD --path.data $D
+.\winlogbeat.exe test config --path.data $D
+.\winlogbeat.exe test output --path.data $D
+.\install-service-winlogbeat.ps1
+Start-Service winlogbeat
+```
+
+**Bước 5. Kiểm trước khi dùng thật.** Trên bảng thử có dữ liệu giả, chạy một câu `SELECT` tìm theo họ tên, rồi tìm lại chính họ tên đó trong Kibana (data view `winlogbeat-clinic-live-*`): phải ra 0 kết quả, còn sự kiện 33205 thì có `<LITERAL_REDACTED>`. Kiểm thêm hai số dưới đây, đều phải bằng 0:
+```bash
+curl --cacert http_ca.crt -u elastic "$ES/winlogbeat-clinic-live-*/_count?q=_exists_:error.anonymize"
+curl --cacert http_ca.crt -u elastic "$ES/winlogbeat-clinic-live-*/_count?q=_exists_:error.classic_fields"
+```
+Luật dùng lại saved query của đồ án trên data view mới, sau khi đã đổi tài khoản và IP trong whitelist theo Playbook mục 3. Phòng khám có mẫu mã hồ sơ khác `BA2026_0001` thì phải đổi mẫu này ở cả hai tệp pipeline.
+
+**Thử nhanh không cần máy chủ thật:** `docs/manual_verification/05_khu_nhan_dang_live.py`.
 
 ## Phụ lục B. Ghi chú kỹ thuật (giải thích cơ chế, phục vụ bảo vệ)
 - **`param1` của 33205 không index được:** do giới hạn `ignore_above` của trường kiểu `keyword` trong mapping mặc định của Winlogbeat/Elasticsearch — chuỗi dài hơn mốc (≈1024 ký tự với cấu hình mặc định) bị bỏ qua khi index, nên phải tách thành trường riêng ở 4.1.

@@ -1,0 +1,51 @@
+# ==============================================================================
+# winlogbeat_live_example.yml
+# Mau cho phong kham: Winlogbeat chay ngay tren DC, may chu SQL va may tram, che du lieu benh nhan truoc khi luu vao index.
+# Phan Elasticsearch da thu tren container; CHUA chay bang Winlogbeat tren may chu that (docs/METHODOLOGY.md muc 7).
+# Thu tu cai dat, quyen tai khoan va cach kiem: REPLAY_RUNBOOK phu luc A. Khong dung file nay de replay .evtx.
+# Dung chung mot file cho moi may: may khong co kenh nao thi Winlogbeat chi ghi canh bao va van doc cac kenh con lai.
+# ==============================================================================
+
+winlogbeat.event_logs:
+  - name: Security
+    # 4769 cho luat SC2; cac ma con lai de doi chieu khi ra soat (dang nhap, khoa/dat lai tai khoan, truy cap share)
+    event_id: 4624, 4625, 4724, 4740, 4768, 4769, 5140, 5145
+    ignore_older: 72h
+  - name: Application
+    # 33205 = SQL Server Audit, 15457 = doi cau hinh SQL Server
+    event_id: 33205, 15457
+    ignore_older: 72h
+  - name: Directory Service
+    # Chi co su kien khi da bat ghi 1644 tren DC. Tren DC that chi bat trong dot san tim ngan (Playbook buoc 3)
+    event_id: 1644
+    ignore_older: 72h
+  - name: Microsoft-Windows-Sysmon/Operational
+    ignore_older: 72h
+  - name: Microsoft-Windows-PowerShell/Operational
+    event_id: 4104
+    ignore_older: 72h
+
+# Ten rieng, khong trung winlogbeat-clinic-replay* cua tap danh gia.
+setup.ilm.enabled: false
+setup.template.name: "winlogbeat-clinic-live"
+setup.template.pattern: "winlogbeat-clinic-live*"
+setup.template.settings:
+  index.number_of_shards: 1
+  index.number_of_replicas: 0     # cum Elasticsearch mot node
+setup.template.append_fields:
+  - name: winlog.event_data.ScriptBlockText_lc
+    type: wildcard
+  - name: winlog.event_data.SearchFilter_lc
+    type: wildcard
+# Template chi nap mot lan bang lenh setup voi tai khoan quan tri. May gui log khong can quyen nay.
+setup.template.enabled: false
+
+output.elasticsearch:
+  hosts: ["https://siem.phongkham.local:9200"]     # sua theo may chu Elasticsearch
+  ssl.certificate_authorities: ['C:\ProgramData\winlogbeat\http_ca.crt']
+  username: "winlogbeat_writer"
+  password: "${ES_PWD}"     # luu trong keystore cua Winlogbeat (RUNBOOK phu luc A buoc 4). Khong ghi mat khau vao file nay
+  # Moi ngay mot data stream de xoa duoc log cu theo ngay.
+  index: "winlogbeat-clinic-live-%{+yyyy.MM.dd}"
+  # Che du lieu benh nhan roi moi luu; pipeline nay tu goi tiep routing pipeline cua Winlogbeat.
+  pipeline: "emr-anonymize"

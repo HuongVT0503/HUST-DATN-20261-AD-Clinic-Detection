@@ -33,8 +33,8 @@ output.elasticsearch:
   # (process.command_line, process.parent.name, source.ip...). Thieu dong nay -> luat V1 SC1/SC3 = 0 hit.
   # Pipeline nay tu cai khi Winlogbeat ket noi ES lan dau (hoac: winlogbeat.exe setup --pipelines).
   pipeline: "winlogbeat-%{[agent.version]}-routing"
-  # Tuy chon an danh khi nap: thay dong tren bang dong duoi (emr-anonymize tu goi tiep routing pipeline).
-  # pipeline: "emr-anonymize"
+  # Replay giu dong tren: buoc khu nhan dang chay sau khi nap (REPLAY_RUNBOOK muc 4.2), khong phai bi bo qua.
+  # Nap truc tiep tu may that thi che ngay luc nap bang pipeline emr-anonymize, xem winlogbeat_live_example.yml.
 
 processors:
   - add_host_metadata: ~   # metadata may WSL2 dang phan tich, khong phai DC/SRV goc

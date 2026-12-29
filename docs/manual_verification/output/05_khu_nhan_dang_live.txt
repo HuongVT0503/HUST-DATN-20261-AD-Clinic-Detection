@@ -1,0 +1,32 @@
+Elasticsearch 8.12.2
+
+[1] Tra cuu mot ho so (hop le)
+    Goc    : SELECT MaBenhAn, HoTen FROM HoSoBenhAn WHERE MaBenhAn = 'BA2026_0042'
+    Da luu : SELECT MaBenhAn, HoTen FROM HoSoBenhAn WHERE MaBenhAn = 'BA2026_0042'
+    Con lo : khong | SC3-V4: khong bao (dung phai: khong bao)
+[2] Tim theo CCCD va the BHYT
+    Goc    : SELECT * FROM HoSoBenhAn WHERE SoCCCD = '001204100001' OR MaTheBHYT = 'DN4010120000001'
+    Da luu : SELECT * FROM HoSoBenhAn WHERE SoCCCD = '<CCCD_REDACTED>' OR MaTheBHYT = '<BHYT_REDACTED>'
+    Con lo : khong | SC3-V4: bao (dung phai: bao)
+[3] Tim theo ten khong co trong danh sach mau
+    Goc    : SELECT * FROM HoSoBenhAn WHERE HoTen = N'Đỗ Thị Mai'
+    Da luu : SELECT * FROM HoSoBenhAn WHERE HoTen = N'<LITERAL_REDACTED>'
+    Con lo : khong | SC3-V4: bao (dung phai: bao)
+[4] Sua chan doan
+    Goc    : UPDATE HoSoBenhAn SET ChanDoanICD10 = N'I10 Tang huyet ap' WHERE MaBenhAn = 'BA2026_0042'
+    Da luu : UPDATE HoSoBenhAn SET ChanDoanICD10='<CLINICAL_REDACTED>' WHERE MaBenhAn = 'BA2026_0042'
+    Con lo : khong | SC3-V4: bao (dung phai: bao)
+[5] Manh thu 2 cua cau lenh dai
+    Goc    : thi Mai', ChanDoanICD10 = N'I10 Tang huyet ap' WHERE HoTen = N'Đỗ Thị Mai'
+    Da luu : <STATEMENT_FRAGMENT_REDACTED>
+    Con lo : khong | SC3-V4: bao (dung phai: bao)
+[6] Sysmon 1: go sqlcmd
+    Goc    : sqlcmd -S SRV02 -Q "SELECT * FROM HoSoBenhAn WHERE HoTen = N'Đỗ Thị Mai' OR SoCCCD = 001204100001"
+    Da luu : sqlcmd -S SRV02 -Q "SELECT * FROM HoSoBenhAn WHERE HoTen = N'<LITERAL_REDACTED>' OR SoCCCD = <CCCD_REDACTED>"
+    Con lo : khong
+[7] PowerShell 4104: sqlcmd kem do SPN
+    Goc    : sqlcmd -S SRV02 -Q "SELECT * FROM HoSoBenhAn WHERE HoTen = N'Đỗ Thị Mai' OR SoCCCD = 001204100001"; ([adsisearcher]'(servicePrincipalName=*)').FindAll()
+    Da luu : sqlcmd -s srv02 -q "select * from hosobenhan where hoten = n'<literal_redacted>' or socccd = <cccd_redacted>"; ([adsisearcher]'(serviceprincipalname=*)').findall()
+    Con lo : khong | EP-PS-4104: bao (dung phai: bao)
+
+KET QUA: DAT

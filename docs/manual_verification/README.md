@@ -4,7 +4,7 @@ Các phép thử nhỏ để đối chiếu những điều `docs/METHODOLOGY.md
 
 **Không phải số đo của lab.** SQL Server ở đây chạy trên Linux container, lab chạy SQL Server 2022 Express trên Windows Server 2022. Không có AD, không có Winlogbeat, dữ liệu là vài dòng giả. Không kết quả nào ở đây được tính vào TP, FP hay Precision.
 
-## Môi trường (chạy ngày 27/12/2026)
+## Môi trường (chạy ngày 27/12/2026, riêng `05` ngày 29/12/2026)
 
 | Thành phần | Image | Phiên bản |
 | --- | --- | --- |
@@ -22,6 +22,8 @@ for f in 01_audit_tamper 02_action_id_mapping 03_stored_procedure; do
   docker exec -i kt-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$SA_PW" -C -W -s '|' < $f.sql
 done
 python3 -I 04_pipeline_simulate.py
+# 05 cần thêm pipeline winlogbeat-8.12.2-routing: chạy trên ES của RUNBOOK, sau khi đã nạp ít nhất một .evtx bằng Winlogbeat
+python3 -I 05_khu_nhan_dang_live.py
 docker rm -f kt-sql kt-es
 ```
 
@@ -34,8 +36,10 @@ docker rm -f kt-sql kt-es
 | | `DROP TABLE` khi bảng có tên trong database audit specification | Ghi `AL`/`DA` (SQL Server tự sửa specification), **không** có `DR`/`U`. SC3-V4 vẫn báo, qua nhánh `audit_change`. Bảng tạo lại cùng tên không được audit nữa |
 | `03_stored_procedure.sql` | Đọc bệnh án qua stored procedure để lại dấu vết gì | Có `EX` của procedure kèm mã hồ sơ và `SL` trên `HoSoBenhAn` với tham số `@Ma`. `SELECT` thẳng vào bảng bị từ chối nhưng vẫn được ghi (`succeeded` = 0) |
 | `04_pipeline_simulate.py` | Pipeline `clinic-classic-fields` có bị dòng giả trong câu lệnh đánh lừa không; mẫu CCCD có che nhầm GUID không | Dòng giả không ghi đè trường thật. `single_record_lookup` = true chỉ khi đúng mẫu tra một hồ sơ. Câu dài 4000 ký tự tách được. GUID toàn số 0 không bị che nhầm |
+| `05_khu_nhan_dang_live.py` | Đường nạp trực tiếp: dữ liệu bệnh nhân giả có bị che trước khi lưu không, SC3-V4 còn báo đúng không | Đạt cả 7 ca (33205, Sysmon 1, 4104): không còn CCCD, mã thẻ BHYT, họ tên, chẩn đoán; tra cứu một hồ sơ không báo, đọc và sửa trái phép vẫn báo, EP-PS-4104 vẫn báo khi có dò SPN |
 
 ## Giới hạn
 - Chỉ kiểm cách SQL Server ghi audit và cách pipeline tách trường. Đường đi đầy đủ (audit ra Application log, xuất `.evtx`, nạp bằng Winlogbeat) phải xem ở lab.
 - `01`, `02`, `03` ghi audit ra tệp để đọc lại bằng `sys.fn_get_audit_file`; lab ghi ra Application log (Event 33205).
 - `04` dùng chuỗi `param1` tự dựng theo mẫu của 33205, không phải log xuất từ lab.
+- `05` cũng dùng sự kiện tự dựng, chưa qua Winlogbeat trên máy chủ thật. Các chỗ pipeline chưa che: `docs/METHODOLOGY.md` mục 7.

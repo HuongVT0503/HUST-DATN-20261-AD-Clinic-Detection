@@ -97,6 +97,129 @@
       }
     },
     {
+      "script": {
+        "lang": "painless",
+        "source": "// Quet tung chuoi trong dau nhay don. Giu ma ho so (BA2026_0042), chuoi da che, va (voi lenh/script) chuoi chua tu khoa cua luat\n// de them chu HoSoBenhAn vao script khong lam mat canh bao. Con lai thay het.\nString mask(String s, List words) {\n  StringBuilder out = new StringBuilder(); int i = 0; int n = s.length();\n  while (i < n) {\n    int q = s.indexOf(\"'\", i);\n    if (q < 0) { out.append(s.substring(i)); break; }\n    out.append(s.substring(i, q));\n    int j = q + 1;\n    while (true) {\n      j = s.indexOf(\"'\", j);\n      if (j < 0) { break; }\n      if (j + 1 < n && s.charAt(j + 1) == (char) 39) { j += 2; continue; }\n      break;\n    }\n    String v = s.substring(q + 1, j < 0 ? n : j);\n    boolean keep = v.length() == 0 || (v.startsWith('<') && v.endsWith('_REDACTED>') && v.indexOf(' ') < 0);\n    if (!keep && v.length() == 11 && v.startsWith('BA') && v.charAt(6) == (char) 95) {\n      keep = true;\n      for (int k = 2; k < 11; k++) { if (k != 6 && !Character.isDigit(v.charAt(k))) { keep = false; } }\n    }\n    if (!keep) { String lv = v.toLowerCase(); for (def w : words) { if (lv.contains(w)) { keep = true; } } }\n    out.append(\"'\").append(keep ? v : '<LITERAL_REDACTED>');\n    if (j < 0) { out.append(\"'\"); break; }\n    out.append(\"'\"); i = j + 1;\n  }\n  return out.toString();\n}\nboolean touches(String s) {\n  String l = s.toLowerCase();\n  return l.contains('hosobenhan') || l.contains('hoten') || l.contains('socccd') || l.contains('mathebhyt') || l.contains('chandoanicd10') || l.contains('phacdodieutri');\n}\ndef ed = ctx.winlog?.event_data;\nif (ed == null) { return; }\nif (ctx.event?.code == '33205') {\n  if (ed.statement == null) { return; }\n  boolean piece = ed.sequence_number != null && ed.sequence_number != '1';\n  if (piece) { ed.statement = '<STATEMENT_FRAGMENT_REDACTED>'; }\n  else if ('HoSoBenhAn'.equalsIgnoreCase(ed.object_name) || touches(ed.statement)) { ed.statement = mask(ed.statement, []); }\n  else { return; }\n  // message chua lai nguyen cau lenh: dung lai tu cau da che, bo phan sau\n  if (ctx.message != null) {\n    int m = ctx.message.indexOf('statement:');\n    ctx.message = m >= 0 ? ctx.message.substring(0, m) + 'statement:' + ed.statement : '<MESSAGE_REDACTED>';\n  }\n  return;\n}\nfor (def f : ['CommandLine', 'ParentCommandLine', 'ScriptBlockText', 'Payload']) {\n  if (ed[f] instanceof String && touches(ed[f])) { ed[f] = mask(ed[f], params.words); }\n}\nif (ctx.message instanceof String && touches(ctx.message)) { ctx.message = mask(ctx.message, params.words); }",
+        "params": {
+          "words": [
+            "adsisearcher",
+            "directorysearcher",
+            "serviceprincipalname",
+            "kerberosrequestorsecuritytoken",
+            "rubeus",
+            "invoke-kerberoast",
+            "setspn",
+            "frombase64string",
+            "sharphound",
+            "--collectionmethods",
+            "-c all",
+            "invoke-bloodhound"
+          ]
+        },
+        "description": "Che moi gia tri trong dau nhay cua cau lenh cham HoSoBenhAn (33205), va cua dong lenh, script PowerShell co nhac toi bang hoac cot benh nhan. Manh thu 2 tro di cua cau lenh dai thi thay ca cau. words = tu khoa trong luat SC1-V1, EP-PS-4104; doi luat thi doi theo"
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.CommandLine",
+        "pattern": "(?<![0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-)\\b0\\d{11}\\b",
+        "replacement": "<CCCD_REDACTED>",
+        "ignore_missing": true,
+        "if": "ctx.event?.code != '33205' && ctx.event?.code != '1644'",
+        "description": "CCCD trong dong lenh, script"
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.CommandLine",
+        "pattern": "\\b[A-Z]{2}\\d{13}\\b",
+        "replacement": "<BHYT_REDACTED>",
+        "ignore_missing": true,
+        "if": "ctx.event?.code != '33205' && ctx.event?.code != '1644'",
+        "description": "Ma the BHYT trong dong lenh, script"
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.ParentCommandLine",
+        "pattern": "(?<![0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-)\\b0\\d{11}\\b",
+        "replacement": "<CCCD_REDACTED>",
+        "ignore_missing": true,
+        "if": "ctx.event?.code != '33205' && ctx.event?.code != '1644'",
+        "description": "CCCD trong dong lenh, script"
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.ParentCommandLine",
+        "pattern": "\\b[A-Z]{2}\\d{13}\\b",
+        "replacement": "<BHYT_REDACTED>",
+        "ignore_missing": true,
+        "if": "ctx.event?.code != '33205' && ctx.event?.code != '1644'",
+        "description": "Ma the BHYT trong dong lenh, script"
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.ScriptBlockText",
+        "pattern": "(?<![0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-)\\b0\\d{11}\\b",
+        "replacement": "<CCCD_REDACTED>",
+        "ignore_missing": true,
+        "if": "ctx.event?.code != '33205' && ctx.event?.code != '1644'",
+        "description": "CCCD trong dong lenh, script"
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.ScriptBlockText",
+        "pattern": "\\b[A-Z]{2}\\d{13}\\b",
+        "replacement": "<BHYT_REDACTED>",
+        "ignore_missing": true,
+        "if": "ctx.event?.code != '33205' && ctx.event?.code != '1644'",
+        "description": "Ma the BHYT trong dong lenh, script"
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.Payload",
+        "pattern": "(?<![0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-)\\b0\\d{11}\\b",
+        "replacement": "<CCCD_REDACTED>",
+        "ignore_missing": true,
+        "if": "ctx.event?.code != '33205' && ctx.event?.code != '1644'",
+        "description": "CCCD trong dong lenh, script"
+      }
+    },
+    {
+      "gsub": {
+        "field": "winlog.event_data.Payload",
+        "pattern": "\\b[A-Z]{2}\\d{13}\\b",
+        "replacement": "<BHYT_REDACTED>",
+        "ignore_missing": true,
+        "if": "ctx.event?.code != '33205' && ctx.event?.code != '1644'",
+        "description": "Ma the BHYT trong dong lenh, script"
+      }
+    },
+    {
+      "gsub": {
+        "field": "message",
+        "pattern": "(?<![0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-)\\b0\\d{11}\\b",
+        "replacement": "<CCCD_REDACTED>",
+        "ignore_missing": true,
+        "if": "['1','4688','4103','4104'].contains(ctx.event?.code)",
+        "description": "CCCD trong dong lenh, script"
+      }
+    },
+    {
+      "gsub": {
+        "field": "message",
+        "pattern": "\\b[A-Z]{2}\\d{13}\\b",
+        "replacement": "<BHYT_REDACTED>",
+        "ignore_missing": true,
+        "if": "['1','4688','4103','4104'].contains(ctx.event?.code)",
+        "description": "Ma the BHYT trong dong lenh, script"
+      }
+    },
+    {
       "lowercase": {
         "field": "winlog.event_data.SearchFilter",
         "target_field": "winlog.event_data.SearchFilter_lc",
@@ -124,6 +247,22 @@
       "set": {
         "field": "error.anonymize",
         "value": "{{ _ingest.on_failure_message }}"
+      }
+    },
+    {
+      "remove": {
+        "field": [
+          "message",
+          "winlog.event_data.param1",
+          "winlog.event_data.statement",
+          "winlog.event_data.CommandLine",
+          "winlog.event_data.ParentCommandLine",
+          "winlog.event_data.ScriptBlockText",
+          "winlog.event_data.ScriptBlockText_lc",
+          "winlog.event_data.Payload"
+        ],
+        "ignore_missing": true,
+        "description": "Loi thi bo noi dung, khong luu ban chua che. Phai theo doi error.anonymize"
       }
     }
   ]

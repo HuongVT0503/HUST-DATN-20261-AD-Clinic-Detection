@@ -133,7 +133,7 @@ HUST-DATN-20261-AD-Clinic-Detection/
 │   └── log_anonymizer/                       # Script Python giả danh hóa file log/dataset trước khi công khai (không phải đường nạp SIEM)
 │
 ├── 02_telemetry_and_scenarios/               # [PHẦN 2] Cấu hình thu thập log & 3 kịch bản tấn công (pha mặc định và pha ngoài V1)
-│   ├── telemetry_configs/                    # Cấu hình Sysmon, Registry bật LDAP 1644 và Winlogbeat replay
+│   ├── telemetry_configs/                    # Cấu hình Sysmon, Registry bật LDAP 1644, Winlogbeat replay và mẫu nạp trực tiếp
 │   ├── scenario_01_adsi_slow_recon/          # Kịch bản 1: setspn mặc định (tùy chọn SharpHound) vs Dò quét chậm qua ADSI
 │   ├── scenario_02_kerberoast_opsec/         # Kịch bản 2: Kerberoasting vé RC4 0x17 (tài khoản legacy chỉ-RC4) vs OpSec AES256 (0x12)
 │   └── scenario_03_his_db_tampering/         # Kịch bản 3: Chiếm quyền SVC đọc/xóa bệnh án, bật xp_cmdshell, tắt Audit

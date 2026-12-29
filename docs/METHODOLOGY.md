@@ -188,13 +188,23 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   vượt ngưỡng để V3 bắt. Cả hai đều vượt qua V1.
 - 1C cách 1B ít nhất 60 giây để không chung cửa sổ. Guide §7.1 chờ 90 giây, `Test-GroundTruth.ps1` kiểm lại.
 
-## 7. Khử nhận dạng: 2 đường riêng
-- (a) Đường nạp ELK: pipeline `emr-anonymize-postingest` che định danh trực tiếp (CCCD, BHYT, họ tên) ngay trong index. Đây là bản
-  thử theo lược đồ lab, danh sách tên viết cứng theo dữ liệu giả lập; dữ liệu thật cần che theo tên cột hoặc NER.
+## 7. Khử nhận dạng: 3 đường riêng
+- (a1) Tập đánh giá (replay): pipeline `emr-anonymize-postingest` che định danh trực tiếp (CCCD, BHYT, họ tên) ngay trong index, chạy sau khi nạp. Đây là bản
+  thử theo lược đồ lab, danh sách tên viết cứng theo dữ liệu giả lập.
+- (a2) Nạp trực tiếp từ máy thật: pipeline `emr-anonymize` che trước khi lưu vào index. Với câu lệnh chạm `HoSoBenhAn` (33205), pipeline thay mọi giá trị trong dấu nháy đơn, chỉ giữ mã hồ sơ,
+  nên không cần biết trước tên bệnh nhân và che được cả `INSERT ... VALUES`. Câu lệnh dài bị SQL Server Audit cắt thành nhiều sự kiện thì từ mảnh thứ hai thay cả câu. Dòng lệnh trong Sysmon 1 và script trong 4104
+  cũng được che khi nhắc tới bảng hoặc cột bệnh nhân; chuỗi chứa từ khóa mà luật cần (ví dụ `servicePrincipalName`) được giữ để kẻ tấn công không lợi dụng bước che mà né luật.
+  Các trường mà luật cần vẫn còn. Pipeline lỗi thì bỏ nội dung chứ không lưu bản chưa che, nên phải theo dõi số sự kiện có `error.anonymize`.
+  Cấu hình mẫu `winlogbeat_live_example.yml`, cách cài ở RUNBOOK phụ lục A, phép thử ở `docs/manual_verification/`. Mới thử trên container với dữ liệu giả, chưa chạy trên máy chủ thật.
+  Giới hạn:
+  - Còn mã hồ sơ, tài khoản và thời điểm nên đây là khử nhận dạng, chưa phải ẩn danh hoàn toàn: ai có CSDL bệnh án thì tra ngược được.
+  - Log gốc trên máy chủ và `.evtx` chưa che; phải bảo vệ bằng phân quyền trên máy đó.
+  - Giá trị trong nháy kép của PowerShell (ví dụ `$ten = "..."`) và mảnh script 4104 không nhắc tới bảng hay cột bệnh nhân thì chưa che được.
+  - Tên bảng, tên cột và mẫu mã hồ sơ viết theo lược đồ lab, phải đổi theo từng phòng khám. Đổi từ khóa trong luật thì phải đổi theo danh sách từ được giữ trong pipeline.
 - (b) `anonymize_sensitive_emr_logs.py` giả danh hóa file văn bản, che cả trường lâm sàng nhưng chỉ khi giá trị có dạng
-  `Cột='giá trị'` trong câu lệnh. Script không che được kết quả SELECT dạng bảng trong `ground_truth_sql.log`.
+  `Cột='giá trị'` trong câu lệnh. Script không che được kết quả SELECT dạng bảng trong `ground_truth_sql.log`, tên ngoài danh sách mẫu và `INSERT ... VALUES`.
 - Vì vậy chỉ phát hành `ground_truth_sql.csv` (timestamp, scenario, phase), không phát hành `ground_truth_sql.log`.
-- Pipeline ở (a) che chẩn đoán và phác đồ khi câu lệnh ghi dạng `ChanDoanICD10 = '...'` hoặc `PhacDoDieuTri = '...'` (UPDATE, WHERE), ở cả `statement` và `message`. Dạng
+- Pipeline ở (a1) che chẩn đoán và phác đồ khi câu lệnh ghi dạng `ChanDoanICD10 = '...'` hoặc `PhacDoDieuTri = '...'` (UPDATE, WHERE), ở cả `statement` và `message`. Dạng
   `INSERT ... VALUES (...)` không có tên cột cạnh giá trị nên không che được. Không dùng regex bắt mã ICD đứng riêng vì nó cắt nhầm mã hồ sơ `BA2026`. Bộ nhiễu và kịch bản của
   lab không ghi giá trị lâm sàng vào câu lệnh.
 
