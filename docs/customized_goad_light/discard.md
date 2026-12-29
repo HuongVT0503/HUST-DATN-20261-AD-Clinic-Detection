@@ -32,7 +32,7 @@ GOAD-Light gốc chạy qua Vagrant và Ansible với mạng Host-Only `192.168.
 - AWS VPC tự cấp IP và định tuyến, chỉ cần 1 card mạng. Ép IP tĩnh `192.168.56.x` lên EC2 sẽ làm đứt RDP.
 - Cài trực tiếp bằng PowerShell qua RDP để không phải dựng thêm máy Jumpbox Ubuntu.
 
-File Vagrant và Ansible vẫn giữ trong `iac_goad_light_custom/` cho ai có server RAM lớn muốn dựng lại bằng VirtualBox, còn luồng chính chạy trên AWS.
+File Vagrant và Ansible vẫn giữ trong `iac_goad_light_custom/` cho ai có server RAM lớn muốn dựng lại bằng VirtualBox, còn luồng chính chạy trên AWS. Hai file này chưa chạy thử từ đầu đến cuối.
 
 ## 5. Vài điểm cần làm rõ
 

@@ -114,7 +114,7 @@ Atomic Red Team chỉ là mẫu lệnh tham chiếu để ánh xạ T-code, khô
 > `01_clinic_lab_and_noise/iac_goad_light_custom/aws_powershell_bootstrap/` (xem `AWS_EC2_3VM_DEPLOYMENT_GUIDE.md`).
 > Lý do: máy cá nhân chỉ 8GB RAM không dựng nổi 3 VM cùng lúc, và AWS cho phép bật/tắt theo giờ để tiết kiệm chi phí.
 > `Vagrantfile` + `provisioning_clinic.yml` chỉ là **đường phụ để dựng lab bằng VirtualBox trên máy
-> mạnh (>=16GB RAM)**, không phải luồng chính. AD được dựng mới chứ không deploy nguyên GOAD-Light rồi
+> mạnh (>=16GB RAM)**, không phải luồng chính. Đường này mới viết để tham khảo, chưa chạy thử từ đầu đến cuối; số liệu đánh giá đều lấy từ lab trên AWS. AD được dựng mới chứ không deploy nguyên GOAD-Light rồi
 > xóa; phần đối chiếu cái gì kế thừa từ GOAD-Light xem `docs/customized_goad_light/`.
 
 ---
@@ -189,7 +189,7 @@ Quy trình thực nghiệm tách pha thu thập dữ liệu và pha phân tích:
    ```bash
    cd ~/HUST-DATN-20261-AD-Clinic-Detection
    python3 -m venv .venv && source .venv/bin/activate
-   pip install pandas matplotlib
+   pip install -r requirements.txt
    # Cần metrics_summary.csv và metrics_by_scenario.csv từ pha phân tích (calculate_confusion_matrix.py) trước:
    python3 04_evaluation_and_datasets/notebooks_and_scripts/plot_precision_recall_tradeoff.py \
      --metrics 04_evaluation_and_datasets/seed_1/metrics_summary.csv \

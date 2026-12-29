@@ -173,13 +173,13 @@ python3 -I save_rule_version.py ../seed_2 --compare ../seed_1   # seed 2: báo l
 ## 6. Gán nhãn + tính số + vẽ
 
 ### 6.1. Môi trường Python
-Các script `.py` cần `pandas` và `matplotlib`. Trên Ubuntu/Debian mới (PEP 668), tạo venv một lần:
+Các script `.py` cần `numpy`, `pandas` và `matplotlib` (`requirements.txt`). Trên Ubuntu/Debian mới (PEP 668), tạo venv một lần:
 ```bash
 cd ~/HUST-DATN-20261-AD-Clinic-Detection
 sudo apt install -y python3-venv   # hoặc python3.<bản>-venv
 python3 -m venv .venv
 source .venv/bin/activate           # chạy lại mỗi khi mở terminal mới
-pip install pandas matplotlib
+pip install -r requirements.txt
 ```
 
 ### 6.2. Chuyển đổi ground truth + gán nhãn V1/V2/V4

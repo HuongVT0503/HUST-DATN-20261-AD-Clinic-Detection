@@ -15,7 +15,7 @@
 
 ## 0b. Hai phương thức triển khai
 1. **AWS EC2 + PowerShell bootstrap (khuyên dùng cho máy cá nhân ~8GB RAM):** 3 máy Windows Server 2022 trắng, chạy tuần tự 6 script trong `aws_powershell_bootstrap/`. Toàn bộ guide này.
-2. **Vagrant + Ansible (máy ≥16GB RAM):** `vagrant up && ansible-playbook -i inventory provisioning_clinic.yml`. Đường phụ, không phải luồng chính.
+2. **Vagrant + Ansible (máy ≥16GB RAM):** `vagrant up && ansible-playbook -i inventory provisioning_clinic.yml`. Đường phụ để tham khảo, chưa chạy thử từ đầu đến cuối; đường đã kiểm thử là cách 1.
    > Đường này dùng dải `192.168.56.x`, còn luật V3/V4, saved query và lệnh trong RUNBOOK ghi `172.31.10.30` (WS01) và `172.31.10.10` (DC01). Trước khi chạy luật phải đổi hai IP này trong `03_siem_rules_v1_to_v4/`, `REPLAY_RUNBOOK.md` và `event_count_queries.csv` thành `192.168.56.30` và `192.168.56.10`; không đổi thì whitelist V4 không khớp và `--attack-ip` làm mất TP.
 
 ## 0c. Bắt buộc trước khi dựng

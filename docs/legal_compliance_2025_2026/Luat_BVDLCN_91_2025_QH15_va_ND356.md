@@ -22,6 +22,15 @@ Trong CSDL bệnh án trên `SRV02` (bảng `HoSoBenhAn`) và hệ thống đị
 - Dữ liệu cá nhân nhạy cảm: tình trạng sức khỏe, lịch sử khám chữa bệnh, chẩn đoán (mã ICD-10), kết quả xét nghiệm (LIS), chẩn đoán hình ảnh (PACS), dữ liệu sinh trắc học, di truyền, ảnh thẻ CCCD và thông tin định danh VNeID của bệnh nhân lẫn nhân viên y tế.
 - Dữ liệu cá nhân cơ bản: họ tên, ngày sinh, giới tính, địa chỉ, số điện thoại, số định danh cá nhân (CCCD), mã thẻ BHYT, quan hệ gia đình.
 
+Cách xử lý từng nhóm khi nạp log trực tiếp vào SIEM (pipeline `emr-anonymize`, `docs/METHODOLOGY.md` mục 7). Hai dòng cuối do đồ án tự tách ra để thiết kế, không phải cách chia của Nghị định:
+
+| Nhóm | Ví dụ trong log | Cách xử lý |
+| --- | --- | --- |
+| Nhạy cảm | Chẩn đoán, phác đồ | Che trước khi lưu |
+| Cơ bản | Họ tên, ngày sinh, CCCD, mã thẻ BHYT | Che trước khi lưu |
+| Mã hồ sơ (`BA2026_0001`) | Điều kiện tra cứu trong câu lệnh SQL | Giữ để điều tra, cần giới hạn người xem vì ai có CSDL bệnh án thì tra ngược được |
+| Tài khoản, IP, tên máy | `SVC_HIS_Report`, `172.31.10.30` | Giữ vì luật phát hiện cần |
+
 Lưu ý: theo Luật 91/2025 và Nghị định 356/2025, miễn trừ dành cho doanh nghiệp nhỏ, khởi nghiệp, siêu nhỏ và hộ kinh doanh (đối với Điều 21, Điều 22 và khoản 2 Điều 33 của Luật) không áp dụng khi trực tiếp xử lý dữ liệu cá nhân nhạy cảm (gồm tình trạng sức khỏe) hoặc xử lý dữ liệu của từ 100.000 chủ thể trở lên (Điều 38 khoản 2, 3 Luật 91/2025; Điều 41 Nghị định 356/2025). Phòng khám xử lý bệnh án nên phải tuân thủ đầy đủ ngay từ đầu: bổ nhiệm nhân sự hoặc bộ phận bảo vệ dữ liệu (DPO, theo Điều 13 Nghị định 356), nộp hồ sơ đánh giá tác động xử lý dữ liệu (DPIA) lên A05, và bảo vệ kỹ thuật cho dữ liệu nhạy cảm.
 
 ### Về mức phạt

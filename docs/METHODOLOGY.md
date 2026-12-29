@@ -138,6 +138,8 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
 - **`SVC_Monitoring` không nằm trong whitelist của SC2-V4.** Health-check chạm SPN được theo dõi nên sinh FP. Đây là tác vụ hợp lệ
   chưa được khai báo khi triển khai ban đầu (baseline gap): tác giả biết trước và giữ lại để đo V4 khi whitelist còn thiếu một dịch vụ.
   Bước thêm `SVC_Monitoring` vào whitelist chỉ được mô tả trong Playbook, không đo như một vòng tinh chỉnh.
+- **Đếm vé của `SVC_Monitoring`: 6 trong log, 5 trong cảnh báo.** Ở seed_1, `event_counts.csv` đếm mọi 4769 của tài khoản này nên ra 6: 5 vé tới hai tài khoản SQL và 1 vé tới tài khoản máy
+  `WS01$`. SC2-V2 và SC2-V4 loại tài khoản máy nên cảnh báo FP chỉ gồm 5 vé. Hai số đều đúng, khác nhau ở phạm vi đếm.
 - **Báo cáo hai số Precision song song.** `calculate_confusion_matrix.py --known-fp-accounts SVC_Monitoring` thêm cột `FP_known` và
   `precision_excl_known`, ước lượng Precision sau khi khai báo nốt dịch vụ còn thiếu. Số chính vẫn là `precision`. FP của `IT_Admin01` không được
   trừ, vì tài khoản quản trị do người dùng thì không whitelist (mục 6); loại nó ra là làm đẹp số bằng một ngoại lệ mà chính đồ án không cho phép.
@@ -167,9 +169,11 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   thấy whitelist theo danh tính không tự loại mọi việc quản trị hợp lệ.
 - **Hạn chế: SC1-V4 báo cả khi truy vấn chỉ tra đúng một SPN.** Luật tìm chuỗi `servicePrincipalName` trong bộ lọc, không phân biệt quét (`servicePrincipalName=*`) với tra một giá trị cụ thể.
   Ở seed_1, 5 trong 6 FP của SC1-V4 thuộc loại này và không được dự kiến trước:
-  - 4 cảnh báo do chính DC01 tra `host/SRV02` hoặc `host/DC01` (client `Internal`, không có IP, tài khoản `UNAVAILABLE`). Các truy vấn này nằm sát sự kiện Kerberos 4768/4769, nên nhiều khả năng DC tự tra SPN
+  - 4 cảnh báo do chính DC01 tra `host/SRV02` hoặc `host/DC01` (client `Internal`, không có IP, tài khoản `UNAVAILABLE`, SID trong phần `System` của sự kiện là `S-1-5-7`, tức ANONYMOUS LOGON). Các truy vấn này nằm sát sự kiện Kerberos 4768/4769, nên nhiều khả năng DC tự tra SPN
     khi xử lý đăng nhập. Đây là suy luận từ mốc giờ, chưa kiểm chứng riêng.
-  - 1 cảnh báo do tài khoản chạy SQL Server tra `MSSQLSvc/SRV02` của chính nó khi dịch vụ khởi động lại ở pha P2. 1644 này không có IP nên script tính là FP.
+  - 1 cảnh báo (2 sự kiện 1644) do `SVC_HIS_Database`, tài khoản chạy SQL Server, tra `MSSQLSvc/SRV02` của chính nó khi dịch vụ khởi động lại ở pha P2. Trường tài khoản của 1644 ghi `UNAVAILABLE`,
+    nhưng SID ở `System/Security/UserID` là của `SVC_HIS_Database`, nên tài khoản đọc được từ log chứ không phải đoán. Máy nguồn thì suy ra: DC01 có 4624 của cùng tài khoản từ IP của SRV02, sớm hơn mỗi truy vấn chưa tới 3 ms.
+    Tính là FP vì đây là việc dịch vụ tự làm khi khởi động, không phải dò quét; script cũng cho ra FP vì sự kiện không có IP của WS01 (`--attack-ip`).
   - Luật giữ nguyên cho seed_2. Sửa luật theo FP vừa thấy rồi chấm lại trên cùng log thì số đẹp lên nhưng không còn khách quan.
   - Hướng cải tiến, chưa thử: chỉ báo khi giá trị SPN có ký tự `*`, hoặc loại truy vấn nội bộ của DC. Cách đầu có cái giá là bỏ lọt kẻ tấn công tra từng SPN cụ thể.
 - **`TP_events` của V4 thấp hơn V2 ở SC1.** 1B và 1C dùng 5 bộ lọc LDAP, trong đó `operatingSystem=*Server*` không nằm trong `selection_sensitive`. V2 đếm
@@ -179,12 +183,15 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   có ai đang dò quét không". Tuyến phát hiện dò quét hằng ngày là EP-PS-4104. Trong đánh giá, lớp này vẫn báo riêng vì nó đọc nguồn log khác (4104 trên
   máy trạm) và phủ cả SC1 lẫn SC2; gộp vào V4 thì không còn so được bốn mô hình trên cùng nguồn log. EP-PS-4104 cũng có điểm mù: máy chưa bật Script Block
   Logging, công cụ không chạy qua PowerShell, script bị làm rối.
+- **Đọc số 6/6 pha của EP-PS-4104 ở seed_1 cho đúng.** Luật tìm chuỗi, còn script của lab để nguyên các chuỗi đó, không làm rối, và chạy trên máy đã bật Script Block Logging. Số này cho biết luật
+  và đường log hoạt động, không phải khả năng bắt kẻ tấn công cố né. Riêng 1A, `setspn` có cả trong tên tệp, comment và lệnh `setspn.exe` của script; đổi tên tệp thì lệnh vẫn khớp, nhưng gõ
+  `setspn` từ `cmd.exe` thì không có 4104 và phải dựa vào Sysmon 1 (SC1-V1).
 - Hướng bổ sung cho môi trường thật, đồ án chưa thử: bật 1644 ngưỡng thấp trên một DC phụ (chỉ thấy truy vấn gửi tới DC đó), thêm Event 4103, hoặc dùng
   Sysmon 3 để tìm tiến trình lạ trên máy trạm nối tới cổng LDAP 389/636/3268.
 - Lý do neo whitelist vào danh tính: `docs/PROVENANCE_detection_rules.md` mục 5.
 
 ## 6b. SC1: hai mặt của ngưỡng V3
-- Khi nền im, 1B (chậm) nằm dưới ngưỡng nên V3 bỏ lọt, V4 bắt. Khi HIS chạy cùng lúc thì V3 báo ở phần lớn vị trí chồng log (109/168 ở seed_1, mục 8). 1C (`burst_adsi_fast_spn_enum.ps1`, khoảng 80 truy vấn trong dưới 1 phút) nhằm
+- Khi nền im, 1B (chậm) nằm dưới ngưỡng nên V3 bỏ lọt, V4 bắt. Khi HIS chạy cùng lúc thì V3 báo: ở seed_1, cả 67 vị trí chồng log mà 1B nằm trọn trong lúc HIS chạy đều vượt ngưỡng (mục 8). 1C (`burst_adsi_fast_spn_enum.ps1`, khoảng 80 truy vấn trong dưới 1 phút) nhằm
   vượt ngưỡng để V3 bắt. Cả hai đều vượt qua V1.
 - 1C cách 1B ít nhất 60 giây để không chung cửa sổ. Guide §7.1 chờ 90 giây, `Test-GroundTruth.ps1` kiểm lại.
 
@@ -194,7 +201,7 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
 - (a2) Nạp trực tiếp từ máy thật: pipeline `emr-anonymize` che trước khi lưu vào index. Với câu lệnh chạm `HoSoBenhAn` (33205), pipeline thay mọi giá trị trong dấu nháy đơn, chỉ giữ mã hồ sơ,
   nên không cần biết trước tên bệnh nhân và che được cả `INSERT ... VALUES`. Câu lệnh dài bị SQL Server Audit cắt thành nhiều sự kiện thì từ mảnh thứ hai thay cả câu. Dòng lệnh trong Sysmon 1 và script trong 4104
   cũng được che khi nhắc tới bảng hoặc cột bệnh nhân; chuỗi chứa từ khóa mà luật cần (ví dụ `servicePrincipalName`) được giữ để kẻ tấn công không lợi dụng bước che mà né luật.
-  Các trường mà luật cần vẫn còn. Pipeline lỗi thì bỏ nội dung chứ không lưu bản chưa che, nên phải theo dõi số sự kiện có `error.anonymize`.
+  Các trường mà luật cần vẫn còn. Đổi lại, vì che mọi giá trị trong nháy nên người điều tra không thấy kẻ tấn công tìm theo tên hay thẻ BHYT nào, muốn biết phải xem log gốc trên máy chủ. Pipeline lỗi thì bỏ nội dung chứ không lưu bản chưa che, nên phải theo dõi số sự kiện có `error.anonymize`.
   Cấu hình mẫu `winlogbeat_live_example.yml`, cách cài ở RUNBOOK phụ lục A, phép thử ở `docs/manual_verification/`. Mới thử trên container với dữ liệu giả, chưa chạy trên máy chủ thật.
   Giới hạn:
   - Còn mã hồ sơ, tài khoản và thời điểm nên đây là khử nhận dạng, chưa phải ẩn danh hoàn toàn: ai có CSDL bệnh án thì tra ngược được.
@@ -220,8 +227,10 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   baseline (bước 5 giây) và đếm số vị trí V3 báo động (RUNBOOK mục 6.3). Kết quả được báo cạnh kết quả của 1B.
   - Nền chạy 300 chu kỳ (khoảng 500 giây chưa kể thời gian truy vấn) để dài hơn 1B (261 giây ở seed_1, 312 giây ở seed_2). Các vị trí cách nhau 5 giây gần như trùng nhau nên tỉ lệ chỉ mô tả
     tập log này, không phải xác suất; dưới 30 vị trí thì script chỉ in số đếm.
-  - **Kết quả seed_1: V3 báo ở 109/168 vị trí (64,9%).** Nền WS01 có lúc đã tới 71 truy vấn mỗi phút, N = 72, nên chỉ cần thêm một truy vấn vào cửa sổ dày nhất là chạm ngưỡng. Tính trước bằng cách phát lại chuỗi
-    ngẫu nhiên thì V3 báo ở mọi vị trí; đo thật thấp hơn. Vì vậy phải viết là "V3 bỏ lọt 1B khi nền im", không viết "V3 bỏ lọt dò quét chậm" cho mọi trường hợp. seed_2 chưa đo.
+  - **Kết quả seed_1: V3 báo ở 109/168 vị trí (64,9%).** Nền WS01 có lúc đã tới 71 truy vấn mỗi phút, N = 72, nên chỉ cần thêm một truy vấn vào cửa sổ dày nhất là chạm ngưỡng.
+    Tính trước bằng cách phát lại chuỗi ngẫu nhiên thì V3 báo ở mọi vị trí. Đo thật thấp hơn vì script trượt 1B trên cả đoạn baseline 1098 giây, trong khi HIS chỉ chạy từ giây 459 đến giây 1054; trước đó WS01 gần như
+    không có truy vấn. Tách theo vị trí: 1B nằm trọn trong lúc HIS chạy thì V3 báo 67/67; cả 59 vị trí không báo đều bắt đầu trước khi HIS chạy. Vậy 64,9% phụ thuộc phần nền im dài hay ngắn, không nên đọc là
+    "khả năng V3 bắt được 1B". Độ trễ của truy vấn không phải nguyên nhân: nó làm nền thưa hơn nhưng N lấy từ chính nền đó nên cũng thấp theo. Vì vậy phải viết là "V3 bỏ lọt 1B khi nền im", không viết "V3 bỏ lọt dò quét chậm" cho mọi trường hợp. seed_2 chưa đo.
   - Cảnh báo sinh ra như vậy gộp cả truy vấn của HIS nên người xử lý vẫn phải tách tài khoản mới thấy kẻ dò quét. Phép chồng giả định hai luồng không ảnh hưởng lẫn nhau.
 - **Gom cảnh báo có dùng nhãn (`collapse_to_alerts`):** script gán nhãn trước rồi mới gom theo `(label, matched_scenario, nhóm)`,
   trong khi SIEM thật không có nhãn. Hệ quả: (1) một dòng nhiễu kéo dài qua lúc tấn công có thể bị tách thành 2 FP; (2) hai pha
@@ -238,8 +247,8 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   sinh 1644 và SC1-V4 không thấy gì để bắt. Kết quả SC1-V4 chỉ đúng khi 1644 được ghi đủ. Vì vậy khi triển khai, SC1-V4 chỉ dùng trong các
   đợt săn tìm ngắn (Playbook Bước 3); giám sát thường trực dựa vào EP-PS-4104 (mục 6).
 - **Phụ thuộc vào cách chuẩn hóa log:** V4 cần 3 ingest pipeline, bảng SID và mẫu câu lệnh theo lược đồ lab; V3 được mô phỏng bằng script
-  thay vì chạy trong SIEM. Truy vấn viết khác mẫu (`sp_executesql`, `[dbo].`, `TOP 1`) làm `single_record_lookup` = false, tức là
-  báo thừa chứ không bỏ lọt. Đội IT 2–3 người cần bản cài đặt đóng gói sẵn mới vận hành được: luật V4 dễ đọc và dễ giải thích từng cảnh báo, nhưng phần hạ tầng bên dưới vẫn phải có người bảo trì.
+  thay vì chạy trong SIEM. Mẫu câu lệnh rất hẹp: tra cứu đúng một hồ sơ nhưng viết khác đi, kể cả cú pháp T-SQL thông thường (`SELECT *`, `TOP 1`, `[dbo].`, `N'...'`,
+  `WITH (NOLOCK)`, `sp_executesql`), cũng làm `single_record_lookup` = false, tức là báo thừa chứ không bỏ lọt. Phòng khám phải viết lại mẫu theo câu lệnh thật của HIS. Mẫu giữ nguyên giữa hai seed để số so được với nhau. Đội IT 2–3 người cần bản cài đặt đóng gói sẵn mới vận hành được: luật V4 dễ đọc và dễ giải thích từng cảnh báo, nhưng phần hạ tầng bên dưới vẫn phải có người bảo trì.
 - **Hướng thay cho so mẫu câu lệnh.** Nếu HIS dùng ORM, `JOIN` hay câu có tham số thì nên bỏ `single_record_lookup` và chuyển ràng buộc xuống tầng CSDL: chỉ cho `SVC_HIS_Report` quyền `EXECUTE` trên một stored
   procedure trả về đúng một hồ sơ, không cấp `SELECT` trên bảng, và thêm `EXECUTE` của procedure đó vào audit. Đã thử trên container SQL Server 2022, không phải lab (`docs/manual_verification/`): gọi procedure thì 33205 có hai sự kiện, `EX` ghi nguyên lệnh gọi kèm mã hồ sơ và
   `SL` ghi câu bên trong với `@Ma`; `SELECT` thẳng vào bảng bị từ chối và vẫn được ghi (`succeeded` = false). Không giữ nguyên luật được: câu `SL` không còn mã hồ sơ nên `single_record_lookup` = false và SC3-V4 báo giả ở
