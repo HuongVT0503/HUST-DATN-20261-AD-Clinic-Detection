@@ -66,7 +66,7 @@ Các yêu cầu ở mục 2 được đưa vào luật `sc3_v4_his_emr_tampering
 | Thêm tài khoản vào role của SQL Server (pha P2: `ALTER SERVER ROLE sysadmin ADD MEMBER`) | Tự nâng quyền để vượt `DENY DELETE` trên bệnh án. Yêu cầu kỹ thuật của đồ án | 33205 có `action_id` = `APRL`, `class_type` `SG` (role server) hoặc `RL` (role database) | Không whitelist, mức critical |
 | Sửa, tắt, xóa Audit hoặc bật `xp_cmdshell` | Làm mất dấu vết kiểm toán. Đây là yêu cầu kỹ thuật của đồ án, không phải điều cấm ghi trong Thông tư 13 | 33205 có `action_id` `AL`/`DR` và `class_type` `A`/`SA`/`DA`, và 15457 có `xp_cmdshell` (luật không xét chiều đổi, tắt `xp_cmdshell` cũng báo) | Không whitelist, mức critical |
 
-Số đo seed_1 trong lab: V2 có 104 FP, V4 còn 7 FP (`docs/METHODOLOGY.md` mục 11). Số này không ước lượng mức giảm ở phòng khám thật. Mức giảm này là của cả luật V4, không riêng phần whitelist.
+Số đo trong lab: V2 có 104 FP ở seed_1 và 178 ở seed_2, V4 còn 7 FP ở cả hai (`docs/METHODOLOGY.md` mục 11). Số này không ước lượng mức giảm ở phòng khám thật. Mức giảm này là của cả luật V4, không riêng phần whitelist.
 
 ## 5. Nguồn tra cứu
 

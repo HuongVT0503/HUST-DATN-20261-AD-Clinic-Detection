@@ -173,8 +173,8 @@ HUST-DATN-20261-AD-Clinic-Detection/
 | 1. Lab và nhiễu nền | Script dựng 3 máy, 205 định danh, CSDL bệnh án, SQL Audit, bộ sinh nhiễu, script khử nhận dạng | Xong phần code |
 | 2. Kịch bản và telemetry | 3 kịch bản (bảng ký hiệu ở cuối file), cấu hình Sysmon, LDAP 1644, Winlogbeat replay | Xong phần code |
 | 3A. Luật | 12 luật V1–V4, 1 luật endpoint 4104, saved query KQL, Playbook | Xong phần code |
-| Thu log và replay | Chạy lab hai seed (`20225135`, `20260002`), nạp `.evtx` vào ELK | Xong seed_1, chưa làm seed_2 |
-| 3B. Kết quả | Bảng TP/FP, Precision, Detection Rate và biểu đồ | Có số seed_1 (`04_evaluation_and_datasets/seed_1/`, tóm tắt ở `docs/METHODOLOGY.md` mục 11), chưa có seed_2 |
+| Thu log và replay | Chạy lab hai seed (`20225135`, `20260002`), nạp `.evtx` vào ELK | Xong cả hai seed và các ca biến thể |
+| 3B. Kết quả | Bảng TP/FP, Precision, Detection Rate và biểu đồ | Có số của hai seed (`04_evaluation_and_datasets/seed_1/`, `seed_2/`, tóm tắt ở `docs/METHODOLOGY.md` mục 11) |
 | Demo | Luồng demo 15 phút trên Kibana | Chưa làm |
 
 `clinic_200_staff_identities.csv` do `Import-ClinicADUsers.ps1` sinh tại chỗ và nằm trong `.gitignore`.

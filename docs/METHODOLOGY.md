@@ -1,7 +1,7 @@
 # METHODOLOGY: cơ sở phương pháp luận và giới hạn thiết kế
 
 File này gom các lập luận phương pháp, quy ước đo và giới hạn thiết kế. Code, luật và các tài liệu khác chỉ nói ngắn
-rồi trỏ về đây. Số của seed_1 đã có (`04_evaluation_and_datasets/seed_1/`, tóm tắt ở mục 11); seed_2 và các ca biến thể chưa chạy.
+rồi trỏ về đây. Số của hai seed và kết quả các ca biến thể nằm ở `04_evaluation_and_datasets/seed_1/`, `seed_2/`, tóm tắt ở mục 11.
 
 **Phạm vi kết luận.** Đây là kiểm thử cơ chế có kiểm soát: các ca hợp lệ khó (`SVC_Monitoring`, `IT_Admin01`, cụm báo cáo 40 câu ở đợt biến thể, truy
 vấn SPN của `SVC_HIS_Sync`) và các pha tấn công đều do tác giả đặt ra để thử từng cơ chế của luật. Kết quả cho biết luật phản ứng
@@ -106,7 +106,7 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   `Invoke-ReportBurstCluster.ps1` ghi sau khi nhiễu nền chạy xong trên cả WS01 và SRV02.
 - Thứ tự chạy: nhiễu nền -> mốc -> chờ -> tấn công. Thiếu mốc thì script gán nhãn dừng và báo lỗi.
 - seed_1 dùng để hiệu chỉnh (`--threshold auto`), seed_2 dùng để **kiểm tra lặp lại, cùng phân phối**, với đúng N đó. FP = 0 trên nền seed_1 là hệ quả của
-  cách chọn N, không phải bằng chứng. N không tính lại ở seed_2, nên nền seed_2 vẫn có thể sinh FP.
+  cách chọn N, không phải bằng chứng. N không tính lại ở seed_2, nên nền seed_2 vẫn có thể sinh FP. Thực tế có 1 FP ở SC3-V3.
 - Giá trị seed: seed_1 = `20225135`, seed_2 = `20260002`. Hai số cách xa nhau vì phần giao ca dùng `seed + số tuần`, seed liền nhau sẽ trùng một phần nhiễu. Seed điều khiển bộ sinh nhiễu
   và khoảng nghỉ của pha 1B, 1C; các pha còn lại không có yếu tố ngẫu nhiên.
 - seed_2 cùng phân phối với seed_1 (cùng bộ pha, lịch ca, 300 chu kỳ sync, khoảng nghỉ 0,8–2,5 giây, 2 SQL instance của
@@ -119,8 +119,10 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   nhất 39 câu (seed_1) và 40 câu (seed_2) mỗi phút. Hai số này chưa phải số đo trên lab: chúng tính được trước vì chuỗi `[System.Random]` của mỗi seed cố định. Cách tính là phát lại
   chuỗi rút của `Invoke-HISXmlSync_QD130_QD4750.ps1` (mã hồ sơ `Next(1,151)`, khoảng nghỉ `Next(800,2500)` ms, 300 chu kỳ), coi mỗi câu chạy xong tức thì, rồi lấy số câu nhiều nhất
   trong một cửa sổ 60 giây. Đây là cận trên theo cấu hình: chạy thật còn tốn thời gian mở `sqlcmd` nên thưa hơn. N dùng để chấm lấy từ log thu được, không lấy từ hai số này.
-  Mức cao nhất của hai seed chỉ lệch nhau khoảng một câu, nên nền của seed_2 có thể chạm đúng N của seed_1 và sinh vài FP cho V3. Nếu xảy ra thì đó là kết quả thật, giữ nguyên N.
-  Đo thật ở seed_1: tối đa 34 câu mỗi phút nên N = 35, thấp hơn cận trên 39 như dự kiến.
+  Mức cao nhất tính trước của hai seed chỉ lệch nhau khoảng một câu, nên trước khi chạy đã lường là nền của seed_2 có thể chạm đúng N của seed_1; nếu xảy ra thì giữ nguyên N.
+  Đo thật ở seed_1: tối đa 34 câu mỗi phút nên N = 35, thấp hơn cận trên 39 như dự kiến. Ở seed_2, nền lên đúng 35 câu mỗi phút nên V3 báo nhầm một lần (`SVC_HIS_Sync`, trong lúc soak).
+- **N = max baseline + 1 không có biên an toàn.** Nền chỉ nhích thêm một sự kiện so với lần đo baseline là đã có FP, như SC3-V3 ở seed_2. SC1 và SC2 chưa chạm N (70 so với 72, 2 so với 3) nhưng SC1 cũng sát. Triển khai
+  thật nên đo baseline dài hơn và cộng thêm một khoảng dự phòng; đổi lại, kẻ tấn công có thêm chỗ để đi dưới ngưỡng. Đồ án không chỉnh N theo FP này vì N đã chốt từ seed_1.
 - **Cỡ cụm báo cáo được chọn theo cấu hình đó.** Mức cao nhất của nền seed_1 không quá 39 câu nên N không quá 40; cụm 40 câu luôn chạm ngưỡng, và khoảng nghỉ 150–500 ms giúp cả cụm nằm gọn trong 1 phút, để
   chắc chắn kích hoạt V3 (mục 9). P4C chạy 80 câu nên cũng vượt ngưỡng.
 - **Điểm yếu:** ngưỡng chung cho hai tài khoản có nhịp khác nhau. `SVC_HIS_Report` bình thường đọc thưa hơn nhiều, nên kẻ chiếm
@@ -139,7 +141,7 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   chưa được khai báo khi triển khai ban đầu (baseline gap): tác giả biết trước và giữ lại để đo V4 khi whitelist còn thiếu một dịch vụ.
   Bước thêm `SVC_Monitoring` vào whitelist chỉ được mô tả trong Playbook, không đo như một vòng tinh chỉnh.
 - **Đếm vé của `SVC_Monitoring`: 6 trong log, 5 trong cảnh báo.** Ở seed_1, `event_counts.csv` đếm mọi 4769 của tài khoản này nên ra 6: 5 vé tới hai tài khoản SQL và 1 vé tới tài khoản máy
-  `WS01$`. SC2-V2 và SC2-V4 loại tài khoản máy nên cảnh báo FP chỉ gồm 5 vé. Hai số đều đúng, khác nhau ở phạm vi đếm.
+  `WS01$`. SC2-V2 và SC2-V4 loại tài khoản máy nên cảnh báo FP chỉ gồm 5 vé. Hai số đều đúng, khác nhau ở phạm vi đếm. seed_2 cũng lệch một vé như vậy (7 và 6).
 - **Báo cáo hai số Precision song song.** `calculate_confusion_matrix.py --known-fp-accounts SVC_Monitoring` thêm cột `FP_known` và
   `precision_excl_known`, ước lượng Precision sau khi khai báo nốt dịch vụ còn thiếu. Số chính vẫn là `precision`. FP của `IT_Admin01` không được
   trừ, vì tài khoản quản trị do người dùng thì không whitelist (mục 6); loại nó ra là làm đẹp số bằng một ngoại lệ mà chính đồ án không cho phép.
@@ -174,6 +176,7 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   - 1 cảnh báo (2 sự kiện 1644) do `SVC_HIS_Database`, tài khoản chạy SQL Server, tra `MSSQLSvc/SRV02` của chính nó khi dịch vụ khởi động lại ở pha P2. Trường tài khoản của 1644 ghi `UNAVAILABLE`,
     nhưng SID ở `System/Security/UserID` là của `SVC_HIS_Database`, nên tài khoản đọc được từ log chứ không phải đoán. Máy nguồn thì suy ra: DC01 có 4624 của cùng tài khoản từ IP của SRV02, sớm hơn mỗi truy vấn chưa tới 3 ms.
     Tính là FP vì đây là việc dịch vụ tự làm khi khởi động, không phải dò quét; script cũng cho ra FP vì sự kiện không có IP của WS01 (`--attack-ip`).
+  - seed_2 lặp lại đúng hai loại này: 4 cảnh báo `Internal` của DC01 và 1 cảnh báo tra `MSSQLSvc/SRV02` lúc P2 khởi động lại SQL Server (SID trong log gốc cũng là của `SVC_HIS_Database`).
   - Luật giữ nguyên cho seed_2. Sửa luật theo FP vừa thấy rồi chấm lại trên cùng log thì số đẹp lên nhưng không còn khách quan.
   - Hướng cải tiến, chưa thử: chỉ báo khi giá trị SPN có ký tự `*`, hoặc loại truy vấn nội bộ của DC. Cách đầu có cái giá là bỏ lọt kẻ tấn công tra từng SPN cụ thể.
 - **`TP_events` của V4 thấp hơn V2 ở SC1.** 1B và 1C dùng 5 bộ lọc LDAP, trong đó `operatingSystem=*Server*` không nằm trong `selection_sensitive`. V2 đếm
@@ -183,7 +186,7 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   có ai đang dò quét không". Tuyến phát hiện dò quét hằng ngày là EP-PS-4104. Trong đánh giá, lớp này vẫn báo riêng vì nó đọc nguồn log khác (4104 trên
   máy trạm) và phủ cả SC1 lẫn SC2; gộp vào V4 thì không còn so được bốn mô hình trên cùng nguồn log. EP-PS-4104 cũng có điểm mù: máy chưa bật Script Block
   Logging, công cụ không chạy qua PowerShell, script bị làm rối.
-- **Đọc số 6/6 pha của EP-PS-4104 ở seed_1 cho đúng.** Luật tìm chuỗi, còn script của lab để nguyên các chuỗi đó, không làm rối, và chạy trên máy đã bật Script Block Logging. Số này cho biết luật
+- **Đọc số 6/6 pha của EP-PS-4104 ở hai seed cho đúng.** Luật tìm chuỗi, còn script của lab để nguyên các chuỗi đó, không làm rối, và chạy trên máy đã bật Script Block Logging. Số này cho biết luật
   và đường log hoạt động, không phải khả năng bắt kẻ tấn công cố né. Riêng 1A, `setspn` có cả trong tên tệp, comment và lệnh `setspn.exe` của script; đổi tên tệp thì lệnh vẫn khớp, nhưng gõ
   `setspn` từ `cmd.exe` thì không có 4104 và phải dựa vào Sysmon 1 (SC1-V1).
 - Hướng bổ sung cho môi trường thật, đồ án chưa thử: bật 1644 ngưỡng thấp trên một DC phụ (chỉ thấy truy vấn gửi tới DC đó), thêm Event 4103, hoặc dùng
@@ -191,7 +194,7 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
 - Lý do neo whitelist vào danh tính: `docs/PROVENANCE_detection_rules.md` mục 5.
 
 ## 6b. SC1: hai mặt của ngưỡng V3
-- Khi nền im, 1B (chậm) nằm dưới ngưỡng nên V3 bỏ lọt, V4 bắt. Khi HIS chạy cùng lúc thì V3 báo: ở seed_1, cả 67 vị trí chồng log mà 1B nằm trọn trong lúc HIS chạy đều vượt ngưỡng (mục 8). 1C (`burst_adsi_fast_spn_enum.ps1`, khoảng 80 truy vấn trong dưới 1 phút) nhằm
+- Khi nền im, 1B (chậm) nằm dưới ngưỡng nên V3 bỏ lọt, V4 bắt. Khi HIS chạy cùng lúc thì V3 báo: mọi vị trí chồng log mà 1B nằm trọn trong lúc HIS chạy đều vượt ngưỡng (67/67 ở seed_1, 56/56 ở seed_2, mục 8). 1C (`burst_adsi_fast_spn_enum.ps1`, khoảng 80 truy vấn trong dưới 1 phút) nhằm
   vượt ngưỡng để V3 bắt. Cả hai đều vượt qua V1.
 - 1C cách 1B ít nhất 60 giây để không chung cửa sổ. Guide §7.1 chờ 90 giây, `Test-GroundTruth.ps1` kiểm lại.
 
@@ -230,7 +233,9 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   - **Kết quả seed_1: V3 báo ở 109/168 vị trí (64,9%).** Nền WS01 có lúc đã tới 71 truy vấn mỗi phút, N = 72, nên chỉ cần thêm một truy vấn vào cửa sổ dày nhất là chạm ngưỡng.
     Tính trước bằng cách phát lại chuỗi ngẫu nhiên thì V3 báo ở mọi vị trí. Đo thật thấp hơn vì script trượt 1B trên cả đoạn baseline 1098 giây, trong khi HIS chỉ chạy từ giây 459 đến giây 1054; trước đó WS01 gần như
     không có truy vấn. Tách theo vị trí: 1B nằm trọn trong lúc HIS chạy thì V3 báo 67/67; cả 59 vị trí không báo đều bắt đầu trước khi HIS chạy. Vậy 64,9% phụ thuộc phần nền im dài hay ngắn, không nên đọc là
-    "khả năng V3 bắt được 1B". Độ trễ của truy vấn không phải nguyên nhân: nó làm nền thưa hơn nhưng N lấy từ chính nền đó nên cũng thấp theo. Vì vậy phải viết là "V3 bỏ lọt 1B khi nền im", không viết "V3 bỏ lọt dò quét chậm" cho mọi trường hợp. seed_2 chưa đo.
+    "khả năng V3 bắt được 1B". Độ trễ của truy vấn không phải nguyên nhân: nó làm nền thưa hơn nhưng N lấy từ chính nền đó nên cũng thấp theo. Vì vậy phải viết là "V3 bỏ lọt 1B khi nền im", không viết "V3 bỏ lọt dò quét chậm" cho mọi trường hợp.
+  - **seed_2 lặp lại kết luận này.** 1B nằm trọn trong lúc HIS chạy thì V3 báo 56/56. Tính trên cả baseline thì chỉ còn 111/891 (12,5%), vì ở seed_2 mốc baseline ghi 97 phút sau khi soak xong (seed_1 khoảng 6 phút) nên đoạn nền im dài hơn
+    nhiều. Vì vậy không so 64,9% với 12,5%; so giữa hai seed thì dùng 67/67 và 56/56.
   - Cảnh báo sinh ra như vậy gộp cả truy vấn của HIS nên người xử lý vẫn phải tách tài khoản mới thấy kẻ dò quét. Phép chồng giả định hai luồng không ảnh hưởng lẫn nhau.
 - **Gom cảnh báo có dùng nhãn (`collapse_to_alerts`):** script gán nhãn trước rồi mới gom theo `(label, matched_scenario, nhóm)`,
   trong khi SIEM thật không có nhãn. Hệ quả: (1) một dòng nhiễu kéo dài qua lúc tấn công có thể bị tách thành 2 FP; (2) hai pha
@@ -302,16 +307,16 @@ hai cột sau cùng thuộc nhóm V1 thiếu log SQL.
   còn FP ở đây. Vì là ca tự đặt nên nó chỉ minh họa cơ chế, không cộng vào Precision (mục 11).
 
 ## 10. Nhánh luật và điểm mù chưa được kiểm thử
-Các nhánh dưới đây có trong luật nhưng không pha nào của tập chính kích hoạt, nên không có TP/FP thực nghiệm. Hai nhánh có ca kiểm riêng ở đợt biến thể (mục 11) được ghi rõ ở cột cuối, các ca này chưa chạy trong lab.
+Các nhánh dưới đây có trong luật nhưng không pha nào của tập chính kích hoạt, nên không có TP/FP thực nghiệm. Hai nhánh có ca kiểm riêng ở đợt biến thể (mục 11) được ghi rõ ở cột cuối, mỗi ca chạy một lần.
 Với các nhánh còn lại, kết quả đo không cho biết chúng có hoạt động đúng hay không.
 
 | Luật | Nhánh chưa kiểm thử | Ghi chú |
 | --- | --- | --- |
 | SC1-V1 | `SharpHound`, `--CollectionMethods`, `-c All`, `Invoke-BloodHound` | Pha 1A chạy `setspn`; chỉ kích hoạt nếu tự cài SharpHound |
 | SC1-V4 | `4194304` (AS-REP roasting) | Kịch bản AS-REP đã bỏ (`docs/customized_goad_light/discard.md`) |
-| SC2-V4 | `SVC_HIS_Sync`/`SVC_HIS_Report` bị chiếm rồi xin vé tới bốn tài khoản ngoài `SVC_HIS_Database` | Có ca kiểm `SC2-VAR-SPN` (`SVC_HIS_Report` tới `SVC_PACS_Imaging`), chưa chạy. Các cặp khác không thử |
+| SC2-V4 | `SVC_HIS_Sync`/`SVC_HIS_Report` bị chiếm rồi xin vé tới bốn tài khoản ngoài `SVC_HIS_Database` | Có ca kiểm `SC2-VAR-SPN` (`SVC_HIS_Report` tới `SVC_PACS_Imaging`): V4 báo. Các cặp khác không thử |
 | SC2-V4 | `0x17` tới bốn tài khoản ngoài `SVC_LIS_Lab` | Bốn tài khoản này bật AES nên KDC cấp vé `0x12` |
-| SC3-V4 | `UP` (UPDATE) | Có ca kiểm `SC3-VAR-UPDATE`, chưa chạy. Mã đã đối chiếu trên container SQL Server 2022 (`docs/manual_verification/`) |
+| SC3-V4 | `UP` (UPDATE) | Có ca kiểm `SC3-VAR-UPDATE`: V4 báo, log có sự kiện `UP`. Mã đã đối chiếu trên container SQL Server 2022 (`docs/manual_verification/`) |
 | SC3-V4 | `DR` trên bảng (DROP TABLE), TRUNCATE (ghi `DL`), `APRL` mức database, `AL`/`DR` trên audit specification và `DR` trên server audit | Mã đã đối chiếu trên container SQL Server 2022 (`docs/manual_verification/`), chưa chạy trong lab. Với cấu hình audit của lab, `DROP TABLE` ghi `AL`/`DA` thay cho `DR`/`U`, nên nhánh `audit_change` báo chứ không phải `ddl_drop_hoso` |
 | EP-PS-4104 | `Rubeus`, `Invoke-Kerberoast`, `FromBase64String`, `DirectorySearcher` | Script của lab chỉ dùng `[adsisearcher]`, `servicePrincipalName`, `KerberosRequestorSecurityToken` và `setspn` (chỉ pha 1A). 4104 ghi cả comment nên script tấn công không được nhắc tên công cụ khác |
 
@@ -342,20 +347,26 @@ lượng, máy nguồn), đồ án chưa làm.
 **Tập chính.** seed_1 và seed_2 chạy cùng bộ pha, cùng quy trình, chỉ khác lần rút ngẫu nhiên, nên cùng mẫu số 8 pha ngoài V1 và so trực tiếp được. Mẫu số nhỏ nên kết quả ghi dạng phân số
 `k/8` (cột `phase_recall_ngoai_v1`).
 
-**Kết quả seed_1** (cảnh báo gom 5 phút; `seed_1/metrics_summary.csv`, `metrics_by_phase.csv`). seed_2 chưa chạy nên chưa nói được kết quả có lặp lại không.
+**Kết quả hai seed** (cảnh báo gom 5 phút; `metrics_summary.csv`, `metrics_by_phase.csv` trong thư mục của từng seed). Hai seed để cạnh nhau, không cộng thành một Precision chung.
 
-| Phiên bản | TP | FP | Precision | Pha ngoài V1 | Pha né chữ ký |
-| --- | --- | --- | --- | --- | --- |
-| V1 | 3 | 0 | 1,0000 | 0/8 | 0/4 |
-| V2 | 12 | 104 | 0,1034 | 8/8 | 4/4 |
-| V3 | 3 | 0 | 1,0000 | 3/8 | 2/4 |
-| V4 | 10 | 7 | 0,5882 | 7/8 | 4/4 |
-| V3+V4 (ước lượng) | 11 | 7 | 0,6111 | 8/8 | 4/4 |
+| Phiên bản | seed_1 TP/FP | seed_1 Precision | seed_2 TP/FP | seed_2 Precision | Pha ngoài V1 | Pha né chữ ký |
+| --- | --- | --- | --- | --- | --- | --- |
+| V1 | 3/0 | 1,0000 | 3/0 | 1,0000 | 0/8 | 0/4 |
+| V2 | 12/104 | 0,1034 | 13/178 | 0,0681 | 8/8 | 4/4 |
+| V3 | 3/0 | 1,0000 | 3/1 | 0,7500 | 3/8 | 2/4 |
+| V4 | 10/7 | 0,5882 | 11/7 | 0,6111 | 7/8 | 4/4 |
+| V3+V4 (ước lượng) | 11/7 | 0,6111 | 12/8 | 0,6000 | 8/8 | 4/4 |
 
-- N đã chốt cho seed_2: SC1 = 72, SC2 = 3, SC3 = 35. FP = 0 của V3 là hệ quả của cách chọn N (mục 4).
-- V4 có 7 FP: 2 cái đặt ra có chủ đích (`IT_Admin01`, `SVC_Monitoring`), 5 cái ngoài dự kiến đều do tra đúng một SPN (mục 6).
-- V4 chỉ có 17 cảnh báo, thêm hoặc bớt một FP là Precision đổi khoảng 3 điểm phần trăm.
-- Gom không dùng nhãn: Precision của V1, V2, V4 là 1,0000, 0,0877, 0,5333. Thứ tự V1 > V4 > V2 không đổi (`collapse_check.csv`).
+Hai cột cuối giống nhau ở cả hai seed, kể cả danh sách pha bắt được: V4 chỉ lọt P4C, V3 chỉ bắt 1C, 2D, P4C.
+
+- **Lặp lại được:** thứ tự Precision V1 > V4 > V2, số FP và loại FP của V4, các pha bắt được. Hai seed cùng lab, cùng kịch bản nên chỉ nói được "lặp lại", không phải kiểm định độc lập.
+- **Không lặp lại:** V3 không còn Precision 1 vì có 1 FP ở SC3 (mục 4). V3+V4 cao hơn V4 ở seed_1 nhưng thấp hơn một chút ở seed_2, nên không kết luận được bên nào hơn về Precision; phần hơn của V3+V4 là bắt thêm P4C.
+- N dùng cho cả hai seed: SC1 = 72, SC2 = 3, SC3 = 35. FP = 0 của V3 ở seed_1 là hệ quả của cách chọn N (mục 4).
+- V4 có 7 FP ở mỗi seed: 2 cái đặt ra có chủ đích (`IT_Admin01`, `SVC_Monitoring`), 5 cái ngoài dự kiến đều do tra đúng một SPN (mục 6).
+- V2 và V4 ở seed_2 hơn một TP vì 1B dài 312 giây, vượt cửa sổ gom 5 phút nên tách thành 2 cảnh báo, không phải bắt thêm pha.
+- V2 ở seed_2 nhiều FP hơn vì mốc baseline ghi muộn 97 phút (seed_1 khoảng 6 phút), trong lúc đó DC01 và các máy trong miền vẫn tự truy vấn LDAP. Bỏ quãng này ở cả hai seed thì V2 là 12/98 và 13/90, các phiên bản khác không đổi.
+- Số cảnh báo nhỏ: V4 có 17 và 18 cảnh báo, thêm hoặc bớt một FP là Precision đổi khoảng 3 điểm phần trăm; V3 chỉ có 3 và 4 cảnh báo nên 1 FP làm Precision tụt xuống 0,75.
+- Gom không dùng nhãn: Precision của V1, V2, V4 là 1,0000, 0,0877, 0,5333 (seed_1) và 1,0000, 0,0582, 0,5625 (seed_2). Thứ tự V1 > V4 > V2 không đổi (`collapse_check.csv`).
 
 **Đợt biến thể.** Hai đợt dưới đây chạy sau khi đã xuất log chính của seed_2, ghi ra `.evtx` riêng và nạp vào index riêng. Chúng là ca tự đặt để kiểm một cơ chế, nên chỉ ghi "báo" hoặc
 "không báo", không cộng vào Precision hay tỉ lệ pha.
@@ -368,6 +379,10 @@ lượng, máy nguồn), đồ án chưa làm.
 | `SC3-VAR-UPDATE`: `SVC_HIS_Database` bị chiếm, chưa leo quyền, sửa bệnh án đã ký | Nhánh UPDATE có hoạt động không | SC3-V4 báo ở nhánh `UP` | Guide §8.6a, RUNBOOK mục 6c |
 | `SC3-VAR-SYNCREAD`: `SVC_HIS_Sync` bị chiếm, đọc cả bảng bằng một câu | Giới hạn của whitelist theo danh tính (giả định nền ở đầu file) | SC3-V4 và SC3-V3 **không báo**, SC3-V2 báo | Guide §8.6a, RUNBOOK mục 6c |
 | Tắt audit trước khi phá hoại | Lệnh tắt audit có tự để lại dấu vết không | SC3-V4 báo | Guide §8.6b, RUNBOOK mục 6b |
+
+**Kết quả:** cả sáu ca ra đúng như cột dự kiến, mỗi ca chạy một lần (`seed_2/bien_the_6c.csv`, `v4_variant_labeled.csv`).
+- Điểm mù của whitelist có thật: `SVC_HIS_Sync` bị chiếm rồi đọc cả bảng bằng một câu thì V3 và V4 đều không báo. V2 báo, nên log vẫn có dấu vết để điều tra.
+- Tắt audit trước: SC3-V4 báo 2 lần, một cho lệnh thêm quyền sysadmin (`APRL`), một cho chính lệnh tắt audit (`AL`). Sau đó không còn 33205 của bước đọc và xóa, nên lệnh tắt audit là 33205 cuối cùng của đợt này.
 
 Kết quả của sáu ca suy ra được từ điều kiện luật, nên các ca này dùng để kiểm chuỗi thu thập và xử lý chạy đúng thiết kế. Điều kiện phải đạt:
 - Cụm báo cáo: đủ 40 câu trong một cửa sổ 60 giây, cả 40 sự kiện 33205 có `single_record_lookup` = true sau pipeline.

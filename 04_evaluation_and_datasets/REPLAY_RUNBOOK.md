@@ -249,6 +249,7 @@ python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/
   --ground-truth $GT --out $SEED/v3_sc1_labeled.csv
 # Kiểm SC1-V3 có thật sự bỏ lọt 1B khi HIS chạy cùng lúc không (METHODOLOGY mục 8): chồng 1B lên mọi vị trí của baseline.
 # seed_2: thay auto bằng N của seed_1. Dưới 30 vị trí thử thì script chỉ in số đếm, không in tỉ lệ.
+# Tỉ lệ phụ thuộc đoạn nền im dài hay ngắn nên không so giữa hai seed (METHODOLOGY mục 8).
 python3 -I label_alerts_from_ground_truth.py --alerts $SEED/alerts_exported_csv/alerts_v3_sc1.csv \
   --scenario SC1 --match-scenario --pad 5s --threshold auto --window 1min --group-col source.ip \
   --attack-ip 172.31.10.30 --exclude-source-ip 172.31.10.10,127.0.0.0/8,::1,fe80::/10 \
