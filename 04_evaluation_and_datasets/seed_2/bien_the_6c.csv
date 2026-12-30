@@ -1,0 +1,13 @@
+ca,luat,so_dong,ket_qua,du_kien,khop
+Cum 40 cau (hop le),SC3_V3,1,bao,bao,dung
+Cum 40 cau (hop le),SC3_V4,0,khong bao,khong bao,dung
+2C,SC2_V1,0,khong bao,khong bao,dung
+2C,SC2_V3,0,khong bao,khong bao,dung
+2C,SC2_V4,1,bao,bao,dung
+2C,EP_PS_4104,1,bao,bao,dung
+VAR-SPN,SC2_V4,1,bao,bao,dung
+VAR-SPN,SC2_V3,0,khong bao,khong bao,dung
+VAR-UPDATE,SC3_V4,1,bao,bao,dung
+VAR-SYNCREAD,SC3_V2,1,bao,bao,dung
+VAR-SYNCREAD,SC3_V4,0,khong bao,khong bao,dung
+VAR-SYNCREAD,SC3_V3,0,khong bao,khong bao,dung

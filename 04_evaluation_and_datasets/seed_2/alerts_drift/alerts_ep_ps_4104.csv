@@ -1,0 +1,83 @@
+"@timestamp","source.ip","winlog.user.name","winlog.event_data.SubjectUserName","winlog.event_data.TargetUserName","winlog.event_data.ServiceName","winlog.event_data.server_principal_name","event.code","winlog.computer_name","winlog.event_data.TicketEncryptionType","process.command_line","powershell.file.script_block_text","winlog.event_data.SearchFilter","winlog.event_data.action_id","winlog.event_data.object_name","winlog.event_data.statement","winlog.event_data.param1"
+"2026-12-29T22:06:25.322+00:00","-","BS_BacSi001","-","-","-","-",4104,"WS01.clinic.local","-","-","<#
+.SYNOPSIS
+    variant_lowslow_single_ticket_0x12.ps1  (SC2-2C, chỉ dùng ở đợt biến thể của seed_2, guide §8.6a)
+    Kerberoast xin đúng 1 vé TGS AES256 (0x12) cho MSSQLSvc từ tài khoản đã chiếm, không lặp.
+    Mục đích: 1 vé nằm dưới ngưỡng đếm của SC2-V3, còn SC2-V4 vẫn bắt vì danh tính xin vé
+    không thuộc whitelist (SVC_HIS_Sync tại WS01).
+.NOTES
+    Lab cô lập. MITRE T1558.003. Chạy trong ngữ cảnh tài khoản đã chiếm (ví dụ BS_BacSi001 @ WS01).
+    - klist purge: vé của 2B hoặc 2D còn trong cache thì Windows trả vé từ cache, không gửi TGS-REQ -> không có 4769.
+    - END = START + Stopwatch: Get-Date trên Windows PowerShell chỉ mịn cỡ vài ms đến ~15 ms, thao tác
+      nhanh hơn 1 nhịp đồng hồ sẽ cho START = END.
+    - Mốc START lấy ở dòng lệnh đầu tiên: 4104 ghi toàn bộ script lúc khởi chạy, nếu Add-Type hay klist chạy chậm
+      trước mốc START thì 4104 rơi ra ngoài khoảng gán nhãn (chỉ nới 5 giây) và bị tính FP.
+    - Chỉ ghi ground truth khi xin được vé.
+    Không dùng lần chạy này để tune ngưỡng V3.
+#>
+
+param(
+    [string]$Spn = ""MSSQLSvc/SRV02.clinic.local:1433"",
+    [string]$GtFile = ""C:\ground_truth_drift.csv""
+)
+
+$start = Get-Date        # lấy mốc trước mọi việc khác (xem NOTES)
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+$ErrorActionPreference = ""Stop""
+
+if (-not (Test-Path $GtFile)) { ""timestamp,scenario,phase"" | Set-Content -Path $GtFile -Encoding UTF8 }
+Add-Type -AssemblyName System.IdentityModel
+
+Write-Host ""[*] [SC2-2C] Xin dung 1 ve TGS cho $Spn..."" -ForegroundColor Cyan
+
+# Purge ngay trước khi xin vé để vé cũ không còn trong cache
+klist purge | Out-Null
+try {
+    $token = New-Object System.IdentityModel.Tokens.KerberosRequestorSecurityToken -ArgumentList $Spn
+}
+catch {
+    throw ""Khong xin duoc ve, khong ghi ground truth. Kiem tra SPN $Spn da gan chua (guide muc 5). Loi: $($_.Exception.Message)""
+}
+$sw.Stop()
+$end = $start.AddTicks($sw.Elapsed.Ticks)
+
+""$($start.ToString('o')),SC2-2C,START"" | Add-Content -Path $GtFile
+""$($end.ToString('o')),SC2-2C,END""     | Add-Content -Path $GtFile
+
+Write-Host ""    START: $($start.ToString('o'))"" -ForegroundColor Yellow
+Write-Host ""    END:   $($end.ToString('o'))  ($([math]::Round($sw.Elapsed.TotalMilliseconds, 3)) ms)"" -ForegroundColor Yellow
+Write-Host ""[+] [SC2-2C] Xong. Kiem tra tren DC01 (guide muc 8.6a): dung 1 Event 4769 toi SVC_HIS_Database trong khoang nay."" -ForegroundColor Green","-","-","-","-","-"
+"2026-12-29T22:07:41.399+00:00","-","SVC_HIS_Report","-","-","-","-",4104,"WS01.clinic.local","-","-","<#
+.SYNOPSIS
+    variant_whitelisted_account_other_spn.ps1  (SC2-VAR-SPN, chỉ dùng ở đợt biến thể của seed_2, guide §8.6a)
+    Tài khoản SVC_HIS_Report bị chiếm, xin 1 vé TGS tới SVC_PACS_Imaging.
+    Mục đích: SC2-V4 miễn trừ SVC_HIS_Report chỉ với vé tới SVC_HIS_Database, nên vé này phải bị báo.
+.NOTES
+    Lab cô lập. MITRE T1558.003. Chạy trên WS01 dưới CLINIC\SVC_HIS_Report.
+    Chỉ ghi ground truth khi xin được vé. END = START + Stopwatch (lý do: variant_lowslow_single_ticket_0x12.ps1).
+#>
+param(
+    [string]$Spn    = ""HTTP/pacs.clinic.local"",
+    [string]$GtFile = ""C:\ground_truth_drift.csv""
+)
+
+$start = Get-Date
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+$ErrorActionPreference = ""Stop""
+
+if ($env:USERNAME -ne ""SVC_HIS_Report"") { throw ""Phai chay duoi CLINIC\SVC_HIS_Report, dang la $env:USERNAME. Khong ghi ground truth."" }
+Add-Type -AssemblyName System.IdentityModel
+
+klist purge | Out-Null   # vé cũ còn trong cache thì không có 4769 mới
+try {
+    $token = New-Object System.IdentityModel.Tokens.KerberosRequestorSecurityToken -ArgumentList $Spn
+}
+catch {
+    throw ""Khong xin duoc ve toi $Spn, khong ghi ground truth. Loi: $($_.Exception.Message)""
+}
+$sw.Stop()
+$end = $start.AddTicks($sw.Elapsed.Ticks)
+
+""$($start.ToString('o')),SC2-VAR-SPN,START"" | Add-Content -Path $GtFile
+""$($end.ToString('o')),SC2-VAR-SPN,END""     | Add-Content -Path $GtFile
+Write-Host ""[+] [SC2-VAR-SPN] Xong. DC01: 1 Event 4769 co ServiceName = SVC_PACS_Imaging, TargetUserName = SVC_HIS_Report@..."" -ForegroundColor Green","-","-","-","-","-"

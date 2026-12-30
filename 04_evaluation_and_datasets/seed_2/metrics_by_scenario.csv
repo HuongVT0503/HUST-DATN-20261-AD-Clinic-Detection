@@ -1,0 +1,16 @@
+rule_version,scenario,alerts,TP,FP,detected_T,detected_NGOAI_V1,phases_detected
+V1,SC1,1,1,0,yes,no,SC1-1A
+V1,SC2,1,1,0,yes,no,SC2-2A
+V1,SC3,1,1,0,yes,no,SC3-P3
+V2,SC1,174,4,170,yes,yes,"SC1-1A,SC1-1B,SC1-1C"
+V2,SC2,7,3,4,yes,yes,"SC2-2A,SC2-2B,SC2-2D"
+V2,SC3,10,6,4,yes,yes,"SC3-P2,SC3-P3,SC3-P4,SC3-P4C,SC3-P5"
+V3,SC1,1,1,0,no,yes,SC1-1C
+V3,SC2,1,1,0,no,yes,SC2-2D
+V3,SC3,2,1,1,no,yes,SC3-P4C
+V4,SC1,10,4,6,yes,yes,"SC1-1A,SC1-1B,SC1-1C"
+V4,SC2,4,3,1,yes,yes,"SC2-2A,SC2-2B,SC2-2D"
+V4,SC3,4,4,0,yes,yes,"SC3-P2,SC3-P3,SC3-P4,SC3-P5"
+V3+V4,SC1,10,4,6,yes,yes,"SC1-1A,SC1-1B,SC1-1C"
+V3+V4,SC2,4,3,1,yes,yes,"SC2-2A,SC2-2B,SC2-2D"
+V3+V4,SC3,6,5,1,yes,yes,"SC3-P2,SC3-P3,SC3-P4,SC3-P4C,SC3-P5"

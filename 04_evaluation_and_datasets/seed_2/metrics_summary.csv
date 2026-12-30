@@ -1,0 +1,6 @@
+rule_version,TP,FP,alerts,precision,FP_known,precision_excl_known,TP_events,FP_events,precision_event,TP_overlap_removed,detection_rate,DR_T,DR_NGOAI_V1,DR_T_rate,DR_NGOAI_V1_rate,phase_recall,phase_recall_rate,phase_recall_ngoai_v1,phase_recall_ngoai_v1_rate,pha_ne_chu_ky,pha_thieu_nguon_log,pha_ne_whitelist_v4,phases_detected
+V1,3,0,3,1.0,0,1.0,3.0,0.0,1.0,0,1.0,3/3,0/3,1.0,0.0,3/11,0.2727,0/8,0.0,0/4,0/3,0/1,"SC1-1A,SC2-2A,SC3-P3"
+V2,13,178,191,0.0681,1,0.0684,277.0,4321.0,0.0602,0,1.0,3/3,3/3,1.0,1.0,11/11,1.0,8/8,1.0,4/4,3/3,1/1,"SC1-1A,SC1-1B,SC1-1C,SC2-2A,SC2-2B,SC2-2D,SC3-P2,SC3-P3,SC3-P4,SC3-P4C,SC3-P5"
+V3,3,1,4,0.75,0,0.75,,,,0,1.0,0/3,3/3,0.0,1.0,3/11,0.2727,3/8,0.375,2/4,0/3,1/1,"SC1-1C,SC2-2D,SC3-P4C"
+V4,11,7,18,0.6111,1,0.6471,84.0,34.0,0.7119,0,1.0,3/3,3/3,1.0,1.0,10/11,0.9091,7/8,0.875,4/4,3/3,0/1,"SC1-1A,SC1-1B,SC1-1C,SC2-2A,SC2-2B,SC2-2D,SC3-P2,SC3-P3,SC3-P4,SC3-P5"
+V3+V4,12,8,20,0.6,1,0.6316,,,,2,1.0,3/3,3/3,1.0,1.0,11/11,1.0,8/8,1.0,4/4,3/3,1/1,"SC1-1A,SC1-1B,SC1-1C,SC2-2A,SC2-2B,SC2-2D,SC3-P2,SC3-P3,SC3-P4,SC3-P4C,SC3-P5"

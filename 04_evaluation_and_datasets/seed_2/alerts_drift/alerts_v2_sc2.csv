@@ -1,0 +1,6 @@
+"@timestamp","source.ip","winlog.user.name","winlog.event_data.SubjectUserName","winlog.event_data.TargetUserName","winlog.event_data.ServiceName","winlog.event_data.server_principal_name","event.code","winlog.computer_name","winlog.event_data.TicketEncryptionType","process.command_line","powershell.file.script_block_text","winlog.event_data.SearchFilter","winlog.event_data.action_id","winlog.event_data.object_name","winlog.event_data.statement","winlog.event_data.param1"
+"2026-12-29T22:03:49.044+00:00","172.31.10.30","-","-","SVC_HIS_Report@CLINIC.LOCAL","SVC_HIS_Database","-",4769,"DC01.clinic.local",0x12,"-","-","-","-","-","-","-"
+"2026-12-29T22:06:25.342+00:00","172.31.10.30","-","-","BS_BacSi001@CLINIC.LOCAL","SVC_HIS_Database","-",4769,"DC01.clinic.local",0x12,"-","-","-","-","-","-","-"
+"2026-12-29T22:07:41.453+00:00","172.31.10.30","-","-","SVC_HIS_Report@CLINIC.LOCAL","SVC_PACS_Imaging","-",4769,"DC01.clinic.local",0x12,"-","-","-","-","-","-","-"
+"2026-12-29T22:09:20.293+00:00","172.31.10.30","-","-","SVC_HIS_Database@CLINIC.LOCAL","SVC_HIS_Database","-",4769,"DC01.clinic.local",0x12,"-","-","-","-","-","-","-"
+"2026-12-29T22:10:53.874+00:00","172.31.10.30","-","-","SVC_HIS_Sync@CLINIC.LOCAL","SVC_HIS_Database","-",4769,"DC01.clinic.local",0x12,"-","-","-","-","-","-","-"
